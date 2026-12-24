@@ -40,6 +40,8 @@ public enum ErrorCode {
   AUTH_005_OTP_EXPIRED(HttpStatus.GONE, "OTP 유효시간(3분)이 지났습니다"),
   AUTH_006_PHONE_VERIFICATION_REQUIRED(HttpStatus.BAD_REQUEST, "휴대폰 인증을 다시 받아주세요"),
 
+  SCH_001_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "진행 중인 예약·자동이체는 20건까지 등록할 수 있습니다"),
+
   PRD_001_MIN_AMOUNT_NOT_MET(HttpStatus.BAD_REQUEST, "최소 가입금액에 미달합니다"),
   PRD_002_PRODUCT_NOT_AVAILABLE(HttpStatus.CONFLICT, "판매 중지된 상품입니다");
 
