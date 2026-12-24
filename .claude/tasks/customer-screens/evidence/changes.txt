@@ -288,6 +288,7 @@ M	apps/jbank-api/src/test/java/com/jbank/integration/CtrDetectionJobIntegrationT
 A	apps/jbank-api/src/test/java/com/jbank/integration/CustomerScreensLogIntegrationTest.java
 A	apps/jbank-api/src/test/java/com/jbank/integration/CustomerScreensMigrationIntegrationTest.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/CustomerServiceIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/DemoCodeHiddenIntegrationTest.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/FdsDetectionJobIntegrationTest.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/FullFlowIntegrationTest.java
 A	apps/jbank-api/src/test/java/com/jbank/integration/IdempotencyKeyFormatIntegrationTest.java
@@ -344,18 +345,18 @@ M	perf/run-10m.sh
 # 작업 시작 HEAD부터 현재 파일까지의 통계
  apps/frontend/__tests__/history.test.tsx           | 130 +++++
  apps/frontend/__tests__/menu-products.test.tsx     | 179 ++++++
- .../frontend/__tests__/scheduled-transfer.test.tsx | 237 ++++++++
+ .../frontend/__tests__/scheduled-transfer.test.tsx | 304 ++++++++++
  apps/frontend/__tests__/signup.test.tsx            | 309 ++++++++++
- apps/frontend/__tests__/transfer.test.tsx          | 155 ++++-
+ apps/frontend/__tests__/transfer.test.tsx          | 346 ++++++++++-
  .../app/accounts/[accountId]/close/page.test.tsx   |  43 ++
  .../app/accounts/[accountId]/close/page.tsx        | 119 ++--
  .../app/accounts/[accountId]/deposit/page.tsx      | 158 +----
  apps/frontend/app/accounts/[accountId]/page.tsx    | 119 ++--
  .../app/accounts/[accountId]/pull/page.test.tsx    |  63 ++
- .../app/accounts/[accountId]/pull/page.tsx         | 492 ++++++----------
+ .../app/accounts/[accountId]/pull/page.tsx         | 503 +++++++---------
  .../app/accounts/[accountId]/transactions/page.tsx | 194 +------
- .../accounts/[accountId]/transfer/confirm/page.tsx | 244 +++-----
- .../app/accounts/[accountId]/transfer/otp/page.tsx | 186 ++----
+ .../accounts/[accountId]/transfer/confirm/page.tsx | 262 ++++-----
+ .../app/accounts/[accountId]/transfer/otp/page.tsx | 225 +++-----
  .../accounts/[accountId]/transfer/page.test.tsx    |  25 +
  .../app/accounts/[accountId]/transfer/page.tsx     | 282 +++------
  .../app/accounts/[accountId]/withdraw/page.tsx     | 188 +-----
@@ -381,7 +382,7 @@ M	perf/run-10m.sh
  .../app/products/[productCode]/use-product.ts      |  20 +
  apps/frontend/app/products/page.tsx                | 204 ++-----
  .../[scheduledTransferId]/page.tsx                 | 205 +++++++
- apps/frontend/app/scheduled-transfers/new/page.tsx | 338 +++++++++++
+ apps/frontend/app/scheduled-transfers/new/page.tsx | 402 +++++++++++++
  apps/frontend/app/scheduled-transfers/page.tsx     | 118 ++++
  apps/frontend/app/services/page.tsx                | 170 ------
  apps/frontend/app/signup/device-done/page.tsx      |  45 --
@@ -403,7 +404,7 @@ M	perf/run-10m.sh
  apps/frontend/components/app-button.tsx            |  47 ++
  apps/frontend/components/bottom-sheet.tsx          |  72 ++-
  apps/frontend/components/bottom-tab-bar.tsx        |  66 +--
- apps/frontend/components/cash-page.tsx             | 159 ++++++
+ apps/frontend/components/cash-page.tsx             | 163 ++++++
  apps/frontend/components/locked-notice.tsx         |  22 +
  apps/frontend/components/menu-list.tsx             |  53 ++
  apps/frontend/components/mobile-nav-bar.tsx        |  10 +-
@@ -433,10 +434,10 @@ M	perf/run-10m.sh
  apps/frontend/e2e/product-subscribe.spec.ts        |  31 +-
  apps/frontend/e2e/scheduled-transfer.spec.ts       | 159 ++++++
  apps/frontend/e2e/signup.spec.ts                   |  96 ++--
- apps/frontend/e2e/transfer.spec.ts                 |  78 +--
+ apps/frontend/e2e/transfer.spec.ts                 | 153 +++--
  apps/frontend/lib/domain-error-map.ts              |  15 +-
  apps/frontend/lib/last-login-id.ts                 |  10 +
- apps/frontend/lib/money-request.ts                 |  31 +
+ apps/frontend/lib/money-request.ts                 |  81 +++
  apps/frontend/lib/my-accounts.ts                   |  38 ++
  apps/frontend/lib/otp.ts                           |  35 ++
  apps/frontend/lib/products.ts                      |  24 +
@@ -447,8 +448,8 @@ M	perf/run-10m.sh
  apps/frontend/lib/signup-wizard-store.ts           |  56 +-
  apps/frontend/lib/test-support.tsx                 |  66 +++
  apps/frontend/lib/transactions.ts                  |  95 ++++
- apps/frontend/lib/transfer-wizard-store.ts         |  25 +-
- apps/frontend/lib/use-logout.ts                    |  31 +
+ apps/frontend/lib/transfer-wizard-store.ts         |  34 +-
+ apps/frontend/lib/use-logout.ts                    |  33 ++
  apps/frontend/middleware.ts                        |   3 -
  apps/frontend/next.config.mjs                      |  12 +-
  apps/frontend/public/products/checkcard/back.svg   |   6 -
@@ -612,7 +613,7 @@ M	perf/run-10m.sh
  .../AccountStatusChangeRaceScenarioTest.java       |   3 +-
  .../concurrency/ReceiverLockScenarioTest.java      |   3 +-
  .../SubscribeCloseRaceScenarioTest.java            |   8 +-
- .../concurrency/TransferOtpRaceScenarioTest.java   | 142 +++++
+ .../concurrency/TransferOtpRaceScenarioTest.java   | 172 ++++++
  .../controller/CustomerControllerTest.java         |  13 +-
  .../jbank/customer/service/SignupServiceTest.java  | 123 ++++
  .../jbank/global/paging/StablePageableTest.java    |  53 ++
@@ -625,6 +626,7 @@ M	perf/run-10m.sh
  .../CustomerScreensLogIntegrationTest.java         | 117 ++++
  .../CustomerScreensMigrationIntegrationTest.java   | 173 ++++++
  .../CustomerServiceIntegrationTest.java            |   1 +
+ .../integration/DemoCodeHiddenIntegrationTest.java |  69 +++
  .../FdsDetectionJobIntegrationTest.java            |   6 +-
  .../jbank/integration/FullFlowIntegrationTest.java |  11 +-
  .../IdempotencyKeyFormatIntegrationTest.java       | 198 +++++++
@@ -634,15 +636,15 @@ M	perf/run-10m.sh
  .../integration/ProductServiceIntegrationTest.java |  68 +++
  .../RecipientLookupIntegrationTest.java            | 187 ++++++
  .../RecipientQueryPlanIntegrationTest.java         | 120 ++++
- .../integration/RedisOutageIntegrationTest.java    | 134 +++++
+ .../integration/RedisOutageIntegrationTest.java    | 155 +++++
  .../integration/RoleAccessIntegrationTest.java     |  63 +-
- .../ScheduledTransferApiIntegrationTest.java       | 270 +++++++++
+ .../ScheduledTransferApiIntegrationTest.java       | 301 ++++++++++
  .../ScheduledTransferRaceScenarioTest.java         | 274 +++++++++
  .../ScheduledTransferServiceIntegrationTest.java   | 192 +++++++
  .../ScheduledTransferWorkerIntegrationTest.java    | 320 +++++++++++
  .../integration/SensitiveLogIntegrationTest.java   | 223 ++++++++
  .../integration/TokenTypeIntegrationTest.java      | 300 ++++++++++
- .../TransactionHistoryServiceIntegrationTest.java  | 198 ++++++-
+ .../TransactionHistoryServiceIntegrationTest.java  | 224 +++++++-
  .../TransferServiceIntegrationTest.java            |   3 +-
  .../controller/CustomerContractControllerTest.java |   5 +
  .../ScheduledTransferWorkerConfigTest.java         |  66 +++
@@ -658,15 +660,15 @@ M	perf/run-10m.sh
  ...225\255\353\252\205\354\204\270\354\204\234.md" |  35 +-
  docs/02_J-Bank_ERD.md                              |  40 +-
  "docs/03_J-Bank_API\354\204\244\352\263\204.md"    | 154 ++++-
- ...241\234\354\232\260\354\260\250\355\212\270.md" |  86 ++-
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |  94 ++-
  ...270\260\354\210\240\354\212\244\355\203\235.md" |  31 +-
  ...236\220\354\235\270\353\205\270\355\212\270.md" |   4 +
- ...260\234\354\204\240\352\263\274\354\240\234.md" |  30 +
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |  34 ++
  docs/adr/0016-operator-account.md                  |   2 +-
  docs/adr/0017-token-type.md                        |  51 ++
  docs/adr/0018-scheduled-transfer.md                |  72 +++
  ...210\234\354\204\234\352\263\240\354\240\225.md" |  28 +
- ...230\210\354\225\275\354\235\264\354\262\264.md" |  77 +++
+ ...230\210\354\225\275\354\235\264\354\262\264.md" |  79 +++
  ...241\234\352\267\270\352\260\200\353\246\274.md" |  29 +
  ...232\251\353\217\204\352\265\254\353\266\204.md" |  35 ++
  docs/devlog/README.md                              |   4 +
@@ -677,5 +679,5 @@ M	perf/run-10m.sh
  perf/ec2/metrics_proxy.py                          |  15 +
  perf/prepare-accounts.py                           |  23 +-
  perf/run-10m.sh                                    |  14 +-
- 335 files changed, 15464 insertions(+), 5810 deletions(-)
+ 336 files changed, 16179 insertions(+), 5816 deletions(-)
 
