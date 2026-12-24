@@ -5,14 +5,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jbank.global.response.ApiResponse;
 import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.ConversionNotSupportedException;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -83,6 +86,27 @@ class GlobalExceptionHandlerTest {
     // then
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
     assertThat(response.getBody().error().code()).isEqualTo("COMMON_006_INTERNAL_ERROR");
+  }
+
+  @Test
+  void 서버_결함은_4xx_처리기로_연결되지_않는다() {
+    // 메서드를 직접 부르지 않고, Spring이 예외 타입으로 고르는 처리기를 확인한다.
+    ExceptionHandlerMethodResolver resolver =
+        new ExceptionHandlerMethodResolver(GlobalExceptionHandler.class);
+
+    for (Exception serverFault :
+        new Exception[] {
+          new IllegalStateException("서버 결함"),
+          // DTO 타입 정의가 잘못된 경우다. 읽을 수 없는 본문(HttpMessageNotReadableException)의 부모 타입이다.
+          new HttpMessageConversionException("Type definition error"),
+          new ConversionNotSupportedException("값", Object.class, null)
+        }) {
+      assertThat(resolver.resolveMethod(serverFault).getName())
+          .as(serverFault.getClass().getSimpleName())
+          .isEqualTo("handleUnexpected");
+    }
+    assertThat(handler.handleUnexpected(new IllegalStateException("서버 결함")).getStatusCode())
+        .isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   private void sample(@RequestHeader("Idempotency-Key") String key) {}
