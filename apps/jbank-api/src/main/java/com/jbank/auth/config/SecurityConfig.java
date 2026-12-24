@@ -61,6 +61,10 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(new PrometheusScrapeRequestMatcher(environment))
                     .permitAll()
+                    // 고객 API는 인증 주체를 고객ID로 해석한다. 다른 종류의 인증 주체가 생겨도
+                    // 번호가 같은 고객으로 처리되지 않도록 역할까지 확인한다.
+                    .requestMatchers("/api/v1/**")
+                    .hasRole("CUSTOMER")
                     .anyRequest()
                     .authenticated())
         .exceptionHandling(
