@@ -45,14 +45,12 @@ export default function TransferConfirmPage() {
     amount,
     memo: memo.trim() || undefined,
   };
-  const { send, hasUnresolved } = useMoneyRequest(request);
-
-  // 스스로 나갈 때 입력을 비우면 아래의 "정보가 없으면 처음으로"가 뒤따라 실행돼 이동을 덮는다.
-  const leavingRef = useRef(false);
+  const { send, onScreen, hasUnresolved } = useMoneyRequest(request);
 
   useEffect(() => {
-    if (!toAccountNumber && !result && !leavingRef.current) router.replace(`/accounts/${accountId}/transfer`);
-  }, [toAccountNumber, result, accountId, router]);
+    // 스스로 나가며 입력을 비웠을 때는 그 이동을 덮지 않는다.
+    if (!toAccountNumber && !result && onScreen.current) router.replace(`/accounts/${accountId}/transfer`);
+  }, [toAccountNumber, result, accountId, router, onScreen]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -60,12 +58,15 @@ export default function TransferConfirmPage() {
     submittingRef.current = true;
     setSubmitting(true);
     setErrorMessage(null);
+    // 메모까지 같아야 같은 이체다. 뒤로 갔다 와도 같은 내용으로 이어지게 보낸 메모를 남긴다.
+    useTransferWizardStore.setState({ memo });
     try {
-      const { response, sent } = await send((config) =>
+      const { response, sent, left, resumed } = await send((config) =>
         apiClient.post<ApiResponseTransferResponse>("/transfers", request, config),
       );
       const data = response.data.data;
       refreshAfterTransfer(accountId);
+      if (left) return;
       if (data?.status === "PENDING_OTP" && data.transactionId) {
         wizard.setPendingOtp({
           transactionId: data.transactionId,
@@ -88,6 +89,7 @@ export default function TransferConfirmPage() {
           toAccountNumber,
           amount,
           balanceAfter: data?.fromAccountBalanceAfter,
+          resumed,
         });
         wizard.reset();
       }
@@ -114,11 +116,12 @@ export default function TransferConfirmPage() {
     <MobileScreen>
       <MobileNavBar
         onBack={() => {
-          wizard.setInput({ ...wizard, memo });
+          onScreen.current = false;
+          useTransferWizardStore.setState({ memo });
           router.back();
         }}
         onCancel={() => {
-          leavingRef.current = true;
+          onScreen.current = false;
           wizard.reset();
           router.push(`/accounts/${accountId}`);
         }}

@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import type { AxiosRequestConfig } from "axios";
+import { useEffect, useRef } from "react";
+import { AxiosError, type AxiosRequestConfig } from "axios";
 import { getApiError } from "@/lib/api-error";
 import { resolveDomainError } from "@/lib/domain-error-map";
 
@@ -16,8 +16,9 @@ export function rememberUnresolved(sent: SentRequest) {
   unresolved.set(sent.payload, sent.key);
 }
 
+/** 그사이 같은 내용의 다른 요청이 기억됐다면 그 키는 건드리지 않는다. */
 export function forgetUnresolved(sent: SentRequest) {
-  unresolved.delete(sent.payload);
+  if (unresolved.get(sent.payload) === sent.key) unresolved.delete(sent.payload);
 }
 
 /** 로그아웃할 때 다음 사람에게 남기지 않는다. */
@@ -28,6 +29,24 @@ export function clearUnresolved() {
 /** 결과를 모르는 같은 요청이 있을 때 버튼을 누르기 전에 보이는 안내. */
 export const UNRESOLVED_NOTICE =
   "앞서 결과를 확인하지 못한 같은 요청이 있어요. 다시 누르면 그 요청을 이어서 처리하고, 두 번 처리하지 않아요.";
+
+/** 이어 간 요청의 완료 화면에 보이는 안내. 새로 한 번 더 보낸 것으로 오해하지 않게 한다. */
+export const RESUMED_NOTE = "앞서 결과를 확인하지 못했던 요청이에요. 한 번만 처리했어요.";
+
+/**
+ * 사용자가 아직 이 화면에 있는지. 떠난 뒤 늦게 온 응답은 보여줄 곳이 없으므로 저장소를 바꾸거나 화면을
+ * 옮기지 않는다. 버튼으로 나갈 때는 이동이 끝나기를 기다리지 않고 바로 false로 바꾼다.
+ */
+export function useOnScreen() {
+  const ref = useRef(true);
+  useEffect(() => {
+    ref.current = true;
+    return () => {
+      ref.current = false;
+    };
+  }, []);
+  return ref;
+}
 
 /**
  * 돈이 움직이는 요청을 멱등키와 함께 보낸다. 같은 내용이면 버튼을 다시 눌러도 같은 키를 쓴다.
@@ -40,6 +59,9 @@ export const UNRESOLVED_NOTICE =
 export function useMoneyRequest(payload: unknown) {
   const serialized = JSON.stringify(payload);
   const ref = useRef<SentRequest>({ payload: "", key: "" });
+  const onScreen = useOnScreen();
+
+  /** left가 참이면 응답이 오기 전에 사용자가 떠난 것이다. 결과를 못 봤으므로 키를 남겨 둔다. */
 
   async function send<T>(post: (config: AxiosRequestConfig) => Promise<T>) {
     if (!ref.current.key || ref.current.payload !== serialized) {
@@ -54,23 +76,36 @@ export function useMoneyRequest(payload: unknown) {
     rememberUnresolved(sent);
     try {
       const response = await post({ headers: { "Idempotency-Key": sent.key } });
-      forgetUnresolved(sent);
-      ref.current = { payload: "", key: "" };
-      return { response, sent };
+      const left = !onScreen.current;
+      if (!left) {
+        forgetUnresolved(sent);
+        ref.current = { payload: "", key: "" };
+      }
+      return { response, sent, left, resumed: wasUnresolved };
     } catch (error) {
-      // 이번 요청은 거절됐어도 앞서 끊긴 요청의 결과는 여전히 모를 수 있다(429 등).
-      if (getApiError(error)?.code && !wasUnresolved) forgetUnresolved(sent);
+      // 이번 요청은 거절됐어도 앞서 끊긴 요청의 결과는 여전히 모를 수 있다(429 등). 떠난 뒤의 거절도 고객이
+      // 보지 못했고, 그사이 같은 키로 다시 보냈을 수 있어 남긴다.
+      if (!isOutcomeUnknown(error) && !wasUnresolved && onScreen.current) forgetUnresolved(sent);
       throw error;
     }
   }
 
-  return { send, hasUnresolved: unresolved.has(serialized) };
+  return { send, onScreen, hasUnresolved: unresolved.has(serialized) };
 }
 
-/** 서버가 이유를 알려주지 않은 실패(응답 없음·게이트웨이 오류)는 처리됐을 수도 있으므로 실패라고 단정하지 않는다. */
+/**
+ * 처리됐는지 알 수 없는 실패(응답 없음·게이트웨이 오류·서버 오류). 서버는 커밋 결과를 확인하지 못한 오류도
+ * 500으로 답하므로 오류 코드가 있어도 거절로 보지 않는다.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  if (!getApiError(error)?.code) return true;
+  return error instanceof AxiosError && (error.response?.status ?? 0) >= 500;
+}
+
+/** 결과를 모르는 실패를 "처리하지 못했다"고 단정하지 않는다. 서버가 이유를 알려줬으면(503 등) 그 이유를 보인다. */
 export function moneyErrorMessage(error: unknown): string {
   const apiError = getApiError(error);
-  if (!apiError?.code) {
+  if (!apiError?.code || apiError.code === "COMMON_006_INTERNAL_ERROR") {
     return "처리 결과를 확인하지 못했습니다. 다시 눌러도 같은 거래는 한 번만 처리됩니다.";
   }
   return resolveDomainError(apiError).message;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { MobileNavBar } from "@/components/mobile-nav-bar";
@@ -11,7 +11,13 @@ import { TransferCompleteCard, type TransferResult } from "@/components/transfer
 import { apiClient } from "@/lib/api-client";
 import { getApiError } from "@/lib/api-error";
 import { formatWon } from "@/lib/format";
-import { forgetUnresolved, moneyErrorMessage, rememberUnresolved } from "@/lib/money-request";
+import {
+  forgetUnresolved,
+  isOutcomeUnknown,
+  moneyErrorMessage,
+  rememberUnresolved,
+  useOnScreen,
+} from "@/lib/money-request";
 import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
 import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
 import type { components } from "@/types/api";
@@ -44,12 +50,14 @@ export default function TransferOtpPage() {
   const [uncertain, setUncertain] = useState(false);
   const [result, setResult] = useState<TransferResult | null>(null);
 
-  // 스스로 나갈 때 입력을 비우면 아래의 "정보가 없으면 처음으로"가 뒤따라 실행돼 이동을 덮는다.
-  const leavingRef = useRef(false);
+  const onScreen = useOnScreen();
 
   useEffect(() => {
-    if (!transactionId && !result && !leavingRef.current) router.replace(`/accounts/${accountId}/transfer`);
-  }, [transactionId, result, accountId, router]);
+    // 스스로 나가며 입력을 비웠을 때는 그 이동을 덮지 않는다.
+    if (!transactionId && !result && onScreen.current) {
+      router.replace(`/accounts/${accountId}/transfer`);
+    }
+  }, [transactionId, result, accountId, router, onScreen]);
 
   function startOver() {
     refreshAfterTransfer(accountId);
@@ -59,7 +67,7 @@ export default function TransferOtpPage() {
 
   function checkHistory() {
     refreshAfterTransfer(sourceAccountId);
-    leavingRef.current = true;
+    onScreen.current = false;
     reset();
     router.replace(`/accounts/${sourceAccountId}/transactions`);
   }
@@ -75,8 +83,10 @@ export default function TransferOtpPage() {
         `/transfers/${transactionId}/otp-verifications`,
         { otpCode },
       );
-      forgetUnresolved(sent);
       refreshAfterTransfer(accountId);
+      // 떠난 뒤에 온 결과는 고객이 보지 못했다. 키를 남기고, 새로 입력 중인 이체도 건드리지 않는다.
+      if (!onScreen.current) return;
+      forgetUnresolved(sent);
       setResult({
         recipientName,
         toAccountNumber,
@@ -85,8 +95,9 @@ export default function TransferOtpPage() {
       });
       reset();
     } catch (error) {
+      if (!onScreen.current) return;
       const code = getApiError(error)?.code;
-      if (code && code !== NOT_PENDING && !wasUncertain) {
+      if (!isOutcomeUnknown(error) && code !== NOT_PENDING && !wasUncertain) {
         setUncertain(false);
         forgetUnresolved(sent);
       }
@@ -110,9 +121,12 @@ export default function TransferOtpPage() {
   return (
     <MobileScreen>
       <MobileNavBar
-        onBack={() => router.back()}
+        onBack={() => {
+          onScreen.current = false;
+          router.back();
+        }}
         onCancel={() => {
-          leavingRef.current = true;
+          onScreen.current = false;
           reset();
           router.push(`/accounts/${accountId}`);
         }}

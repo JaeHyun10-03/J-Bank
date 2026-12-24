@@ -26,7 +26,9 @@ import { resolveDomainError } from "@/lib/domain-error-map";
 import { formatWon } from "@/lib/format";
 import {
   forgetUnresolved,
+  isOutcomeUnknown,
   rememberUnresolved,
+  RESUMED_NOTE,
   UNRESOLVED_NOTICE,
   useMoneyRequest,
   type SentRequest,
@@ -54,6 +56,7 @@ const PREVIOUS: Partial<Record<Step, Step>> = {
 };
 
 const EXPIRED = "AUTH_005_OTP_EXPIRED";
+const INTERNAL_ERROR = "COMMON_006_INTERNAL_ERROR";
 /** 이미 시작됐거나 취소된 예약. 어느 쪽인지는 예약을 조회해야 안다. */
 const NOT_PENDING = "TXN_005_TRANSACTION_NOT_PENDING";
 
@@ -96,11 +99,19 @@ export default function NewScheduledTransferPage() {
     dayOfMonth: schedule?.repeatType === "MONTHLY" ? schedule.dayOfMonth : undefined,
     endDate: schedule?.endDate || undefined,
   };
-  const { send, hasUnresolved } = useMoneyRequest(request);
-  const exit = () => router.push("/scheduled-transfers");
+  const { send, onScreen, hasUnresolved } = useMoneyRequest(request);
+  const [resumed, setResumed] = useState(false);
+  const exit = () => {
+    onScreen.current = false;
+    router.push("/scheduled-transfers");
+  };
+
+  function refreshList() {
+    queryClient.invalidateQueries({ queryKey: scheduledTransfersKey(customerId) });
+  }
 
   function finish(saved: ScheduledTransfer | undefined, sent: SentRequest) {
-    queryClient.invalidateQueries({ queryKey: scheduledTransfersKey(customerId) });
+    refreshList();
     if (saved?.status === "PENDING_OTP" && saved.scheduledTransferId) {
       setPending({
         id: saved.scheduledTransferId,
@@ -127,14 +138,19 @@ export default function NewScheduledTransferPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const { response, sent } = await send((config) =>
+      const { response, sent, left, ...rest } = await send((config) =>
         apiClient.post<ApiResponseScheduled>("/scheduled-transfers", request, config),
       );
+      if (left) {
+        refreshList();
+        return;
+      }
+      setResumed(rest.resumed);
       finish(response.data.data, sent);
     } catch (error) {
       const apiError = getApiError(error);
       setErrorMessage(
-        apiError?.code
+        apiError?.code && apiError.code !== INTERNAL_ERROR
           ? resolveDomainError(apiError).message
           : "등록 결과를 확인하지 못했습니다. 다시 눌러도 같은 예약은 하나만 등록됩니다.",
       );
@@ -157,11 +173,17 @@ export default function NewScheduledTransferPage() {
         `/scheduled-transfers/${id}/otp-verifications`,
         { otpCode },
       );
+      // 떠난 뒤에 온 결과는 고객이 보지 못했으므로 키를 남긴다.
+      if (!onScreen.current) {
+        refreshList();
+        return;
+      }
       forgetUnresolved(sent);
       finish(response.data.data, sent);
     } catch (error) {
+      if (!onScreen.current) return;
       const apiError = getApiError(error);
-      if (!apiError?.code) {
+      if (!apiError?.code || apiError.code === INTERNAL_ERROR) {
         setErrorMessage("인증 결과를 확인하지 못했습니다. 인증번호를 다시 입력해주세요.");
         return;
       }
@@ -169,7 +191,7 @@ export default function NewScheduledTransferPage() {
         await checkSaved(id, sent);
         return;
       }
-      if (!wasUncertain) {
+      if (!isOutcomeUnknown(error) && !wasUncertain) {
         setUncertain(false);
         forgetUnresolved(sent);
       }
@@ -182,6 +204,7 @@ export default function NewScheduledTransferPage() {
   async function checkSaved(id: string, sent: SentRequest) {
     try {
       const response = await apiClient.get<ApiResponseScheduled>(`/scheduled-transfers/${id}`);
+      if (!onScreen.current) return;
       const saved = response.data.data;
       if (saved?.status === "ACTIVE" || saved?.status === "COMPLETED") {
         forgetUnresolved(sent);
@@ -204,8 +227,12 @@ export default function NewScheduledTransferPage() {
         const previous = PREVIOUS[step];
         setErrorMessage(null);
         if (previous) setStep(previous);
-        else router.back();
+        else {
+          onScreen.current = false;
+          router.back();
+        }
       }}
+      backDisabled={submitting}
       onCancel={exit}
     />
   );
@@ -333,7 +360,7 @@ export default function NewScheduledTransferPage() {
           restartLabel={uncertain ? "예약 목록 보기" : "다시 등록하기"}
           onRestart={() => {
             if (uncertain) {
-              queryClient.invalidateQueries({ queryKey: scheduledTransfersKey(customerId) });
+              refreshList();
               exit();
               return;
             }
@@ -356,7 +383,20 @@ export default function NewScheduledTransferPage() {
   if (step === "done") {
     return (
       <MobileScreen>
-        <ScreenTitle className="pt-[56px]" description={CLOSED_DAY_NOTICE}>
+        <ScreenTitle
+          className="pt-[56px]"
+          description={
+            <>
+              {CLOSED_DAY_NOTICE}
+              {resumed ? (
+                <>
+                  <br />
+                  {RESUMED_NOTE}
+                </>
+              ) : null}
+            </>
+          }
+        >
           {recipient.recipientName}님에게 {what}을 보내도록 등록했어요
         </ScreenTitle>
         <div className="w-full px-[24px] pb-[24px]">

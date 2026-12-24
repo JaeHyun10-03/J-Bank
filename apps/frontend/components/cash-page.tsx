@@ -10,7 +10,12 @@ import { MobileScreen } from "@/components/mobile-screen";
 import { BottomActions, ErrorText, InfoRows, ScreenTitle } from "@/components/screen-parts";
 import { apiClient } from "@/lib/api-client";
 import { formatWon, isPositiveAmount } from "@/lib/format";
-import { moneyErrorMessage, UNRESOLVED_NOTICE, useMoneyRequest } from "@/lib/money-request";
+import {
+  moneyErrorMessage,
+  RESUMED_NOTE,
+  UNRESOLVED_NOTICE,
+  useMoneyRequest,
+} from "@/lib/money-request";
 import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
 import type { components } from "@/types/api";
 
@@ -36,7 +41,10 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [result, setResult] = useState<{ balanceAfter: number | undefined } | null>(null);
+  const [result, setResult] = useState<{
+    balanceAfter: number | undefined;
+    resumed: boolean;
+  } | null>(null);
   const amountValue = Number(amount);
   const request = { amount: amountValue, channel: "INTERNET_BANKING" };
   const { send, hasUnresolved } = useMoneyRequest({ kind, accountId, ...request });
@@ -68,15 +76,16 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const { response } = await send((config) =>
+      const { response, left, resumed } = await send((config) =>
         apiClient.post<ApiResponseAccountTransactionResponse>(
           `/accounts/${accountId}/${kind}`,
           request,
           config,
         ),
       );
-      setResult({ balanceAfter: response.data.data?.balanceAfter });
       refreshAfterTransfer(accountId);
+      if (left) return;
+      setResult({ balanceAfter: response.data.data?.balanceAfter, resumed });
     } catch (error) {
       setErrorMessage(moneyErrorMessage(error));
     } finally {
@@ -88,7 +97,20 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
   if (result) {
     return (
       <MobileScreen>
-        <ScreenTitle className="pt-[56px]" description={`${verb} 후 잔액 ${formatWon(result.balanceAfter)}`}>
+        <ScreenTitle
+          className="pt-[56px]"
+          description={
+            <>
+              {verb} 후 잔액 {formatWon(result.balanceAfter)}
+              {result.resumed ? (
+                <>
+                  <br />
+                  {RESUMED_NOTE}
+                </>
+              ) : null}
+            </>
+          }
+        >
           {formatWon(amountValue)}이 {done}
         </ScreenTitle>
         <BottomActions>
@@ -108,6 +130,7 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
             setErrorMessage(null);
             setStep("amount");
           }}
+          backDisabled={submitting}
           onCancel={cancel}
         />
         <ScreenTitle>

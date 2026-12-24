@@ -23,6 +23,7 @@ import { formatWon } from "@/lib/format";
 import {
   CANCELLED_TRANSFER_MESSAGE,
   moneyErrorMessage,
+  RESUMED_NOTE,
   UNRESOLVED_NOTICE,
   useMoneyRequest,
 } from "@/lib/money-request";
@@ -50,7 +51,11 @@ export default function PullMoneyPage() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [result, setResult] = useState<{ source: MyAccount; amount: number } | null>(null);
+  const [result, setResult] = useState<{
+    source: MyAccount;
+    amount: number;
+    resumed: boolean;
+  } | null>(null);
 
   const accounts = accountsQuery.data ?? [];
   const current = accounts.find((a) => a.accountId === accountId);
@@ -75,11 +80,12 @@ export default function PullMoneyPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const { response, sent } = await send((config) =>
+      const { response, sent, left, resumed } = await send((config) =>
         apiClient.post<ApiResponseTransferResponse>("/transfers", request, config),
       );
       const data = response.data.data;
       refreshAfterTransfer(accountId);
+      if (left) return;
       if (data?.status === "PENDING_OTP" && data.transactionId) {
         setInput({
           accountId,
@@ -101,7 +107,7 @@ export default function PullMoneyPage() {
         return;
       }
       if (data?.status === "CANCELLED") setErrorMessage(CANCELLED_TRANSFER_MESSAGE);
-      else setResult({ source, amount: amountValue });
+      else setResult({ source, amount: amountValue, resumed });
     } catch (error) {
       setErrorMessage(moneyErrorMessage(error));
     }
@@ -112,7 +118,12 @@ export default function PullMoneyPage() {
   if (result) {
     return (
       <MobileScreen>
-        <ScreenTitle className="pt-[56px]">가져오기 완료</ScreenTitle>
+        <ScreenTitle
+          className="pt-[56px]"
+          description={result.resumed ? RESUMED_NOTE : undefined}
+        >
+          가져오기 완료
+        </ScreenTitle>
         <div className="w-full px-[24px] pb-[24px]">
           <InfoRows
             rows={[
@@ -168,13 +179,14 @@ export default function PullMoneyPage() {
           label="가져올 통장"
           value={source ? `${source.accountNumber} · ${formatWon(source.balance)}` : null}
           placeholder="계좌를 선택해주세요"
+          disabled={submitting}
           onClick={() => setView("account")}
         />
         <PickField
           label="가져올 금액"
           value={amountValue > 0 ? formatWon(amountValue) : null}
           placeholder={source ? "금액을 입력해주세요" : "통장을 먼저 선택해주세요"}
-          disabled={!source}
+          disabled={!source || submitting}
           onClick={() => {
             setDraftAmount(amount);
             setView("amount");
