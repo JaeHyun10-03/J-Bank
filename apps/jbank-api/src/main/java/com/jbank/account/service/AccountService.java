@@ -151,6 +151,10 @@ public class AccountService {
     if (account.getStatus() == AccountStatus.CLOSED) {
       throw new AccountException(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
     }
+    // 만기 원금이 돌아올 계좌라 잔액보다 먼저 확인한다. 잔액을 다 비운 뒤에야 해지할 수 없다고 알리지 않는다.
+    if (accountRepository.hasActiveContract(accountId)) {
+      throw new AccountException(ErrorCode.ACC_013_ACTIVE_CONTRACT_EXISTS);
+    }
     if (account.getCurrentBalanceCache().compareTo(BigDecimal.ZERO) != 0) {
       throw new AccountException(ErrorCode.ACC_008_BALANCE_NOT_ZERO);
     }
