@@ -3,10 +3,12 @@ package com.jbank.transfer.repository;
 import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionStatus;
 import com.jbank.transfer.domain.TransactionType;
+import com.jbank.transfer.dto.RecipientResponse;
 import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -27,6 +29,22 @@ public interface TransactionRepository
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select t from Transaction t where t.transactionId = :transactionId")
   Optional<Transaction> findByIdForUpdate(@Param("transactionId") Long transactionId);
+
+  // 송금 화면의 최근 받는 계좌. 받는 계좌마다 가장 최근 이체만 남긴다. 내 계좌와 지금 거래할 수 없는 계좌는 고를 수
+  // 없으므로 뺀다. 고객 자신의 이체만 읽는다(V13 from_account_id 인덱스).
+  @Query(
+      "select new com.jbank.transfer.dto.RecipientResponse(a.accountNumber, c.name) "
+          + "from Transaction t join Account a on a.accountId = t.toAccountId "
+          + "join Customer c on c.customerId = a.customerId "
+          + "where t.fromAccountId in "
+          + "(select own.accountId from Account own where own.customerId = :customerId) "
+          + "and t.transactionType = com.jbank.transfer.domain.TransactionType.TRANSFER "
+          + "and t.status = com.jbank.transfer.domain.TransactionStatus.COMPLETED "
+          + "and a.customerId <> :customerId "
+          + "and a.status = com.jbank.account.domain.AccountStatus.ACTIVE "
+          + "group by a.accountId, a.accountNumber, c.name "
+          + "order by max(t.transactionId) desc")
+  List<RecipientResponse> findRecentRecipients(@Param("customerId") Long customerId, Limit limit);
 
   // 고액현금거래 판별 배치(구현계획 W5)가 하루치 입금·출금(현금성 거래) 합계를 계좌별로 집계할 때 쓴다.
   // DEPOSIT은 toAccountId만, WITHDRAWAL은 fromAccountId만 채워지므로 coalesce로 묶는다.

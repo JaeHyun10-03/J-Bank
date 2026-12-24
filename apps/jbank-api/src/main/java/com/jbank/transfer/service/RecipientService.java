@@ -7,6 +7,9 @@ import com.jbank.customer.repository.CustomerRepository;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.transfer.domain.TransactionException;
 import com.jbank.transfer.dto.RecipientResponse;
+import com.jbank.transfer.repository.TransactionRepository;
+import java.util.List;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,16 +17,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RecipientService {
 
+  private static final Limit RECENT_LIMIT = Limit.of(5);
+
   private final AccountRepository accountRepository;
   private final CustomerRepository customerRepository;
+  private final TransactionRepository transactionRepository;
   private final RecipientLookupLimit lookupLimit;
 
   public RecipientService(
       AccountRepository accountRepository,
       CustomerRepository customerRepository,
+      TransactionRepository transactionRepository,
       RecipientLookupLimit lookupLimit) {
     this.accountRepository = accountRepository;
     this.customerRepository = customerRepository;
+    this.transactionRepository = transactionRepository;
     this.lookupLimit = lookupLimit;
   }
 
@@ -43,5 +51,11 @@ public class RecipientService {
             .findNameById(account.getCustomerId())
             .orElseThrow(() -> new IllegalStateException("계좌의 고객이 없습니다"));
     return new RecipientResponse(account.getAccountNumber(), name);
+  }
+
+  /** 이미 돈을 보낸 상대라 조회 횟수에 넣지 않는다. */
+  @Transactional(readOnly = true)
+  public List<RecipientResponse> recent(Long customerId) {
+    return transactionRepository.findRecentRecipients(customerId, RECENT_LIMIT);
   }
 }

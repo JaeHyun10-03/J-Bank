@@ -16,8 +16,10 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -107,5 +109,14 @@ public class TransferController {
       @Valid @RequestBody RecipientLookupRequest request, @CurrentCustomerId Long customerId) {
     return ResponseEntity.ok(
         ApiResponse.success(recipientService.lookup(request.accountNumber(), customerId)));
+  }
+
+  @Operation(
+      summary = "최근 받는 계좌",
+      description = "내가 완료한 이체의 받는 계좌를 최근 순으로 중복 없이 최대 5개 줍니다. 내 계좌와 거래할 수 없는 계좌는 뺍니다.")
+  @GetMapping("/recent-recipients")
+  public ResponseEntity<ApiResponse<List<RecipientResponse>>> recentRecipients(
+      @CurrentCustomerId Long customerId) {
+    return ResponseEntity.ok(ApiResponse.success(recipientService.recent(customerId)));
   }
 }
