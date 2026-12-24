@@ -144,7 +144,7 @@ export default function BenefitsPage() {
       </div>
 
       <div className="flex-1" />
-      <BottomTabBar active="혜택" />
+      <BottomTabBar active="전체" />
     </MobileScreen>
   );
 }

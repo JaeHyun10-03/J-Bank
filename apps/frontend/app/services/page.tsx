@@ -164,7 +164,7 @@ export default function ServicesPage() {
       <div className="h-[20px] w-full" />
 
       <div className="flex-1" />
-      <BottomTabBar active="서비스" />
+      <BottomTabBar active="전체" />
     </MobileScreen>
   );
 }
