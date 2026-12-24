@@ -14,6 +14,7 @@ type DomainErrorEntry = {
  */
 const DOMAIN_ERROR_MAP: Record<string, DomainErrorEntry> = {
   COMMON_001_VALIDATION_FAILED: { message: "입력값을 다시 확인해주세요." },
+  COMMON_005_CONFLICT: { message: "이미 처리 중이거나 끝난 요청입니다. 거래내역을 확인해주세요." },
   COMMON_006_INTERNAL_ERROR: { message: "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요." },
   COMMON_008_TOO_MANY_REQUESTS: { message: "요청이 많습니다. 잠시 후 다시 시도해주세요." },
   COMMON_009_SERVICE_UNAVAILABLE: { message: "지금은 처리할 수 없습니다. 잠시 후 다시 시도해주세요." },

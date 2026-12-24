@@ -42,6 +42,8 @@ function apiError(status: number, code: string) {
 
 function fillTransfer() {
   useTransferWizardStore.getState().setInput({
+    accountId: "1",
+    recipientName: "이영희",
     fromAccountNumber: "110-000001-4",
     toAccountNumber: "110-000002-1",
     amount: 11_000_000,
@@ -63,7 +65,7 @@ beforeEach(() => {
 describe("송금 입력", () => {
   it("휴대폰번호 송금과 가짜 연락처가 없다", async () => {
     show(<TransferInputPage />);
-    expect(await screen.findByPlaceholderText("계좌번호 입력")).toBeTruthy();
+    expect(await screen.findByLabelText("받는 계좌번호")).toBeTruthy();
     expect(screen.queryByText("휴대폰번호")).toBeNull();
     expect(screen.queryByText(/010-/)).toBeNull();
     expect(screen.queryByText("모든 연락처")).toBeNull();
@@ -71,8 +73,14 @@ describe("송금 입력", () => {
 
   it("계좌번호와 금액을 넣으면 확인 화면으로 넘어간다", async () => {
     const user = userEvent.setup();
+    post.mockResolvedValue({ data: { data: { recipientName: "이영희" } } });
     show(<TransferInputPage />);
-    await user.type(screen.getByPlaceholderText("계좌번호 입력"), "1100000021");
+    await user.type(await screen.findByLabelText("받는 계좌번호"), "1100000021");
+    // 예금주를 확인하기 전에는 넘어갈 수 없다.
+    expect(await screen.findByText("이영희")).toBeTruthy();
+    expect(post).toHaveBeenCalledWith("/transfers/recipient-lookups", {
+      accountNumber: "110-000002-1",
+    });
     await user.click(screen.getByRole("button", { name: "다음" }));
     await screen.findByText(/50,000/);
     await user.click(screen.getByRole("button", { name: "+1만" }));
@@ -82,6 +90,7 @@ describe("송금 입력", () => {
     expect(useTransferWizardStore.getState()).toMatchObject({
       fromAccountNumber: "110-000001-4",
       toAccountNumber: "110-000002-1",
+      recipientName: "이영희",
       amount: 10_000,
     });
   });
@@ -95,7 +104,7 @@ describe("고액 이체 인증번호", () => {
     });
     const confirm = show(<TransferConfirmPage />);
     await userEvent.click(screen.getByRole("button", { name: "보내기" }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/accounts/1/transfer/otp"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/accounts/1/transfer/otp"));
     confirm.unmount();
     show(<TransferOtpPage />);
   }

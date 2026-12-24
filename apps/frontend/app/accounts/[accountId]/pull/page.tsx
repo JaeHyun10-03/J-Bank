@@ -36,6 +36,7 @@ export default function PullMoneyPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const customerId = useAuthStore((state) => state.customerId);
+  const customerName = useAuthStore((state) => state.name);
   const setInput = useTransferWizardStore((s) => s.setInput);
   const setPendingOtp = useTransferWizardStore((s) => s.setPendingOtp);
 
@@ -82,6 +83,8 @@ export default function PullMoneyPage() {
       queryClient.invalidateQueries({ queryKey: ["account-balance", accountId] });
       if (data?.status === "PENDING_OTP" && data.transactionId) {
         setInput({
+          accountId,
+          recipientName: customerName ?? "",
           fromAccountNumber: source.accountNumber ?? "",
           toAccountNumber: current.accountNumber ?? "",
           amount: amountValue,
