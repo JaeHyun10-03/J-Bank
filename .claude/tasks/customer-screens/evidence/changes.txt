@@ -426,14 +426,14 @@ M	perf/run-10m.sh
  apps/frontend/components/ui/input.tsx              |  24 -
  apps/frontend/components/ui/label.tsx              |  20 -
  apps/frontend/components/ui/separator.tsx          |  25 -
- apps/frontend/e2e/account-close.spec.ts            |  49 +-
+ apps/frontend/e2e/account-close.spec.ts            |  57 +-
  apps/frontend/e2e/auth.spec.ts                     |  10 +
  apps/frontend/e2e/deposit-withdraw.spec.ts         |   6 +-
- apps/frontend/e2e/helpers.ts                       |  88 ++-
+ apps/frontend/e2e/helpers.ts                       | 102 +++-
  apps/frontend/e2e/product-subscribe.spec.ts        |  31 +-
- apps/frontend/e2e/scheduled-transfer.spec.ts       | 158 +++++
+ apps/frontend/e2e/scheduled-transfer.spec.ts       | 159 ++++++
  apps/frontend/e2e/signup.spec.ts                   |  96 ++--
- apps/frontend/e2e/transfer.spec.ts                 |  74 +--
+ apps/frontend/e2e/transfer.spec.ts                 |  78 +--
  apps/frontend/lib/domain-error-map.ts              |  15 +-
  apps/frontend/lib/last-login-id.ts                 |  10 +
  apps/frontend/lib/money-request.ts                 |  31 +
@@ -661,7 +661,7 @@ M	perf/run-10m.sh
  ...241\234\354\232\260\354\260\250\355\212\270.md" |  86 ++-
  ...270\260\354\210\240\354\212\244\355\203\235.md" |  31 +-
  ...236\220\354\235\270\353\205\270\355\212\270.md" |   4 +
- ...260\234\354\204\240\352\263\274\354\240\234.md" |  26 +
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |  30 +
  docs/adr/0016-operator-account.md                  |   2 +-
  docs/adr/0017-token-type.md                        |  51 ++
  docs/adr/0018-scheduled-transfer.md                |  72 +++
@@ -677,5 +677,5 @@ M	perf/run-10m.sh
  perf/ec2/metrics_proxy.py                          |  15 +
  perf/prepare-accounts.py                           |  23 +-
  perf/run-10m.sh                                    |  14 +-
- 335 files changed, 15439 insertions(+), 5804 deletions(-)
+ 335 files changed, 15464 insertions(+), 5810 deletions(-)
 
