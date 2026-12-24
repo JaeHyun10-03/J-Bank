@@ -62,6 +62,10 @@ public class OpenApiConfig {
                     예외는 로그인과 고객 등록(`POST /api/v1/customers`)입니다.
                     맞지 않으면 403 `COMMON_007_CSRF_TOKEN_INVALID`입니다.
 
+                    운영자 API(`/api/v1/admin/**`와 계좌 상태 변경)는 고객과 다른 쿠키를 씁니다.
+                    `POST /api/v1/admin/auth/login`으로 로그인하고, `X-CSRF-TOKEN`에는
+                    그 응답의 `csrfToken`(`OPERATOR-XSRF-TOKEN` 쿠키와 같은 값)을 넣습니다.
+
                     **4. 이체·입금·출금은 `Idempotency-Key` 헤더가 필수입니다.**
                     클라이언트가 만든 UUID를 넣습니다. 같은 키로 다시 보내면 처음 처리 결과를 돌려주고 두 번 처리하지 않습니다.
 
