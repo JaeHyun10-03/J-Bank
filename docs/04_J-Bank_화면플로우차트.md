@@ -217,7 +217,7 @@ flowchart TD
     SubmitOtp --> OtpResult{"검증 결과"}
     OtpResult -- "AUTH_004 불일치" --> OtpMismatch["OTP 불일치 안내, 재입력"] --> OtpScreen
     OtpResult -- "AUTH_005 만료" --> OtpExpired["OTP 만료 안내, 지급정지 해제됨, 이체 재시작 유도"] --> TransferInput
-    OtpResult -- "TXN_005 이미 처리됨/만료" --> AlreadyProcessed["이미 처리되었거나 취소된 거래 안내"] --> AccountDetail
+    OtpResult -- "TXN_005, 또는 응답이 끊긴 뒤 만료" --> AlreadyProcessed["이미 보내졌거나 취소됐다는 안내, 재송금 버튼 없음"] --> History["출금 계좌의 거래내역"]
     OtpResult -- 성공 --> TransferComplete
 
     TransferComplete --> AccountDetail
@@ -229,7 +229,9 @@ flowchart TD
 
 계좌번호를 다 넣으면 API-027로 예금주를 조회하고, 이름이 확인되기 전에는 다음으로 갈 수 없다. 번호를 고쳐 넣는 동안 늦게 온 이전 응답이 새 번호의 이름을 덮지 않도록 조회 결과를 계좌번호별로 보관한다. 실패한 조회는 횟수 제한을 쓰므로 자동으로 다시 시도하지 않는다.
 
-응답이 끊기면 실패로 단정하지 않고 "처리 결과를 확인하지 못했다"고 안내한다. 같은 내용으로 다시 누르면 같은 `Idempotency-Key`를 써 두 번 나가지 않는다.
+응답이 끊기면 실패로 단정하지 않고 "처리 결과를 확인하지 못했다"고 안내한다. 같은 내용으로 다시 누르면 뒤로 갔다 왔더라도 같은 `Idempotency-Key`를 써 두 번 나가지 않는다. 이어 간 이체가 그사이 취소됐으면(`CANCELLED`) 보냈다고 하지 않고 취소를 알린다. 새로고침하면 키를 잊으므로 거래내역에서 확인해야 한다.
+
+인증번호 확인의 응답이 끊기면 이미 보내졌을 수 있다. 다시 확인해 `TXN_005`나 `AUTH_005`가 와도, 시간이 다 돼도 "돈이 빠져나가지 않았다"고 하지 않고 거래내역으로 보낸다. `TXN_005`는 완료와 취소를 구분하지 않는다.
 
 송금 입력은 계좌번호만 받는다. 휴대폰번호 송금은 번호로 계좌를 찾는 API가 없어, 고정 연락처로 완료 화면만 보여주던 흐름을 없앴다.
 
@@ -288,12 +290,16 @@ flowchart TD
     Submit -- "SCH_001 20건" --> Limit["하나를 취소하라는 안내"]
     Otp -- "성공" --> Done
     Otp -- "AUTH_004" --> Otp
-    Otp -- "AUTH_005 또는 TXN_005" --> Again["등록되지 않았다는 안내"] --> Confirm
+    Otp -- "AUTH_005" --> Again["등록되지 않았다는 안내"] --> Confirm
+    Otp -- "TXN_005, 또는 응답이 끊긴 뒤 AUTH_005" --> Check{"API-031 상태 조회"}
+    Check -- "ACTIVE·COMPLETED" --> Done
+    Check -- "CANCELLED" --> Again
+    Check -- "모름" --> List
     List --> Detail["상세 - 회차별 예정일과 실제 실행 시각"]
     Detail --> Cancel["한 번 더 묻고 API-032 취소"] --> Detail
 ```
 
-인증을 마치지 않은 예약은 목록에서도 "아직 등록되지 않았다"고 보여준다. 다시 등록할 때는 새 `Idempotency-Key`를 쓴다. 같은 키를 쓰면 이미 취소된 처음 예약이 돌아온다.
+인증을 마치지 않은 예약은 목록에서도 "아직 등록되지 않았다"고 보여준다. 다시 등록할 때는 새 `Idempotency-Key`를 쓴다. 같은 키를 쓰면 이미 취소된 처음 예약이 돌아온다. 응답이 끊긴 등록은 같은 키로 이어 가고, 취소된 예약이 돌아오면 등록됐다고 하지 않는다.
 
 ## 9. 프론트엔드 구현 시 참고사항
 
