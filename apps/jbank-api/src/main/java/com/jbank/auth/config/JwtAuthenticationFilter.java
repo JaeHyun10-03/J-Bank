@@ -29,7 +29,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
     readCookie(request, "access_token")
-        .flatMap(jwtTokenProvider::parse)
+        .flatMap(jwtTokenProvider::parseAccessToken)
         .ifPresent(this::authenticate);
     filterChain.doFilter(request, response);
   }

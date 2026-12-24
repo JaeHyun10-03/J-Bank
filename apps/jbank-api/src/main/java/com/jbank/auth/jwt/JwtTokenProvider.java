@@ -55,8 +55,17 @@ public class JwtTokenProvider {
         .compact();
   }
 
-  /** 서명·만료 검증에 실패하면 빈 값을 반환한다. 위조/만료를 구분해서 처리할 필요가 없다. */
-  public Optional<Claims> parse(String token) {
+  /** 인증 토큰을 읽는다. 서명·만료 검증에 실패하면 빈 값이다. 위조/만료를 구분해서 처리할 필요가 없다. */
+  public Optional<Claims> parseAccessToken(String token) {
+    return parseSigned(token);
+  }
+
+  /** 갱신 토큰을 읽는다. 서명·만료 검증에 실패하면 빈 값이다. */
+  public Optional<Claims> parseRefreshToken(String token) {
+    return parseSigned(token);
+  }
+
+  private Optional<Claims> parseSigned(String token) {
     try {
       return Optional.of(
           Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload());
