@@ -176,6 +176,8 @@ public class ScheduledTransferService {
             status -> lockOwned(id, customerId).cancel(clock.instant()));
         throw new ScheduledTransferException(ErrorCode.AUTH_004_OTP_MISMATCH);
       }
+      case ALREADY_USED ->
+          throw new ScheduledTransferException(ErrorCode.TXN_005_TRANSACTION_NOT_PENDING);
       case EXPIRED -> throw new ScheduledTransferException(ErrorCode.AUTH_005_OTP_EXPIRED);
     };
   }

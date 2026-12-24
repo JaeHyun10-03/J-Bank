@@ -63,6 +63,9 @@ public class OtpVerificationService {
         pendingOtpCancellationService.cancel(transactionId);
         throw new TransactionException(ErrorCode.AUTH_004_OTP_MISMATCH);
       }
+        // 먼저 온 요청이 이 이체를 완료하는 중이다. 만료로 보고 취소하면 정상 인증한 이체가 사라진다.
+      case ALREADY_USED ->
+          throw new TransactionException(ErrorCode.TXN_005_TRANSACTION_NOT_PENDING);
       case EXPIRED -> {
         pendingOtpCancellationService.cancel(transactionId);
         throw new TransactionException(ErrorCode.AUTH_005_OTP_EXPIRED);

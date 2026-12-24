@@ -18,14 +18,20 @@ public class OneTimeCodeStore {
 
   // 읽기·비교·횟수 증가를 나누면 동시에 보낸 요청이 모두 증가 전 값을 보고 한도를 넘겨 비교한다. Redis는 스크립트를
   // 한 번에 하나씩 실행하므로 한 덩어리로 묶는다. 횟수의 유효시간은 번호와 같게 맞춘다.
+  // 맞은 번호는 지우지 않고 썼다는 표시로 바꾼다. 지우면 거의 동시에 온 같은 정답이 만료로 보여, 첫 요청이
+  // 완료하려던 이체를 뒤 요청이 취소한다.
   private static final String VERIFY_SCRIPT =
       """
       local stored = redis.call('GET', KEYS[1])
       if not stored then
         return 0
       end
+      if stored == 'used' then
+        return 4
+      end
       if stored == ARGV[1] then
-        redis.call('DEL', KEYS[1], KEYS[2])
+        redis.call('SET', KEYS[1], 'used', 'KEEPTTL')
+        redis.call('DEL', KEYS[2])
         return 1
       end
       local failures = redis.call('INCR', KEYS[2])
@@ -75,7 +81,10 @@ public class OneTimeCodeStore {
     return code;
   }
 
-  /** 한도만큼 틀리면 번호를 폐기한다. 그 뒤에는 정답을 넣어도 EXPIRED다. LIMIT_EXCEEDED는 폐기한 요청 하나에만 돌아간다. */
+  /**
+   * 한도만큼 틀리면 번호를 폐기한다. 그 뒤에는 정답을 넣어도 EXPIRED다. LIMIT_EXCEEDED는 폐기한 요청 하나에만 돌아간다. MATCH도 하나뿐이고, 그 뒤
+   * 유효시간 안의 요청은 ALREADY_USED다.
+   */
   public Result verify(String subject, String input) {
     Long outcome =
         script()
@@ -90,6 +99,7 @@ public class OneTimeCodeStore {
       case 1 -> Result.MATCH;
       case 2 -> Result.MISMATCH;
       case 3 -> Result.LIMIT_EXCEEDED;
+      case 4 -> Result.ALREADY_USED;
       default -> Result.EXPIRED;
     };
   }
@@ -115,6 +125,8 @@ public class OneTimeCodeStore {
     MATCH,
     MISMATCH,
     LIMIT_EXCEEDED,
+    /** 다른 요청이 이미 맞는 번호로 통과했다. 그 요청의 처리는 아직 끝나지 않았을 수 있다. */
+    ALREADY_USED,
     EXPIRED
   }
 }

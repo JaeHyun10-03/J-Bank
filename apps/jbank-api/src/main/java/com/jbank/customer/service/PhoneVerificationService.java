@@ -111,7 +111,7 @@ public class PhoneVerificationService {
         pending(id).delete();
       }
       case MISMATCH -> throw new CustomerException(ErrorCode.AUTH_004_OTP_MISMATCH);
-      case LIMIT_EXCEEDED, EXPIRED -> throw verificationRequired();
+      case LIMIT_EXCEEDED, ALREADY_USED, EXPIRED -> throw verificationRequired();
     }
   }
 
