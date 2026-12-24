@@ -6,6 +6,7 @@ import com.jbank.transfer.domain.TransactionType;
 import com.jbank.transfer.dto.RecipientResponse;
 import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
@@ -45,6 +46,14 @@ public interface TransactionRepository
           + "group by a.accountId, a.accountNumber, c.name "
           + "order by max(t.transactionId) desc")
   List<RecipientResponse> findRecentRecipients(@Param("customerId") Long customerId, Limit limit);
+
+  // 거래내역 한 페이지에 나온 상대 계좌들의 번호와 예금주를 한 번에 읽는다.
+  @Query(
+      "select new com.jbank.transfer.repository.AccountHolder("
+          + "a.accountId, a.accountNumber, c.name) "
+          + "from Account a join Customer c on c.customerId = a.customerId "
+          + "where a.accountId in :accountIds")
+  List<AccountHolder> findHolders(@Param("accountIds") Collection<Long> accountIds);
 
   // 고액현금거래 판별 배치(구현계획 W5)가 하루치 입금·출금(현금성 거래) 합계를 계좌별로 집계할 때 쓴다.
   // DEPOSIT은 toAccountId만, WITHDRAWAL은 fromAccountId만 채워지므로 coalesce로 묶는다.

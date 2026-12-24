@@ -23,6 +23,7 @@ import com.jbank.transfer.domain.TransactionStatus;
 import com.jbank.transfer.domain.TransactionType;
 import com.jbank.transfer.dto.AccountTransactionResponse;
 import com.jbank.transfer.dto.DepositRequest;
+import com.jbank.transfer.dto.TransactionDirection;
 import com.jbank.transfer.dto.TransactionSummaryResponse;
 import com.jbank.transfer.service.DepositService;
 import com.jbank.transfer.service.TransactionHistoryService;
@@ -123,7 +124,11 @@ class AccountTransactionControllerTest {
                         TransactionStatus.COMPLETED,
                         null,
                         OffsetDateTime.now(),
-                        OffsetDateTime.now())),
+                        OffsetDateTime.now(),
+                        TransactionDirection.IN,
+                        null,
+                        null,
+                        new BigDecimal("100000.00"))),
                 0,
                 20,
                 1,
@@ -133,7 +138,9 @@ class AccountTransactionControllerTest {
         .perform(get("/api/v1/accounts/1/transactions").with(AuthPostProcessors.asCustomer(1L)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.totalElements").value(1))
-        .andExpect(jsonPath("$.data.content[0].transactionId").value("10"));
+        .andExpect(jsonPath("$.data.content[0].transactionId").value("10"))
+        .andExpect(jsonPath("$.data.content[0].direction").value("IN"))
+        .andExpect(jsonPath("$.data.content[0].balanceAfter").value("100000.00"));
   }
 
   @Test

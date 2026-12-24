@@ -5,18 +5,27 @@ import com.jbank.account.domain.AccountException;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.PageResponse;
+import com.jbank.ledger.domain.LedgerEntry;
+import com.jbank.ledger.repository.LedgerEntryRepository;
 import com.jbank.transfer.domain.PendingCredit;
 import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionType;
+import com.jbank.transfer.dto.TransactionDirection;
 import com.jbank.transfer.dto.TransactionHistoryFilter;
 import com.jbank.transfer.dto.TransactionSummaryResponse;
+import com.jbank.transfer.repository.AccountHolder;
 import com.jbank.transfer.repository.TransactionRepository;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -28,11 +37,15 @@ public class TransactionHistoryService {
 
   private final AccountRepository accountRepository;
   private final TransactionRepository transactionRepository;
+  private final LedgerEntryRepository ledgerEntryRepository;
 
   public TransactionHistoryService(
-      AccountRepository accountRepository, TransactionRepository transactionRepository) {
+      AccountRepository accountRepository,
+      TransactionRepository transactionRepository,
+      LedgerEntryRepository ledgerEntryRepository) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
+    this.ledgerEntryRepository = ledgerEntryRepository;
   }
 
   @Transactional(readOnly = true)
@@ -53,7 +66,31 @@ public class TransactionHistoryService {
 
     Page<Transaction> page =
         transactionRepository.findAll(buildSpecification(accountId, filter, from, to), pageable);
-    return PageResponse.from(page.map(TransactionHistoryService::toSummary));
+    Map<Long, AccountHolder> counterparties = loadCounterparties(accountId, page.getContent());
+    Map<Long, BigDecimal> balances = loadBalances(accountId, page.getContent());
+    return PageResponse.from(
+        page.map(transaction -> toSummary(accountId, transaction, counterparties, balances)));
+  }
+
+  // 거래마다 조회하면 건수만큼 SQL이 늘어난다. 한 페이지 분량을 한 번에 읽어 맞춘다.
+  private Map<Long, AccountHolder> loadCounterparties(
+      Long accountId, List<Transaction> transactions) {
+    Set<Long> accountIds =
+        transactions.stream()
+            .filter(transaction -> transaction.getTransactionType() == TransactionType.TRANSFER)
+            .map(transaction -> counterpartyId(accountId, transaction))
+            .collect(Collectors.toSet());
+    return transactionRepository.findHolders(accountIds).stream()
+        .collect(Collectors.toMap(AccountHolder::accountId, Function.identity()));
+  }
+
+  private Map<Long, BigDecimal> loadBalances(Long accountId, List<Transaction> transactions) {
+    List<Long> transactionIds = transactions.stream().map(Transaction::getTransactionId).toList();
+    return ledgerEntryRepository
+        .findByAccountIdAndTransactionIdIn(accountId, transactionIds)
+        .stream()
+        .collect(
+            Collectors.toMap(LedgerEntry::getTransactionId, LedgerEntry::getBalanceAfterSnapshot));
   }
 
   private Specification<Transaction> buildSpecification(
@@ -103,7 +140,25 @@ public class TransactionHistoryService {
     };
   }
 
-  private static TransactionSummaryResponse toSummary(Transaction transaction) {
+  private static boolean isOutgoing(Long accountId, Transaction transaction) {
+    return accountId.equals(transaction.getFromAccountId());
+  }
+
+  private static Long counterpartyId(Long accountId, Transaction transaction) {
+    return isOutgoing(accountId, transaction)
+        ? transaction.getToAccountId()
+        : transaction.getFromAccountId();
+  }
+
+  private static TransactionSummaryResponse toSummary(
+      Long accountId,
+      Transaction transaction,
+      Map<Long, AccountHolder> counterparties,
+      Map<Long, BigDecimal> balances) {
+    AccountHolder counterparty =
+        transaction.getTransactionType() == TransactionType.TRANSFER
+            ? counterparties.get(counterpartyId(accountId, transaction))
+            : null;
     return new TransactionSummaryResponse(
         String.valueOf(transaction.getTransactionId()),
         transaction.getTransactionType(),
@@ -111,6 +166,10 @@ public class TransactionHistoryService {
         transaction.getStatus(),
         transaction.getMemo(),
         transaction.getProcessedAt(),
-        transaction.getCreatedAt());
+        transaction.getCreatedAt(),
+        isOutgoing(accountId, transaction) ? TransactionDirection.OUT : TransactionDirection.IN,
+        counterparty == null ? null : counterparty.recipientName(),
+        counterparty == null ? null : counterparty.accountNumber(),
+        balances.get(transaction.getTransactionId()));
   }
 }
