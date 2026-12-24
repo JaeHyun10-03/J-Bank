@@ -43,7 +43,27 @@ def request(method, path, body=None, headers=None):
         return e.code, e.headers, json.loads(e.read() or b"{}")
 
 
+def verify_phone(phone):
+    """가입용 휴대폰 인증을 마치고 인증 ID를 준다. 대상 서버에 데모 설정(JBANK_SIGNUP_PHONE_DEMO_EXPOSE)이 켜져 있어야 한다.
+
+    이 API가 없는 이전 이미지는 401·403·404를 주므로 인증 없이 가입하게 None을 준다.
+    """
+    base = "/api/v1/customers/phone-verifications"
+    status, _, body = request("POST", base, {"phone": phone})
+    if status in (401, 403, 404):
+        return None
+    code = (body.get("data") or {}).get("demoOtpCode")
+    if status != 201 or not code:
+        raise RuntimeError(f"휴대폰 인증번호 발급 실패(데모 설정 확인): {status} {body.get('error')}")
+    verification_id = body["data"]["verificationId"]
+    status, _, body = request("POST", f"{base}/{verification_id}/confirm", {"otpCode": code})
+    if status != 200:
+        raise RuntimeError(f"휴대폰 인증 확인 실패: {status} {body}")
+    return verification_id
+
+
 def register(login_id, seq):
+    phone = "010-8%03d-%04d" % (seq // 10000, seq % 10000)
     status, _, body = request("POST", "/api/v1/customers", {
         "name": login_id,
         "loginId": login_id,
@@ -51,7 +71,8 @@ def register(login_id, seq):
         # 주민번호는 중복만 검사한다(형식 검증 없음). perf 전용 가짜 번호.
         "residentRegNo": "990101" + str(3000000 + seq),
         "birthDate": "1999-01-01",
-        "phone": "010-8%03d-%04d" % (seq // 10000, seq % 10000),
+        "phone": phone,
+        "phoneVerificationId": verify_phone(phone),
         "address": "서울",
         "occupation": "회사원",
         "identityVerificationMethod": "FACE_TO_FACE",

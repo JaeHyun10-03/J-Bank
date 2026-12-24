@@ -56,13 +56,28 @@ def login():
     return None
 
 
+def verify_phone(phone):
+    """가입용 휴대폰 인증 ID. 인증 API가 없는 이전 이미지나 데모 설정이 꺼진 서버면 None."""
+    base = "/api/v1/customers/phone-verifications"
+    status, _, body = call("POST", base, {"phone": phone})
+    if status != 201:
+        return None
+    data = json.loads(body)["data"]
+    if not data.get("demoOtpCode"):
+        return None
+    status, _, _ = call("POST", f"{base}/{data['verificationId']}/confirm", {"otpCode": data["demoOtpCode"]})
+    return data["verificationId"] if status == 200 else None
+
+
 def register():
     try:
+        verification_id = verify_phone("010-9999-9999")
         call("POST", "/api/v1/customers", {
             "name": LOGIN_ID, "loginId": LOGIN_ID, "password": PASSWORD,
             "residentRegNo": "9901019999999", "birthDate": "1999-01-01", "phone": "010-9999-9999",
             "address": "서울", "occupation": "회사원", "identityVerificationMethod": "FACE_TO_FACE",
             "transactionPurpose": "급여", "fundSource": "근로소득",
+            "phoneVerificationId": verification_id,
         })
     except OSError:
         pass
