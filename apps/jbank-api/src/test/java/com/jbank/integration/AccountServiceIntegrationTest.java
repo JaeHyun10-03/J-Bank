@@ -482,6 +482,40 @@ class AccountServiceIntegrationTest {
             openedOrder.get(3), openedOrder.get(2), openedOrder.get(1), openedOrder.get(0));
   }
 
+  @Test
+  void 상태를_여러_개_주면_그중_하나인_계좌만_반환하고_빈_목록이면_전체를_반환한다() {
+    // given
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    List<String> ids = saveAccounts(customerId, 4);
+    accountService.close(Long.valueOf(ids.get(0)), customerId);
+    accountService.changeStatus(
+        Long.valueOf(ids.get(1)), new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"));
+    accountService.changeStatus(
+        Long.valueOf(ids.get(2)), new AccountStatusChangeRequest(AccountStatus.DORMANT, "테스트"));
+
+    // when & then
+    assertThat(
+            listedIds(
+                customerId,
+                List.of(AccountStatus.ACTIVE, AccountStatus.SUSPENDED, AccountStatus.DORMANT),
+                PageRequest.of(0, 20)))
+        .containsExactly(ids.get(1), ids.get(2), ids.get(3));
+    assertThat(listedIds(customerId, List.of(), PageRequest.of(0, 20)))
+        .containsExactlyElementsOf(ids);
+  }
+
+  @Test
+  void 해지_계좌가_한_페이지를_넘어도_정상_계좌가_첫_페이지에_나온다() {
+    // given
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    saveAccounts(customerId, 21).forEach(id -> accountService.close(Long.valueOf(id), customerId));
+    String activeId = saveAccounts(customerId, 1).get(0);
+
+    // when & then
+    assertThat(listedIds(customerId, List.of(AccountStatus.ACTIVE), PageRequest.of(0, 20)))
+        .containsExactly(activeId);
+  }
+
   private List<String> saveAccounts(Long customerId, int count) {
     return IntStream.range(0, count)
         .mapToObj(i -> String.valueOf(saveZeroAccount(customerId).getAccountId()))
