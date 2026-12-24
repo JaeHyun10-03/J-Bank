@@ -1,19 +1,17 @@
 import { test, expect } from "@playwright/test";
 import {
-  SEED_CUSTOMERS,
   accountIdByAccountNumber,
   enterAmount,
-  login,
   openNewAccount,
   primaryAccountNumber,
   signUp,
 } from "./helpers";
 
-// 04번 화면플로우차트 8절 계좌해지 플로우. 매번 새 계좌를 만들어 해지하므로 기존
-// seed 계좌 잔액에 영향을 주지 않는다.
+// 04번 화면플로우차트 8절 계좌해지 플로우. 매번 새 고객과 계좌를 만든다. seed 고객에게
+// 계좌를 계속 열면 계좌가 20개를 넘어 새 계좌가 선택 목록의 첫 페이지에 나오지 않는다.
 test.describe("계좌해지", () => {
   test("잔액이 0원인 계좌는 바로 해지된다", async ({ page }) => {
-    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await signUp(page);
     const accountNumber = await openNewAccount(page);
     const accountId = accountIdByAccountNumber(accountNumber);
 
@@ -24,7 +22,7 @@ test.describe("계좌해지", () => {
   });
 
   test("잔액이 남아있으면 해지가 거절된다", async ({ page }) => {
-    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await signUp(page);
     const accountNumber = await openNewAccount(page);
     const accountId = accountIdByAccountNumber(accountNumber);
 
@@ -41,7 +39,7 @@ test.describe("계좌해지", () => {
   });
 
   test("가입 중인 상품이 있으면 잔액이 0원이어도 해지가 거절된다", async ({ page }) => {
-    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await signUp(page);
     const accountNumber = await openNewAccount(page);
     const accountId = accountIdByAccountNumber(accountNumber);
 

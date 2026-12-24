@@ -57,6 +57,20 @@ export async function expireOtp(redis: Redis, transactionId: string): Promise<vo
   await redis.del(`transfer:otp:${transactionId}`);
 }
 
+/**
+ * 예금주 조회 횟수(고객당 10분 30회)를 비운다. 시험들이 seed 고객 하나를 함께 써서, 잇달아 실행하면 앞선 실행의
+ * 횟수 때문에 429가 난다. 제한 자체는 백엔드 RecipientLookupIntegrationTest가 확인한다.
+ */
+export async function resetRecipientLookups(loginId: string): Promise<void> {
+  const customerId = queryLocalDb(`SELECT customer_id FROM customers WHERE login_id = '${loginId}'`);
+  const redis = otpRedisClient();
+  try {
+    await redis.del(`rate:recipient-lookup:${customerId}`);
+  } finally {
+    redis.disconnect();
+  }
+}
+
 export function randomPhone(): string {
   const suffix = Date.now().toString().slice(-8);
   return `010${suffix}`;

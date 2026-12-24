@@ -5,10 +5,10 @@ import {
   accountNumberByLoginId,
   enterAmount,
   enterRecipient,
-  login,
   openNewAccount,
   queryLocalDb,
   shownOtpCode,
+  signUp,
 } from "./helpers";
 
 // 예약·자동이체: 등록 → 실행 → 결과 → 취소, 고액 인증, 진행 중이면 해지 거절.
@@ -56,12 +56,13 @@ test.describe("예약·자동이체", () => {
 
   test.beforeEach(async ({ page }) => {
     leeAccountNumber = accountNumberByLoginId(LEE.loginId);
-    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    // 예금주 조회 횟수, 예약 20건, 계좌 목록이 앞선 실행과 섞이지 않게 매번 새 고객으로 시작한다.
+    await signUp(page);
     accountNumber = await openNewAccount(page);
     accountId = accountIdByAccountNumber(accountNumber);
   });
 
-  // 시험이 도중에 실패해도 진행 중인 예약이 남아 다음 실행의 20건 한도를 채우지 않게 한다.
+  // 시험이 도중에 실패해도 만든 예약이 로컬 DB에서 계속 실행되지 않게 취소한다.
   test.afterEach(async ({ page }) => {
     if (!accountId) return;
     const left = queryLocalDb(

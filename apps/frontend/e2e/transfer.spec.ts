@@ -9,6 +9,7 @@ import {
   login,
   otpRedisClient,
   queryLocalDb,
+  resetRecipientLookups,
   shownOtpCode,
   wrongOtpCode,
 } from "./helpers";
@@ -18,7 +19,8 @@ import {
 test.describe("계좌이체", () => {
   let leeAccountNumber: string;
 
-  test.beforeAll(() => {
+  test.beforeAll(async () => {
+    await resetRecipientLookups(SEED_CUSTOMERS.kim.loginId);
     leeAccountNumber = accountNumberByLoginId(SEED_CUSTOMERS.lee.loginId);
   });
 
