@@ -146,6 +146,7 @@ test.describe("계좌이체", () => {
     await enterAmount(page, "1234");
     await page.getByRole("button", { name: "다음" }).click();
     await page.waitForURL(/\/transfer\/confirm/);
+    await page.getByLabel("받는 사람에게 보일 메모").fill("점심");
     const before = transferCount();
     await loseResponseOnce(page, "**/api/v1/transfers");
     await page.getByRole("button", { name: "보내기" }).click();

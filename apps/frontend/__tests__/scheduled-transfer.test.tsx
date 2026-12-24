@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DetailPage from "@/app/scheduled-transfers/[scheduledTransferId]/page";
 import NewPage from "@/app/scheduled-transfers/new/page";
@@ -7,7 +7,14 @@ import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { clearUnresolved } from "@/lib/money-request";
 import { firstDueDate, startDateRange, todayInSeoul } from "@/lib/scheduled-transfers";
-import { apiError, fakeAccount, networkError, ok, renderWithClient } from "@/lib/test-support";
+import {
+  apiError,
+  fakeAccount,
+  lateResponse,
+  networkError,
+  ok,
+  renderWithClient,
+} from "@/lib/test-support";
 
 const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock("next/navigation", () => ({
@@ -221,6 +228,28 @@ describe("등록", () => {
     post.mockResolvedValueOnce(ok({ ...item }));
     await register();
     await screen.findByText(/등록했어요/);
+    const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("보내는 동안 앞 단계로 갈 수 없고, 떠난 뒤 온 등록은 같은 멱등키로 이어 간다", async () => {
+    await toConfirm();
+    const late = lateResponse();
+    post.mockReturnValueOnce(late.promise);
+    await register();
+    // 내용을 바꾸면 완료 화면이 실제 예약과 다른 금액을 보인다.
+    const back = screen.getByRole("button", { name: "뒤로가기" }) as HTMLButtonElement;
+    expect(back.disabled).toBe(true);
+    cleanup();
+    await act(async () => late.answer(ok({ ...item })));
+
+    await toConfirm();
+    expect(screen.getByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeTruthy();
+    post.mockResolvedValueOnce(ok({ ...item }));
+    await register();
+    await screen.findByText(/등록했어요/);
+    expect(screen.getByText(/한 번만 처리했어요/)).toBeTruthy();
     const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);

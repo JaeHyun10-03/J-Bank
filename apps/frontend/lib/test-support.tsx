@@ -61,6 +61,13 @@ export function networkError() {
   return new AxiosError("Network Error");
 }
 
+/** 시험이 정한 때에 도착하는 응답. 그 사이 화면을 떠나거나 내용을 바꾸는 상황을 만든다. */
+export function lateResponse() {
+  let answer: (value: unknown) => void = () => {};
+  const promise = new Promise((resolve) => (answer = resolve));
+  return { promise, answer };
+}
+
 export function ok(data: unknown) {
   return { data: { success: true, data } };
 }
