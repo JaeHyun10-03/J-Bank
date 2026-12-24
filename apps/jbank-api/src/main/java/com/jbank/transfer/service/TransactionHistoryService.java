@@ -4,6 +4,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountException;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.global.exception.ErrorCode;
+import com.jbank.global.paging.StablePageable;
 import com.jbank.global.response.PageResponse;
 import com.jbank.ledger.domain.LedgerEntry;
 import com.jbank.ledger.repository.LedgerEntryRepository;
@@ -65,7 +66,9 @@ public class TransactionHistoryService {
     }
 
     Page<Transaction> page =
-        transactionRepository.findAll(buildSpecification(accountId, filter, from, to), pageable);
+        transactionRepository.findAll(
+            buildSpecification(accountId, filter, from, to),
+            StablePageable.newestFirst(pageable, "transactionId"));
     Map<Long, AccountHolder> counterparties = loadCounterparties(accountId, page.getContent());
     Map<Long, BigDecimal> balances = loadBalances(accountId, page.getContent());
     return PageResponse.from(

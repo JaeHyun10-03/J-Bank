@@ -79,7 +79,14 @@ public class AccountTransactionController {
     return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
   }
 
-  @Operation(summary = "거래내역 조회", description = "type, from, to는 선택입니다. 목록 조회 공통 페이지 규칙을 따릅니다.")
+  @Operation(
+      summary = "거래내역 조회",
+      description =
+          """
+          type, from, to는 선택입니다. 정렬을 지정하지 않으면 최신순입니다. 목록 조회 공통 페이지 규칙을 따릅니다.
+          direction과 balanceAfter는 조회한 계좌 기준입니다. 이체 입금은 나중에 반영되지만 원래 거래 위치에
+          나오므로 위아래 거래의 balanceAfter가 이어지지 않을 수 있습니다.
+          """)
   @GetMapping("/transactions")
   public ResponseEntity<ApiResponse<PageResponse<TransactionSummaryResponse>>> getHistory(
       @PathVariable Long accountId,
