@@ -1,33 +1,55 @@
 "use client";
 
-import { useParams } from "next/navigation";
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import { useRouter } from "next/navigation";
+import { AppLinkButton } from "@/components/app-button";
+import { MobileNavBar } from "@/components/mobile-nav-bar";
 import { MobileScreen } from "@/components/mobile-screen";
-import { JKidsDetail } from "./_details/j-kids";
-import { JKidsAccountDetail } from "./_details/j-kids-account";
-import { JFarmDetail } from "./_details/j-farm";
-import { CreditLoanDetail } from "./_details/credit-loan";
-import { CheckCardDetail } from "./_details/checkcard";
-
-const DETAIL_SCREENS: Record<string, () => React.JSX.Element> = {
-  "j-kids": JKidsDetail,
-  "j-kids-account": JKidsAccountDetail,
-  "j-farm": JFarmDetail,
-  "credit-loan": CreditLoanDetail,
-  "one-checkcard": CheckCardDetail,
-};
+import {
+  BottomActions,
+  ErrorText,
+  InfoRows,
+  ScreenTitle,
+  StateText,
+} from "@/components/screen-parts";
+import { formatWon } from "@/lib/format";
+import { formatRate } from "@/lib/products";
+import { useProduct } from "./use-product";
 
 export default function ProductDetailPage() {
-  const { productCode } = useParams<{ productCode: string }>();
-  const Detail = DETAIL_SCREENS[productCode];
+  const router = useRouter();
+  const { productCode, product, isError } = useProduct();
 
-  if (!Detail) {
-    return <ScreenPlaceholder title="상품상세" />;
+  if (!product) {
+    return (
+      <MobileScreen>
+        <MobileNavBar onBack={() => router.back()} />
+        {isError ? (
+          <ErrorText className="px-[24px]">상품을 불러오지 못했습니다.</ErrorText>
+        ) : (
+          <StateText>불러오는 중...</StateText>
+        )}
+      </MobileScreen>
+    );
   }
 
   return (
     <MobileScreen>
-      <Detail />
+      <MobileNavBar onBack={() => router.back()} />
+      <ScreenTitle description="가입할 때 한 번 넣고, 만기에 원금과 이자를 같은 계좌로 받아요.">
+        {product.productName}
+      </ScreenTitle>
+      <div className="w-full px-[24px] pb-[24px]">
+        <InfoRows
+          rows={[
+            { label: "금리", value: formatRate(product.interestRate) },
+            { label: "가입 기간", value: `${product.contractPeriodMonths}개월` },
+            { label: "최소 가입금액", value: formatWon(product.minSubscriptionAmount) },
+          ]}
+        />
+      </div>
+      <BottomActions>
+        <AppLinkButton href={`/products/${productCode}/subscribe`}>가입하기</AppLinkButton>
+      </BottomActions>
     </MobileScreen>
   );
 }

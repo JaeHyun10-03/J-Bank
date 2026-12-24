@@ -1,190 +1,166 @@
 "use client";
 
-import { useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { Landmark, Check } from "lucide-react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { AccountRow } from "@/components/account-row";
+import { AmountForm } from "@/components/amount-form";
+import { AppButton, AppLinkButton } from "@/components/app-button";
+import { MobileNavBar } from "@/components/mobile-nav-bar";
+import { MobileScreen } from "@/components/mobile-screen";
+import {
+  BottomActions,
+  ErrorText,
+  InfoRows,
+  ScreenTitle,
+  StateText,
+} from "@/components/screen-parts";
 import { apiClient } from "@/lib/api-client";
 import { getApiError } from "@/lib/api-error";
+import { useAuthStore } from "@/lib/auth-store";
 import { resolveDomainError } from "@/lib/domain-error-map";
+import { formatWon } from "@/lib/format";
 import { TRADABLE_STATUSES, useMyAccounts, type MyAccount } from "@/lib/my-accounts";
-import { appendAmountDigit, removeLastAmountDigit, formatWon } from "@/lib/format";
-import { MobileScreen } from "@/components/mobile-screen";
-import { MobileNavBar } from "@/components/mobile-nav-bar";
-import { AmountKeypad } from "@/components/amount-keypad";
+import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
 import type { components } from "@/types/api";
+import { useProduct } from "../use-product";
 
-type ApiResponsePageProducts = components["schemas"]["ApiResponsePageResponseProductSummaryResponse"];
 type ApiResponseSubscribe = components["schemas"]["ApiResponseProductSubscribeResponse"];
 
-type Step = "account" | "amount" | "complete";
-
 export default function ProductSubscribePage() {
-  const { productCode } = useParams<{ productCode: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const customerId = useAuthStore((state) => state.customerId);
+  const refreshAfterTransfer = useRefreshAfterTransfer(queryClient);
+  const { productCode, product, isError } = useProduct();
+  const accountsQuery = useMyAccounts(TRADABLE_STATUSES);
 
-  const [step, setStep] = useState<Step>("account");
-  const [accountNumber, setAccountNumber] = useState<string | null>(null);
+  const [account, setAccount] = useState<MyAccount | null>(null);
   const [amount, setAmount] = useState("0");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<{ contractNumber: string; maturityAt: string } | null>(null);
 
-  const accountsQuery = useMyAccounts(TRADABLE_STATUSES);
-
-  const productsQuery = useQuery({
-    queryKey: ["products"],
-    queryFn: async () => {
-      const response = await apiClient.get<ApiResponsePageProducts>("/products", {
-        params: { page: 0, size: 20 },
-      });
-      return response.data.data?.content ?? [];
-    },
-  });
-  const product = productsQuery.data?.find((p) => p.productCode === productCode);
-
   const amountValue = Number(amount);
-
-  function selectAccount(account: MyAccount) {
-    setAccountNumber(account.accountNumber ?? null);
-    setStep("amount");
-  }
+  const minAmount = Number(product?.minSubscriptionAmount ?? 0);
 
   async function submit() {
-    if (!accountNumber) return;
+    if (!account || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMessage(null);
     try {
       const response = await apiClient.post<ApiResponseSubscribe>(
         `/products/${productCode}/subscriptions`,
-        { accountNumber, subscriptionAmount: amountValue },
+        { accountNumber: account.accountNumber, subscriptionAmount: amountValue },
       );
       const data = response.data.data;
+      refreshAfterTransfer(account.accountId ?? "");
+      queryClient.invalidateQueries({ queryKey: ["contracts", customerId] });
       setResult({
         contractNumber: data?.contractNumber ?? "",
         maturityAt: data?.maturityAt ?? "",
       });
-      setStep("complete");
     } catch (error) {
-      setErrorMessage(resolveDomainError(getApiError(error)).message);
+      const apiError = getApiError(error);
+      setErrorMessage(
+        apiError?.code
+          ? resolveDomainError(apiError).message
+          : // 가입 API는 멱등키를 받지 않는다. 다시 누르면 두 번 가입될 수 있어 먼저 확인하게 한다.
+            "처리 결과를 확인하지 못했습니다. 다시 누르기 전에 내 가입상품을 확인해주세요.",
+      );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
 
-  if (step === "complete" && result) {
+  if (result) {
     return (
-      <MobileScreen className="items-center px-[24px] pb-[24px] pt-[104px]">
-        <Check className="size-[36px] text-[#0114a7]" strokeWidth={3} />
-        <p className="mt-[24px] text-center text-[22px] font-bold text-[#191f28]">
-          {product?.productName ?? productCode} 가입이
+      <MobileScreen>
+        <ScreenTitle className="pt-[56px]">
+          {product?.productName}
           <br />
-          완료됐어요
-        </p>
-        <p className="mt-[16px] text-[14px] text-[#8b95a5]">계약번호 {result.contractNumber}</p>
-        {result.maturityAt ? (
-          <p className="text-[14px] text-[#8b95a5]">
-            만기일 {new Date(result.maturityAt).toLocaleDateString("ko-KR")}
-          </p>
-        ) : null}
-        <div className="min-h-px w-full flex-1" />
-        <button
-          type="button"
-          onClick={() => router.push("/contracts")}
-          className="w-full rounded-[14px] bg-[#edf1f7] py-[16px] text-[15px] font-semibold text-[#191f28]"
-        >
-          내 가입상품 보기
-        </button>
-        <button
-          type="button"
-          onClick={() => router.replace("/")}
-          className="mt-[8px] w-full rounded-[14px] bg-[#0114a7] py-[17px] text-[17px] font-semibold text-white"
-        >
-          홈으로
-        </button>
+          가입이 완료됐어요
+        </ScreenTitle>
+        <div className="w-full px-[24px] pb-[24px]">
+          <InfoRows
+            rows={[
+              { label: "계약번호", value: result.contractNumber },
+              { label: "가입금액", value: formatWon(amountValue) },
+              {
+                label: "만기일",
+                value: result.maturityAt
+                  ? new Date(result.maturityAt).toLocaleDateString("ko-KR")
+                  : "-",
+              },
+            ]}
+          />
+        </div>
+        <BottomActions>
+          <AppLinkButton variant="secondary" href="/contracts">
+            내 가입상품 보기
+          </AppLinkButton>
+          <AppButton onClick={() => router.replace("/")}>홈으로</AppButton>
+        </BottomActions>
       </MobileScreen>
     );
   }
 
-  if (step === "amount") {
-    const minAmount = Number(product?.minSubscriptionAmount ?? 0);
-    const valid = amountValue >= minAmount && amountValue > 0;
+  const cancel = () => router.push(`/products/${productCode}`);
+
+  if (account && product) {
     return (
-      <MobileScreen className="items-start">
-        <MobileNavBar onBack={() => setStep("account")} onCancel={() => router.back()} />
-        <div className="flex w-full flex-col gap-[8px] px-[24px] pt-[16px]">
-          <p className="text-[15px] font-semibold text-[#191f28]">{accountNumber} 에서 가입</p>
-        </div>
-        <div className="flex w-full flex-col gap-[8px] px-[24px] pb-[8px] pt-[16px]">
-          <p className="text-[24px] font-bold text-[#8b95a1]">얼마를 가입하시겠어요?</p>
-          {minAmount > 0 ? (
-            <p className="text-[14px]">
-              <span className="text-[#8b95a1]">최소 가입금액 </span>
-              <span className="font-semibold text-[#6b7684]">{formatWon(minAmount)}</span>
-            </p>
-          ) : null}
-        </div>
-        <div className="flex h-[86px] items-center px-[24px]">
-          <p className="text-[30px] font-bold text-[#191f28]">{formatWon(amountValue)}</p>
-        </div>
-        {errorMessage ? (
-          <p className="w-full px-[24px] pb-[8px] text-[13px] text-[#f04452]">{errorMessage}</p>
-        ) : null}
-        <div className="min-h-px flex-1" />
-        <AmountKeypad
-          onDigit={(d) => setAmount((cur) => appendAmountDigit(cur, d))}
-          onBackspace={() => setAmount((cur) => removeLastAmountDigit(cur))}
+      <MobileScreen>
+        <MobileNavBar onBack={() => setAccount(null)} onCancel={cancel} />
+        <AmountForm
+          title="얼마를 가입할까요?"
+          description={
+            <>
+              {product.productName} · {account.accountNumber}에서 출금
+              <br />
+              최소 가입금액 {formatWon(minAmount)}, 출금 가능금액{" "}
+              {formatWon(account.availableBalance)}
+            </>
+          }
+          amount={amount}
+          onChange={setAmount}
+          min={minAmount}
+          limit={Number(account.availableBalance ?? 0)}
+          error={errorMessage}
+          submitLabel="가입하기"
+          submitting={submitting}
+          onSubmit={submit}
         />
-        <div className="w-full px-[16px] pb-[16px] pt-[8px]">
-          <button
-            type="button"
-            disabled={!valid || submitting}
-            onClick={submit}
-            className={
-              valid && !submitting
-                ? "w-full rounded-[14px] bg-[#0114a7] py-[17px] text-[17px] font-semibold text-white"
-                : "w-full rounded-[14px] bg-[#f2f4f6] py-[17px] text-[17px] font-semibold text-[#b0b8c1]"
-            }
-          >
-            가입하기
-          </button>
-        </div>
       </MobileScreen>
     );
   }
 
   return (
-    <MobileScreen className="items-start">
-      <MobileNavBar onBack={() => router.back()} />
-      <div className="flex w-full flex-col px-[24px] pb-[24px] pt-[16px]">
-        <p className="text-[24px] font-bold leading-[30px] text-[#191f28]">
-          {product?.productName ?? "상품"} 가입
-        </p>
-        <p className="mt-[8px] text-[14px] text-[#8b95a5]">출금계좌를 선택해주세요</p>
+    <MobileScreen>
+      <MobileNavBar onBack={() => router.back()} onCancel={cancel} />
+      <ScreenTitle description={product ? `${product.productName}에 넣을 돈을 꺼낼 계좌예요.` : undefined}>
+        어느 계좌에서 가입할까요?
+      </ScreenTitle>
+      <div className="flex w-full flex-col px-[24px] pb-[24px]">
+        {accountsQuery.isPending ? (
+          <StateText>불러오는 중...</StateText>
+        ) : accountsQuery.isError ? (
+          <ErrorText>계좌 목록을 불러오지 못했습니다.</ErrorText>
+        ) : isError ? (
+          <ErrorText>상품을 불러오지 못했습니다.</ErrorText>
+        ) : accountsQuery.data.length === 0 ? (
+          <>
+            <StateText>가입할 수 있는 계좌가 없습니다.</StateText>
+            <AppLinkButton href="/accounts/open">계좌 개설하기</AppLinkButton>
+          </>
+        ) : (
+          accountsQuery.data.map((a) => (
+            <AccountRow key={a.accountId} account={a} onSelect={setAccount} />
+          ))
+        )}
       </div>
-      {accountsQuery.isPending ? (
-        <p className="px-[24px] text-[14px] text-[#6b7684]">불러오는 중...</p>
-      ) : accountsQuery.isError ? (
-        <p className="px-[24px] text-[14px] text-[#f04452]">계좌 목록을 불러오지 못했습니다.</p>
-      ) : accountsQuery.data.length === 0 ? (
-        <p className="px-[24px] text-[14px] text-[#6b7684]">가입할 수 있는 계좌가 없습니다.</p>
-      ) : null}
-      {(accountsQuery.data ?? []).map((account) => (
-        <button
-          key={account.accountId}
-          type="button"
-          onClick={() => selectAccount(account)}
-          className="flex w-full items-center gap-[12px] px-[24px] py-[12px]"
-        >
-          <div className="flex size-[40px] items-center justify-center rounded-full bg-[#3350f5]">
-            <Landmark className="size-[18px] text-white" strokeWidth={1.8} />
-          </div>
-          <div className="flex flex-1 flex-col items-start gap-[1px]">
-            <p className="text-[16px] font-semibold text-[#191f28]">입출금통장</p>
-            <p className="text-[13px] text-[#8b95a5]">{account.accountNumber}</p>
-          </div>
-        </button>
-      ))}
     </MobileScreen>
   );
 }
