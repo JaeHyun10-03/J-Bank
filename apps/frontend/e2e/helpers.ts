@@ -77,11 +77,75 @@ export async function enterPin(page: Page, pin: string) {
   }
 }
 
+/** 홈의 대표 계좌에 입금하고 계좌 상세로 돌아온다. seed 계좌는 잔액 0원으로 시작한다. */
+export async function depositToPrimary(page: Page, amountDigits: string) {
+  await goToPrimaryAccount(page);
+  await page.getByRole("link", { name: "입금" }).click();
+  await page.waitForURL(/\/deposit/);
+  await enterAmount(page, amountDigits);
+  await page.getByRole("button", { name: "다음" }).click();
+  await page.getByRole("button", { name: "입금하기" }).click();
+  await expect(page.getByText("입금됐어요")).toBeVisible();
+  await page.getByRole("button", { name: "확인" }).click();
+}
+
+/** 새 고객으로 가입해 계좌개설 화면까지 간다. 공유 seed 고객의 계좌를 건드리면 안 되는 테스트에 쓴다. */
+export async function signUp(page: Page) {
+  const { front, back } = randomSsn();
+  const phone = randomPhone();
+  const name = `테스트${Date.now().toString().slice(-6)}`;
+
+  await page.goto("/welcome");
+  await page.getByRole("link", { name: "제이뱅크 시작하기" }).click();
+  await page.waitForURL(/\/signup\/permissions/);
+
+  await page.getByRole("button", { name: "확인" }).click();
+  await page.waitForURL(/\/signup\/onboard/);
+
+  await page.getByRole("link", { name: "제이뱅크 시작하기" }).click();
+  await page.waitForURL(/\/signup\/name/);
+
+  await page.getByPlaceholder("이름").fill(name);
+  await page.getByRole("button", { name: "다음" }).click();
+  await page.waitForURL(/\/signup\/ssn/);
+
+  await page.getByPlaceholder("앞자리").fill(front);
+  await page.getByPlaceholder("뒷자리").pressSequentially(back);
+  await page.getByRole("button", { name: "본인인증 진행하기" }).click();
+  await page.waitForURL(/\/signup\/phone/);
+
+  await page.getByPlaceholder("010-1234-5678").fill(phone);
+  await page.getByRole("button", { name: "본인인증 진행하기" }).click();
+  await page.waitForURL(/\/signup\/otp/);
+
+  await page.getByPlaceholder("인증번호").fill("000000");
+  await page.getByRole("button", { name: "다음" }).click();
+  await page.waitForURL(/\/signup\/device-done/);
+
+  await page.getByRole("button", { name: "확인" }).click();
+  await page.waitForURL(/\/signup\/pin/);
+
+  await enterPin(page, "135790");
+  await enterPin(page, "135790");
+  await page.waitForURL(/\/accounts\/open/);
+}
+
 /** AmountKeypad(입금/출금/이체/가입금액 공통)로 금액 자릿수를 하나씩 누른다. */
 export async function enterAmount(page: Page, digits: string) {
   for (const digit of digits) {
     await page.getByRole("button", { name: digit, exact: true }).click();
   }
+}
+
+/** 계좌개설 화면에서 계좌를 하나 만들고 홈으로 돌아가 계좌번호를 돌려준다. */
+export async function openNewAccount(page: Page): Promise<string> {
+  await page.goto("/accounts/open");
+  await page.getByRole("button", { name: "계좌 개설하기" }).click();
+  const text = await page.getByText(/계좌가 개설됐습니다/).textContent();
+  const match = text?.match(/\d{3}-\d{6}-\d/);
+  if (!match) throw new Error("opened account number not found");
+  await page.getByRole("button", { name: "홈으로" }).click();
+  return match[0];
 }
 
 /** 로그인 화면으로는 다른 고객의 계좌번호를 알 방법이 없어 로컬 postgres 컨테이너를 직접 조회한다. */
