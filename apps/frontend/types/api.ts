@@ -103,8 +103,9 @@ export interface paths {
         put?: never;
         /**
          * 강화된 고객확인(EDD) 등록
-         * @description 고위험으로 분류된 고객만 호출할 수 있습니다. 고위험이 아닌 고객이면
-         *     409(ACC_004)가 납니다. 정상 처리되면 계좌 개설 게이트가 풀립니다.
+         * @description 고위험으로 분류된 고객이 본인 것만 등록할 수 있습니다. 다른 고객ID면 존재 여부와
+         *     상관없이 403이 납니다. 고위험이 아닌 고객이면 409(ACC_004)가 납니다. 정상
+         *     처리되면 계좌 개설 게이트가 풀립니다.
          */
         post: operations["registerEdd"];
         delete?: never;
@@ -167,6 +168,47 @@ export interface paths {
          * @description bcrypt 검증 후 인증·갱신·위조방지 쿠키 세 개를 발급합니다.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 운영자 로그아웃
+         * @description 이 운영자에게 발급된 토큰을 모두 무효로 하고 운영자 쿠키 두 개를 만료시킵니다.
+         */
+        post: operations["logout_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 운영자 로그인
+         * @description operator_token과 OPERATOR-XSRF-TOKEN 쿠키를 30분 동안 발급합니다. 갱신 토큰은 없어 만료되면
+         *     다시 로그인합니다. 5회 연속 실패하면 30분 동안 423(AUTH_002)이 납니다.
+         */
+        post: operations["login_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -251,8 +293,8 @@ export interface paths {
          * 계좌 상태변경
          * @description ACTIVE↔SUSPENDED, ACTIVE/SUSPENDED→DORMANT, DORMANT→ACTIVE만 허용합니다.
          *     CLOSED로의 전환은 이 API로 할 수 없습니다(해지 API를 쓰세요). 허용되지 않는
-         *     전이는 409(ACC_007)가 납니다. 운영자 전용이지만 운영자 역할 모델이 아직 없어
-         *     인증된 사용자면 누구나 호출할 수 있습니다.
+         *     전이는 409(ACC_007)가 납니다. 운영자 로그인이 필요하며 고객이 호출하면
+         *     403이 납니다.
          */
         patch: operations["changeStatus"];
         trace?: never;
@@ -329,8 +371,8 @@ export interface paths {
         /**
          * 이상거래 탐지 결과 조회(API-022)
          * @description FR-SUP-003 룰 기반 이상거래 탐지 결과를 조회합니다. ruleType, from, to는 선택입니다.
-         *     자동 차단은 하지 않고 조회만 제공합니다 — 운영자 전용이지만 운영자 역할 모델이
-         *     아직 없어 인증된 사용자면 누구나 호출할 수 있습니다.
+         *     자동 차단은 하지 않고 조회만 제공합니다. 운영자 로그인이 필요하며
+         *     고객이 호출하면 403이 납니다.
          */
         get: operations["getSuspiciousTransactions"];
         put?: never;
@@ -350,8 +392,8 @@ export interface paths {
         };
         /**
          * 감사 로그 조회
-         * @description eventType, actorId, from, to는 선택입니다. 운영자 전용이지만 운영자 역할
-         *     모델이 아직 없어 인증된 사용자면 누구나 호출할 수 있습니다.
+         * @description eventType, actorId, from, to는 선택입니다. 운영자 로그인이 필요하며 고객이
+         *     호출하면 403이 납니다.
          */
         get: operations["getAuditLogs"];
         put?: never;
@@ -378,7 +420,7 @@ export interface paths {
         post?: never;
         /**
          * 계좌 해지
-         * @description 잔액과 지급정지 금액이 모두 0원이어야 해지할 수 있습니다.
+         * @description 잔액과 지급정지 금액이 모두 0원이고 가입 중인 상품이 없어야 해지할 수 있습니다.
          */
         delete: operations["close"];
         options?: never;
@@ -452,6 +494,8 @@ export interface components {
             fromAccountBalanceAfter?: number;
             /** Format: date-time */
             processedAt?: string;
+            /** @description 데모용 인증번호. 실제 문자를 보내지 않는 데모 환경에서 설정을 켰을 때, 처음 인증 대기로 바뀐 응답에만 있다. */
+            demoOtpCode?: string;
         };
         OtpVerificationRequest: {
             otpCode: string;
@@ -546,6 +590,22 @@ export interface components {
             accessTokenExpiresAt?: string;
             csrfToken?: string;
         };
+        OperatorLoginRequest: {
+            loginId: string;
+            password: string;
+        };
+        ApiResponseOperatorLoginResponse: {
+            success?: boolean;
+            data?: components["schemas"]["OperatorLoginResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        OperatorLoginResponse: {
+            operatorId?: string;
+            loginId?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            csrfToken?: string;
+        };
         AccountOpenRequest: {
             /** @enum {string} */
             productType: "CHECKING";
@@ -572,7 +632,7 @@ export interface components {
             transactionId?: string;
             accountId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL";
             amount?: number;
             balanceAfter?: number;
             /** Format: date-time */
@@ -787,7 +847,7 @@ export interface components {
         TransactionSummaryResponse: {
             transactionId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL";
             amount?: number;
             /** @enum {string} */
             status?: "PENDING" | "PENDING_OTP" | "COMPLETED" | "FAILED" | "CANCELLED";
@@ -1020,6 +1080,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLoginResponse"];
+                };
+            };
+        };
+    };
+    logout_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    login_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOperatorLoginResponse"];
                 };
             };
         };
