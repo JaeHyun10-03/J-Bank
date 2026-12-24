@@ -20,6 +20,7 @@ import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.repository.CustomerRepository;
 import com.jbank.customer.repository.CustomerRiskAssessmentHistoryRepository;
 import com.jbank.global.exception.ErrorCode;
+import com.jbank.global.paging.StablePageable;
 import com.jbank.global.response.PageResponse;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -185,10 +186,11 @@ public class AccountService {
   @Transactional(readOnly = true)
   public PageResponse<CustomerAccountSummaryResponse> listByCustomer(
       Long customerId, AccountStatus statusFilter, Pageable pageable) {
+    Pageable stablePageable = StablePageable.of(pageable, "accountId");
     Page<Account> page =
         statusFilter == null
-            ? accountRepository.findByCustomerId(customerId, pageable)
-            : accountRepository.findByCustomerIdAndStatus(customerId, statusFilter, pageable);
+            ? accountRepository.findByCustomerId(customerId, stablePageable)
+            : accountRepository.findByCustomerIdAndStatus(customerId, statusFilter, stablePageable);
     return PageResponse.from(page.map(AccountService::toSummary));
   }
 
