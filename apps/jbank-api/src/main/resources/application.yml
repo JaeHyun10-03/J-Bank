@@ -50,7 +50,7 @@ jbank:
     credit-worker:
       enabled: true
       poll-interval-ms: 200
-  # 예약·자동이체 실행 워커. 코드 기본값은 꺼짐이고 운영 api에서만 켠다(ADR 0018).
+  # 예약·자동이체 실행 워커. 코드 기본값은 꺼짐이고 api에서만 켠다(로컬 포함). 배치는 끈다(ADR 0018).
   scheduled-transfer:
     worker:
       enabled: true

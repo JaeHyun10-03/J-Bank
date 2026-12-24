@@ -10,7 +10,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
 
 /**
- * 예약이체 실행을 1분마다 부른다. 운영 api에서만 켠다 — 배치 JVM이 원장 대사와 동시에 잔액을 바꾸지 않게 한다.
+ * 예약이체 실행을 1분마다 부른다. api에서만 켜고(로컬 포함) 배치에서는 끈다 — 배치 JVM이 원장 대사와 동시에 잔액을 바꾸지 않게 한다.
  *
  * <p>스레드를 따로 갖는다. {@code @Scheduled}는 스레드 하나를 나눠 써서, 밀린 예약을 실행하는 동안 200ms 주기의 입금 반영(ADR 0012)이 멈춘다.
  * 이 스케줄러를 빈으로 등록하면 {@code @Scheduled}까지 그 스레드로 옮겨 가므로 빈으로 두지 않는다.
