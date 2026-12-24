@@ -4,12 +4,13 @@
 
 - [async-credit](async-credit/task.md): done
 - [core-defect-fixes](core-defect-fixes/task.md): done
-- [customer-screens](customer-screens/task.md): waiting
+- [customer-screens](customer-screens/task.md): implementing
 - [deadlock-docs-cleanup](deadlock-docs-cleanup/task.md): done
 - [ec2-load-test](ec2-load-test/task.md): done
 - [ec2-load-test-followup](ec2-load-test-followup/task.md): done
 - [ec2-weekday-schedule](ec2-weekday-schedule/task.md): done
 - [hot-account-baseline](hot-account-baseline/task.md): done
+- [list-order-fix](list-order-fix/task.md): done
 - [mask-sensitive-dto-logs](mask-sensitive-dto-logs/task.md): done
 - [observability-logs-alerts](observability-logs-alerts/task.md): done
 - [openapi-description](openapi-description/task.md): done

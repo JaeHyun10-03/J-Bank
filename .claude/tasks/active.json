@@ -1,10 +1,10 @@
 {
   "id": "customer-screens",
-  "phase": "waiting",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "a102858c75bef93cbebecff545ce0e3cb6928968",
   "base_status": "",
-  "updated_at": "2026-12-24T07:21:39.761945+00:00",
+  "updated_at": "2026-12-24T14:12:42.821272+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T07:11:56.578570+00:00",
@@ -29,7 +29,24 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "5e1b4c6c0179d900a93e18c19c0fc234e98f2ab3025654b90081bf679f6f5530"
+    },
+    {
+      "at": "2026-12-24T10:02:08.800211+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "6f721b5e0014773caa596e3b3d5caa2c723800acb03512e7ecbd0e8589b614a1"
+    },
+    {
+      "at": "2026-12-24T14:11:44.523740+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "12570748b8b8d4abdbf9ef76fb8e28401af125e225ae4bc0e09d889d1d68141a"
     }
   ],
-  "reason": "1단계 계획 승인과 세 브랜치 병합 허락 대기"
+  "approved_plan_snapshot": "12570748b8b8d4abdbf9ef76fb8e28401af125e225ae4bc0e09d889d1d68141a",
+  "started": true
 }
