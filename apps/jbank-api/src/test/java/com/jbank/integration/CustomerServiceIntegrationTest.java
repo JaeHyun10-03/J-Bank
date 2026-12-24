@@ -78,6 +78,7 @@ class CustomerServiceIntegrationTest {
         "회사원",
         IdentityVerificationMethod.FACE_TO_FACE,
         null,
+        null,
         null);
   }
 

@@ -12,6 +12,7 @@ import com.jbank.auth.dto.LoginRequest;
 import com.jbank.auth.jwt.RefreshTokenStore;
 import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.dto.CustomerRegisterRequest;
+import com.jbank.testsupport.PhoneVerifications;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
@@ -49,7 +50,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
  * 발급된 토큰이다.
  */
 @SpringBootTest
-@TestPropertySource(properties = "jbank.transfer.credit-worker.enabled=false")
+@TestPropertySource(
+    properties = {"jbank.transfer.credit-worker.enabled=false", PhoneVerifications.DEMO_EXPOSE})
 @AutoConfigureMockMvc
 class TokenTypeIntegrationTest {
 
@@ -249,6 +251,7 @@ class TokenTypeIntegrationTest {
   private Session registerAndLogin() throws Exception {
     int number = SEQUENCE.incrementAndGet();
     String loginId = "tokentype" + number;
+    String phone = "010-1234-%04d".formatted(number);
     mockMvc
         .perform(
             post("/api/v1/customers")
@@ -261,12 +264,13 @@ class TokenTypeIntegrationTest {
                             "Passw0rd!23",
                             "900101" + (1_000_000 + number),
                             LocalDate.of(1990, 1, 1),
-                            "010-1234-5678",
+                            phone,
                             "서울특별시 강남구",
                             "회사원",
                             IdentityVerificationMethod.FACE_TO_FACE,
                             "생활비 관리",
-                            "근로소득"))))
+                            "근로소득",
+                            PhoneVerifications.verified(mockMvc, objectMapper, phone)))))
         .andExpect(status().isCreated());
     MockHttpServletResponse response =
         mockMvc

@@ -9,10 +9,14 @@ import com.jbank.customer.domain.PhoneNumber;
 import com.jbank.customer.dto.PhoneVerificationResponse;
 import com.jbank.global.exception.ErrorCode;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.redisson.api.RBucket;
+import org.redisson.api.RScript;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.RedisException;
 import org.redisson.client.codec.StringCodec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +38,17 @@ public class PhoneVerificationService {
   private static final Duration ISSUE_WINDOW = Duration.ofHours(1);
   private static final int MAX_ISSUES_PER_WINDOW = 5;
   private static final Duration VERIFIED_TTL = Duration.ofMinutes(10);
+
+  // 확인과 삭제를 나누면 같은 인증으로 동시에 온 가입이 모두 통과한다.
+  private static final String CLAIM_SCRIPT =
+      """
+      if redis.call('GET', KEYS[1]) ~= ARGV[1] then
+        return 0
+      end
+      local remaining = redis.call('PTTL', KEYS[1])
+      redis.call('DEL', KEYS[1])
+      return remaining
+      """;
 
   private final RedissonClient redissonClient;
   private final FixedWindowRateLimiter rateLimiter;
@@ -92,11 +107,63 @@ public class PhoneVerificationService {
     }
     switch (codeStore.verify(id, otpCode)) {
       case MATCH -> {
-        verified(id).set(phoneHash, VERIFIED_TTL);
+        bucket(verifiedKey(id)).set(phoneHash, VERIFIED_TTL);
         pending(id).delete();
       }
       case MISMATCH -> throw new CustomerException(ErrorCode.AUTH_004_OTP_MISMATCH);
       case LIMIT_EXCEEDED, EXPIRED -> throw verificationRequired();
+    }
+  }
+
+  /**
+   * 가입에 쓸 인증을 선점한다. 한 인증은 한 요청만 선점할 수 있다. 번호가 다르면 선점하지 않고 거절한다.
+   *
+   * @throws CustomerException 인증이 없거나, 끝나지 않았거나, 만료됐거나, 이미 쓰였거나, 번호가 다르면 AUTH_006
+   */
+  public Claim claim(UUID verificationId, String phone) {
+    if (verificationId == null) {
+      throw verificationRequired();
+    }
+    String id = verificationId.toString();
+    String phoneHash = phoneHash(phone);
+    Long remainingMillis =
+        redissonClient
+            .getScript(StringCodec.INSTANCE)
+            .eval(
+                RScript.Mode.READ_WRITE,
+                CLAIM_SCRIPT,
+                RScript.ReturnType.INTEGER,
+                List.of(verifiedKey(id)),
+                phoneHash);
+    if (remainingMillis <= 0) {
+      throw verificationRequired();
+    }
+    return new Claim(id, phoneHash, Instant.now().plusMillis(remainingMillis));
+  }
+
+  /** 가입이 되돌려졌을 때 인증을 남은 유효시간만큼 다시 쓸 수 있게 한다. 실패해도 고객은 인증을 다시 받으면 된다. */
+  public void restore(Claim claim) {
+    Duration remaining = Duration.between(Instant.now(), claim.expiresAt());
+    if (remaining.toMillis() <= 0) {
+      return;
+    }
+    try {
+      bucket(verifiedKey(claim.verificationId())).set(claim.phoneHash(), remaining);
+    } catch (RedisException e) {
+      log.warn("가입 인증을 되돌리지 못함: verificationId={}", claim.verificationId());
+    }
+  }
+
+  /** 선점한 인증. 되돌릴 때 필요한 값만 담는다. */
+  public record Claim(String verificationId, String phoneHash, Instant expiresAt) {
+
+    @Override
+    public String toString() {
+      return "Claim[verificationId="
+          + verificationId
+          + ", phoneHash=***, expiresAt="
+          + expiresAt
+          + "]";
     }
   }
 
@@ -112,8 +179,8 @@ public class PhoneVerificationService {
     return bucket("signup:pending:" + verificationId);
   }
 
-  private RBucket<String> verified(String verificationId) {
-    return bucket("signup:verified:" + verificationId);
+  private static String verifiedKey(String verificationId) {
+    return "signup:verified:" + verificationId;
   }
 
   private RBucket<String> bucket(String key) {

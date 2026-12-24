@@ -46,6 +46,7 @@ public class CustomerService {
     this.eventPublisher = eventPublisher;
   }
 
+  /** 휴대폰 인증을 확인하지 않는다. API 가입은 SignupService를 거치고, 시드 데이터만 이 메서드를 직접 부른다. */
   @Transactional
   public CustomerRegisterResponse register(CustomerRegisterRequest request) {
     String residentRegNoHash = ResidentRegNoHasher.hash(request.residentRegNo());

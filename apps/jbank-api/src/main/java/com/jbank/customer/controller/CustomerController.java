@@ -7,6 +7,7 @@ import com.jbank.customer.dto.CustomerRegisterResponse;
 import com.jbank.customer.dto.EddRegisterRequest;
 import com.jbank.customer.dto.EddRegisterResponse;
 import com.jbank.customer.service.CustomerService;
+import com.jbank.customer.service.SignupService;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CustomerController {
 
   private final CustomerService customerService;
+  private final SignupService signupService;
 
-  public CustomerController(CustomerService customerService) {
+  public CustomerController(CustomerService customerService, SignupService signupService) {
     this.customerService = customerService;
+    this.signupService = signupService;
   }
 
   @Operation(
@@ -36,13 +39,15 @@ public class CustomerController {
       description =
           """
           신규 고객을 등록하고 CDD(고객확인)를 함께 수행합니다. 인증이 필요 없습니다.
+          휴대폰 인증을 마친 phoneVerificationId가 필요합니다. 없거나 만료됐거나 이미 썼거나 번호가 다르면
+          400(AUTH_006)이 나고 인증을 다시 받아야 합니다.
           같은 실명번호로 다시 등록하면 409(ACC_001)가 납니다.
           응답의 eddRequired가 true면 계좌 개설 전에 /edd API를 먼저 호출해야 합니다.
           """)
   @PostMapping
   public ResponseEntity<ApiResponse<CustomerRegisterResponse>> register(
       @Valid @RequestBody CustomerRegisterRequest request) {
-    CustomerRegisterResponse response = customerService.register(request);
+    CustomerRegisterResponse response = signupService.register(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
   }
 

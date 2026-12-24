@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jbank.testsupport.PhoneVerifications;
 import jakarta.servlet.http.Cookie;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -35,6 +36,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @TestPropertySource(
     properties = {
       "jbank.transfer.credit-worker.enabled=false",
+      PhoneVerifications.DEMO_EXPOSE,
       "logging.level.org.springframework.web=TRACE"
     })
 @AutoConfigureMockMvc
@@ -178,7 +180,7 @@ class SensitiveLogIntegrationTest {
     body.put("password", PASSWORD);
     body.put("residentRegNo", residentRegNo);
     body.put("birthDate", "1990-03-04");
-    body.put("phone", "010-7391-5824");
+    body.put("phone", "010-7391-58" + loginId.substring(loginId.length() - 2));
     body.put("address", "가림시 검증구 비공개로 77");
     body.put("occupation", "가림직업");
     body.put("identityVerificationMethod", "FACE_TO_FACE");
@@ -188,6 +190,11 @@ class SensitiveLogIntegrationTest {
   }
 
   private MockHttpServletRequestBuilder register(Map<String, String> body) throws Exception {
+    if (!body.get("phone").isEmpty()) {
+      body.put(
+          "phoneVerificationId",
+          PhoneVerifications.verified(mockMvc, objectMapper, body.get("phone")).toString());
+    }
     return post("/api/v1/customers").content(objectMapper.writeValueAsString(body));
   }
 

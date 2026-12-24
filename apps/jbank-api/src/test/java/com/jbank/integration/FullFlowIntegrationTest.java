@@ -16,6 +16,7 @@ import com.jbank.product.domain.Product;
 import com.jbank.product.domain.ProductStatus;
 import com.jbank.product.dto.ProductSubscribeRequest;
 import com.jbank.product.repository.ProductRepository;
+import com.jbank.testsupport.PhoneVerifications;
 import com.jbank.transfer.dto.DepositRequest;
 import com.jbank.transfer.dto.TransferRequest;
 import com.jbank.transfer.service.CreditApplier;
@@ -45,7 +46,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 // 입금 반영 워커는 끄고, 반영이 필요하면 테스트가 반영 서비스를 직접 부른다(ADR 0012).
-@TestPropertySource(properties = "jbank.transfer.credit-worker.enabled=false")
+@TestPropertySource(
+    properties = {"jbank.transfer.credit-worker.enabled=false", PhoneVerifications.DEMO_EXPOSE})
 @AutoConfigureMockMvc
 class FullFlowIntegrationTest {
 
@@ -101,7 +103,8 @@ class FullFlowIntegrationTest {
                             "회사원",
                             IdentityVerificationMethod.FACE_TO_FACE,
                             "생활비 관리",
-                            "근로소득"))))
+                            "근로소득",
+                            PhoneVerifications.verified(mockMvc, objectMapper, "010-1234-5678")))))
         .andExpect(status().isCreated());
 
     MvcResult loginResult =
