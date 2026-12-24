@@ -2,9 +2,10 @@ package com.jbank.common.otp;
 
 import java.security.SecureRandom;
 import java.time.Duration;
-import org.redisson.api.RAtomicLong;
-import org.redisson.api.RBucket;
+import java.util.List;
+import org.redisson.api.RScript;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.codec.StringCodec;
 
 /**
  * 6자리 인증번호를 Redis에 저장하고 실패 횟수를 세며 확인한다. 고액이체·가입 휴대폰 인증처럼 용도가 다르면 접두어를 달리한 인스턴스를 따로 만든다. 접두어가 같으면 한
@@ -13,6 +14,27 @@ import org.redisson.api.RedissonClient;
 public class OneTimeCodeStore {
 
   private static final SecureRandom RANDOM = new SecureRandom();
+
+  // 읽기·비교·횟수 증가를 나누면 동시에 보낸 요청이 모두 증가 전 값을 보고 한도를 넘겨 비교한다. Redis는 스크립트를
+  // 한 번에 하나씩 실행하므로 한 덩어리로 묶는다. 횟수의 유효시간은 번호와 같게 맞춘다.
+  private static final String VERIFY_SCRIPT =
+      """
+      local stored = redis.call('GET', KEYS[1])
+      if not stored then
+        return 0
+      end
+      if stored == ARGV[1] then
+        redis.call('DEL', KEYS[1], KEYS[2])
+        return 1
+      end
+      local failures = redis.call('INCR', KEYS[2])
+      if failures >= tonumber(ARGV[2]) then
+        redis.call('DEL', KEYS[1], KEYS[2])
+        return 3
+      end
+      redis.call('PEXPIRE', KEYS[2], redis.call('PTTL', KEYS[1]))
+      return 2
+      """;
 
   private final RedissonClient redissonClient;
   private final String keyPrefix;
@@ -30,29 +52,33 @@ public class OneTimeCodeStore {
   /** 새 번호를 만들어 저장한다. 같은 대상에 다시 부르면 이전 번호와 실패 횟수는 사라진다. */
   public String issue(String subject) {
     String code = String.format("%06d", RANDOM.nextInt(1_000_000));
-    redissonClient.getBucket(codeKey(subject)).set(code, expiry);
+    // 이전 실패 횟수를 먼저 지운다. 나중에 지우면 새 번호에 이미 쌓인 실패까지 지울 수 있다.
     redissonClient.getAtomicLong(failureKey(subject)).delete();
+    redissonClient.<String>getBucket(codeKey(subject), StringCodec.INSTANCE).set(code, expiry);
     return code;
   }
 
+  /** 한도만큼 틀리면 번호를 폐기한다. 그 뒤에는 정답을 넣어도 EXPIRED다. LIMIT_EXCEEDED는 폐기한 요청 하나에만 돌아간다. */
   public Result verify(String subject, String input) {
-    RBucket<String> bucket = redissonClient.getBucket(codeKey(subject));
-    String stored = bucket.get();
-    if (stored == null) {
-      return Result.EXPIRED;
-    }
-    if (stored.equals(input)) {
-      bucket.delete();
-      redissonClient.getAtomicLong(failureKey(subject)).delete();
-      return Result.MATCH;
-    }
+    Long outcome =
+        script()
+            .eval(
+                RScript.Mode.READ_WRITE,
+                VERIFY_SCRIPT,
+                RScript.ReturnType.INTEGER,
+                List.of(codeKey(subject), failureKey(subject)),
+                input,
+                String.valueOf(maxAttempts));
+    return switch (outcome.intValue()) {
+      case 1 -> Result.MATCH;
+      case 2 -> Result.MISMATCH;
+      case 3 -> Result.LIMIT_EXCEEDED;
+      default -> Result.EXPIRED;
+    };
+  }
 
-    RAtomicLong failures = redissonClient.getAtomicLong(failureKey(subject));
-    long count = failures.incrementAndGet();
-    if (count == 1) {
-      failures.expire(expiry);
-    }
-    return count >= maxAttempts ? Result.LIMIT_EXCEEDED : Result.MISMATCH;
+  private RScript script() {
+    return redissonClient.getScript(StringCodec.INSTANCE);
   }
 
   private String codeKey(String subject) {

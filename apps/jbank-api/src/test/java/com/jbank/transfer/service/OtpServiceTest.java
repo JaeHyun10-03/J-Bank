@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.codec.StringCodec;
 import org.redisson.config.Config;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -105,7 +106,10 @@ class OtpServiceTest {
       root.setLevel(before);
     }
 
-    String stored = redissonClient.<String>getBucket("transfer:otp:" + transactionId).get();
+    String stored =
+        redissonClient
+            .<String>getBucket("transfer:otp:" + transactionId, StringCodec.INSTANCE)
+            .get();
     assertThat(stored).matches("\\d{6}");
     assertThat(output.getAll())
         .contains("OTP 발급: transactionId=" + transactionId)
