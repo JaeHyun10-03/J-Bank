@@ -59,7 +59,7 @@ const SCREENS = [
   { name: "송금 완료", auth: true, open: (p, f) => transferTo(p, f, "done"), controls: ["추가이체", "확인"], bottom: "확인", title: "이서연님에게 N원을 보냈어요" },
   { name: "내역 탭", auth: true, path: "/history", controls: ["계좌", "거래 종류", "시작일", "종료일", "?더 보기", ...TABS], title: "내역" },
   { name: "계좌별 내역", auth: true, path: (f) => `/accounts/${f.id}/transactions`, controls: ["뒤로가기", "거래 종류", "시작일", "종료일", "?더 보기"], title: "거래내역" },
-  { name: "예약 목록", auth: true, path: "/scheduled-transfers", controls: ["뒤로가기", /^이서연님에게 /, "예약·자동이체 등록하기"], bottom: "예약·자동이체 등록하기", title: "예약·자동이체" },
+  { name: "예약 목록", auth: true, path: "/scheduled-transfers", controls: ["뒤로가기", /^이서연님에게 /, "예약·자동이체 등록하기", "?더 보기"], bottom: "예약·자동이체 등록하기", title: "예약·자동이체" },
   { name: "예약 상세", auth: true, path: (f) => `/scheduled-transfers/${f.scheduledId}`, controls: ["뒤로가기", "예약 취소하기"], bottom: "예약 취소하기", title: "이서연님에게 N원", danger: true },
   { name: "예약 등록 출금계좌", auth: true, path: "/scheduled-transfers/new", controls: ["뒤로가기", "취소", ACCOUNT_ROW], title: "어느 계좌에서 보낼까요?" },
   { name: "예약 등록 받는 계좌", auth: true, open: (p, f) => scheduleTo(p, f, "recipient"), controls: ["뒤로가기", "취소", "받는 계좌번호", /^최근 /, ACCOUNT_ROW, "다음"], bottom: "다음", title: "어디로 보낼까요?" },
@@ -71,7 +71,7 @@ const SCREENS = [
   { name: "상품 상세", auth: true, path: "/products/j-farm", controls: ["뒤로가기", "가입하기"], bottom: "가입하기", title: "J팜 농장" },
   { name: "상품 가입 계좌", auth: true, path: "/products/j-farm/subscribe", controls: ["뒤로가기", "취소", ACCOUNT_ROW], title: "어느 계좌에서 가입할까요?" },
   { name: "상품 가입 금액", auth: true, open: openSubscribeAmount, controls: ["뒤로가기", "취소", ...AMOUNT_KEYS, "가입하기"], bottom: "가입하기", title: "얼마를 가입할까요?" },
-  { name: "가입상품", auth: true, path: "/contracts", controls: ["뒤로가기"], title: "내 가입상품" },
+  { name: "가입상품", auth: true, path: "/contracts", controls: ["뒤로가기", "?더 보기"], title: "내 가입상품" },
 ];
 
 // 없앤 주소는 정해 둔 곳으로 가야 한다(REQ-13·14, REQ-05의 새로고침).
