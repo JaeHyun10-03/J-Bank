@@ -5,6 +5,8 @@ import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -45,6 +47,24 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(Exception ex) {
     ErrorCode errorCode = ErrorCode.COMMON_001_VALIDATION_FAILED;
     return ResponseEntity.status(errorCode.getHttpStatus())
+        .body(ApiResponse.error(errorCode.name(), errorCode.getMessage()));
+  }
+
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowed(
+      HttpRequestMethodNotSupportedException ex) {
+    ErrorCode errorCode = ErrorCode.COMMON_008_METHOD_NOT_ALLOWED;
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .headers(ex.getHeaders()) // Allow: 지원하는 메서드
+        .body(ApiResponse.error(errorCode.name(), errorCode.getMessage()));
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(
+      HttpMediaTypeNotSupportedException ex) {
+    ErrorCode errorCode = ErrorCode.COMMON_009_UNSUPPORTED_MEDIA_TYPE;
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .headers(ex.getHeaders()) // Accept: 지원하는 형식
         .body(ApiResponse.error(errorCode.name(), errorCode.getMessage()));
   }
 
