@@ -21,9 +21,13 @@ public class JwtTokenProvider {
   private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(14);
   private static final Duration OPERATOR_TOKEN_TTL = Duration.ofMinutes(30);
 
-  // 운영자 토큰에만 붙인다. 고객 토큰에는 표시가 없어, 이 표시가 생기기 전에 발급된 고객 토큰도 그대로 유효하다.
+  // 세 토큰의 서명 키가 같아, 이 표시로 용도를 구분한다(ADR 0016·0017).
   private static final String TOKEN_TYPE_CLAIM = "token_type";
+  private static final String ACCESS_TOKEN_TYPE = "ACCESS";
+  private static final String REFRESH_TOKEN_TYPE = "REFRESH";
   private static final String OPERATOR_TOKEN_TYPE = "OPERATOR";
+
+  // 로그아웃·비활성 뒤 이전 운영자 토큰을 거절하는 데 쓴다.
   private static final String TOKEN_VERSION_CLAIM = "token_version";
 
   private final SecretKey key;
@@ -48,6 +52,7 @@ public class JwtTokenProvider {
     Instant now = Instant.now();
     return Jwts.builder()
         .subject(String.valueOf(customerId))
+        .claim(TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE)
         .issuedAt(Date.from(now))
         .expiration(Date.from(now.plus(ACCESS_TOKEN_TTL)))
         .signWith(key)
@@ -58,6 +63,7 @@ public class JwtTokenProvider {
     Instant now = Instant.now();
     return Jwts.builder()
         .subject(String.valueOf(customerId))
+        .claim(TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE)
         .id(jti)
         .issuedAt(Date.from(now))
         .expiration(Date.from(now.plus(REFRESH_TOKEN_TTL)))
@@ -77,14 +83,6 @@ public class JwtTokenProvider {
         .compact();
   }
 
-  /**
-   * 고객 토큰(인증·갱신)을 읽는다. 서명·만료 검증에 실패하면 빈 값을 반환한다. 위조/만료를 구분해서 처리할 필요가 없다. 종류 표시가 있는 토큰은 고객 토큰이 아니므로
-   * 거절한다 — subject를 고객ID로 읽으면 번호가 같은 고객이 된다.
-   */
-  public Optional<Claims> parse(String token) {
-    return parseSigned(token).filter(claims -> claims.get(TOKEN_TYPE_CLAIM) == null);
-  }
-
   /** 운영자 토큰만 읽는다. 고객 토큰이면 빈 값이다. 로그아웃·비활성 여부는 여기서 알 수 없어 호출자가 DB로 확인한다. */
   public Optional<OperatorToken> parseOperatorToken(String token) {
     return parseSigned(token)
@@ -97,6 +95,34 @@ public class JwtTokenProvider {
   }
 
   public record OperatorToken(Long operatorId, long tokenVersion) {}
+
+  /** 인증 토큰만 읽는다. 서명·만료 검증에 실패하거나 다른 종류면 빈 값이다. 이유를 구분해서 처리할 필요가 없다. */
+  public Optional<Claims> parseAccessToken(String token) {
+    return parseSigned(token)
+        .filter(
+            claims ->
+                ACCESS_TOKEN_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM))
+                    || isLegacyAccessToken(claims));
+  }
+
+  /** 갱신 토큰만 읽는다. 다른 종류를 여기서 걸러야 재사용으로 오인해 그 고객의 세션을 폐기하지 않는다. */
+  public Optional<Claims> parseRefreshToken(String token) {
+    return parseSigned(token)
+        .filter(
+            claims ->
+                REFRESH_TOKEN_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM))
+                    || isLegacyRefreshToken(claims));
+  }
+
+  // 종류 표시가 생기기 전에 발급된 토큰은 jti로 구분한다. 갱신 토큰에만 jti를 넣어 왔다. 배포했다고 로그인이 풀리지 않게
+  // 하려는 임시 규칙이며, 표시 없는 토큰을 발급하는 버전이 내려간 지 14일이 지나면 아래 두 메서드를 지운다(ADR 0017).
+  private static boolean isLegacyAccessToken(Claims claims) {
+    return claims.get(TOKEN_TYPE_CLAIM) == null && claims.getId() == null;
+  }
+
+  private static boolean isLegacyRefreshToken(Claims claims) {
+    return claims.get(TOKEN_TYPE_CLAIM) == null && claims.getId() != null;
+  }
 
   private Optional<Claims> parseSigned(String token) {
     try {

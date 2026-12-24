@@ -7,6 +7,7 @@
 | v1.0 | 2026-07-21 | 최초 작성 - 요구사항명세서 6절 API 개요를 전체 엔드포인트 단위로 상세화, 인증/상품/운영자 조회 엔드포인트 신규 추가 |
 | v1.1 | 2026-07-26 | 토큰 발급 방식을 응답 본문에서 Set-Cookie 헤더로 전환(API-011, API-014, API-015). 2.2절 인증 규칙 재작성, 2.8절 상태 변경 요청 위조 방지 규칙 신설, 공통 에러코드에 COMMON_007 추가 |
 | v1.2 | 2026-12-24 | 운영자 로그인·로그아웃(API-023·024)과 운영자 쿠키 추가, API-013 권한을 본인으로 정정, ACC_013 추가, API-008의 202 응답을 실제 구현에 맞추고 `demoOtpCode` 추가 |
+| v1.3 | 2026-12-24 | 인증·갱신 토큰에 종류 표시를 넣고 용도가 맞을 때만 받도록 2.2절과 API-014 보정 |
 
 ## 관련 문서
 
@@ -43,6 +44,8 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | `access_token` | 15분 | HttpOnly, Secure, SameSite=Lax, Path=/ | 요청 인증 |
 | `refresh_token` | 14일 | HttpOnly, Secure, SameSite=Lax, Path=/ | 만료된 인증 쿠키 재발급 |
 | `XSRF-TOKEN` | 14일 | Secure, SameSite=Lax, Path=/ | 상태 변경 요청 위조 방지, 2.8절 |
+
+인증 토큰과 갱신 토큰에는 종류 표시(`token_type`: `ACCESS`, `REFRESH`)가 들어 있고, 서버는 쿠키마다 맞는 종류만 받는다. 갱신 토큰을 `access_token`에 넣으면 401 `COMMON_002_UNAUTHORIZED`, 인증 토큰으로 재발급을 부르면 401 `AUTH_003_REFRESH_TOKEN_INVALID`다. 표시가 생기기 전에 발급된 토큰의 처리는 ADR 0017에 있다.
 
 앞의 두 개는 HttpOnly이므로 자바스크립트가 값을 읽을 수 없다. 세 번째는 클라이언트가 읽어 요청 헤더에 복사해야 하므로 의도적으로 HttpOnly를 붙이지 않는다.
 
@@ -250,7 +253,7 @@ Set-Cookie: XSRF-TOKEN=8f2c4a91...; Secure; SameSite=Lax; Path=/; Max-Age=120960
 
 | 코드 | HTTP 상태 | 설명 |
 |---|---|---|
-| AUTH_003_REFRESH_TOKEN_INVALID | 401 | 갱신 쿠키 만료, 위조 또는 이미 사용되어 폐기된 토큰 |
+| AUTH_003_REFRESH_TOKEN_INVALID | 401 | 갱신 쿠키 만료, 위조, 이미 사용되어 폐기된 토큰 또는 갱신 토큰이 아닌 토큰(이 경우 기존 세션은 유지) |
 
 ### API-015 POST /auth/logout
 
