@@ -1,103 +1,88 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AppButton } from "@/components/app-button";
+import { MobileNavBar } from "@/components/mobile-nav-bar";
 import { MobileScreen } from "@/components/mobile-screen";
+import { BottomActions, ScreenTitle } from "@/components/screen-parts";
 import { StepProgress } from "@/components/step-progress";
-import { useSignupWizardStore } from "@/lib/signup-wizard-store";
-import { maskSsnBack } from "@/lib/resident-reg-no";
+import { TextField } from "@/components/text-field";
+import { getApiError } from "@/lib/api-error";
+import { resolveDomainError } from "@/lib/domain-error-map";
 import { formatPhoneNumber } from "@/lib/format";
-
-const CARRIERS = ["SKT", "KT", "LGU+", "알뜰폰"];
+import { SIGNUP_STEPS, useSignupWizardStore } from "@/lib/signup-wizard-store";
+import { requestPhoneCode } from "../request-phone-code";
+import { useSignupGuard } from "../use-signup-guard";
 
 export default function SignupPhonePage() {
   const router = useRouter();
-  const { name, ssnFront, ssnBack, carrier, setPhone } = useSignupWizardStore((s) => s);
-  const [selectedCarrier, setSelectedCarrier] = useState(carrier);
-  const [phone, setLocalPhone] = useState("");
+  const wizard = useSignupWizardStore((s) => s);
+  const [phone, setPhone] = useState(wizard.phone);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!ssnFront || !ssnBack) router.replace("/signup/ssn");
-  }, [ssnFront, ssnBack, router]);
+  const valid = /^01\d{8,9}$/.test(phone);
+  const samePhone = !!wizard.verificationId && phone === wizard.phone;
+  const alreadyVerified = samePhone && wizard.verified;
 
-  const valid = /^01[0-9]{8,9}$/.test(phone);
-
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid) return;
-    setPhone(selectedCarrier, phone);
-    router.push("/signup/otp");
+    if (!valid || submitting) return;
+    if (alreadyVerified) {
+      router.push("/signup/pin");
+      return;
+    }
+    // 뒤로 왔다가 같은 번호로 다시 누르면 아직 유효한 인증번호를 그대로 쓴다. 다시 요청하면 30초 제한에 걸린다.
+    if (samePhone && wizard.otpExpiresAt > Date.now()) {
+      router.push("/signup/otp");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await requestPhoneCode(phone);
+      router.push("/signup/otp");
+    } catch (err) {
+      setError(resolveDomainError(getApiError(err)).message);
+      setSubmitting(false);
+    }
   }
 
-  if (!ssnFront || !ssnBack) return null;
+  if (!useSignupGuard(!!wizard.name && !!wizard.ssnFront && !!wizard.ssnBack)) return null;
 
   return (
-    <MobileScreen className="items-start pb-[32px]">
-      <StepProgress step={3} total={6} />
-      <form onSubmit={handleSubmit} className="flex w-full flex-1 flex-col px-[24px] pt-[30px]">
-        <p className="w-full text-[24px] font-bold leading-[34px] text-[#191f28]">
-          휴대폰번호를 입력해주세요
-        </p>
-        <div className="flex w-full flex-col gap-[10px] pt-[32px]">
-          <div className="flex w-full flex-col gap-[6px] rounded-[16px] bg-[#f7f8fb] px-[20px] py-[14px]">
-            <p className="text-[13px] font-medium text-[#8b95a1]">휴대폰번호</p>
-            <div className="flex w-full items-center gap-[10px]">
-              <select
-                value={selectedCarrier}
-                onChange={(e) => setSelectedCarrier(e.target.value)}
-                className="bg-transparent text-[18px] font-medium leading-[26px] text-[#191f28] focus:outline-none"
-              >
-                {CARRIERS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <input
-                autoFocus
-                inputMode="numeric"
-                value={formatPhoneNumber(phone)}
-                onChange={(e) => setLocalPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                placeholder="010-1234-5678"
-                className="flex-1 bg-transparent text-[18px] font-medium leading-[26px] text-[#191f28] placeholder:text-[#b0b8c1] focus:outline-none"
-              />
-            </div>
-          </div>
-          <div className="flex w-full gap-[10px]">
-            <div className="flex flex-1 flex-col gap-[6px] rounded-[16px] border border-[#e5e8ef] bg-white px-[20px] py-[14px]">
-              <p className="text-[13px] text-[#8b95a1]">앞자리</p>
-              <p className="text-[18px] leading-[26px] text-[#191f28]">{ssnFront}</p>
-            </div>
-            <div className="flex flex-1 flex-col gap-[6px] rounded-[16px] border border-[#e5e8ef] bg-white px-[20px] py-[14px]">
-              <p className="text-[13px] text-[#8b95a1]">뒷자리</p>
-              <p className="text-[18px] leading-[26px] text-[#191f28]">{maskSsnBack(ssnBack)}</p>
-            </div>
-          </div>
-          <div className="flex w-full flex-col gap-[6px] rounded-[16px] border border-[#e5e8ef] bg-white px-[20px] py-[14px]">
-            <p className="text-[13px] text-[#8b95a1]">이름</p>
-            <p className="text-[18px] leading-[26px] text-[#191f28]">{name}</p>
-          </div>
-        </div>
-        <div className="min-h-px flex-1" />
-      </form>
-      <div className="flex w-full flex-col items-start px-[24px]">
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!valid}
-          className="flex w-full items-center justify-center rounded-[14px] bg-[#0414a7] py-[16px] disabled:bg-[#f2f4f6]"
-        >
-          <p
-            className={
-              valid
-                ? "text-[17px] font-bold leading-[24px] text-white"
-                : "text-[17px] font-bold leading-[24px] text-[#b0b8c1]"
+    <MobileScreen>
+      <StepProgress step={3} total={SIGNUP_STEPS} />
+      <MobileNavBar onBack={() => router.back()} />
+      <ScreenTitle>휴대폰번호를 입력해주세요</ScreenTitle>
+      <form onSubmit={handleSubmit} noValidate className="flex w-full flex-1 flex-col">
+        <div className="w-full px-[24px] pb-[24px]">
+          <TextField
+            label="휴대폰번호"
+            autoFocus
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="010-1234-5678"
+            value={formatPhoneNumber(phone)}
+            error={error}
+            hint={
+              alreadyVerified
+                ? "인증을 마친 번호예요. 번호를 바꾸면 다시 인증해야 해요."
+                : "이 번호가 로그인ID가 돼요."
             }
-          >
-            본인인증 진행하기
-          </p>
-        </button>
-      </div>
+            onChange={(e) => {
+              setPhone(e.target.value.replace(/\D/g, "").slice(0, 11));
+              setError(null);
+            }}
+          />
+        </div>
+        <BottomActions>
+          <AppButton type="submit" disabled={!valid || submitting}>
+            {alreadyVerified ? "다음" : "인증번호 받기"}
+          </AppButton>
+        </BottomActions>
+      </form>
     </MobileScreen>
   );
 }

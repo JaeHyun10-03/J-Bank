@@ -13,13 +13,10 @@ const PUBLIC_PATHS = [
   "/login",
   "/login/id",
   "/signup",
-  "/signup/permissions",
-  "/signup/onboard",
   "/signup/name",
   "/signup/ssn",
   "/signup/phone",
   "/signup/otp",
-  "/signup/device-done",
   "/signup/pin",
 ];
 

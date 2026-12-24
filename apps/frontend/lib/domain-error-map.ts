@@ -9,11 +9,14 @@ type DomainErrorEntry = {
 };
 
 /**
- * API설계 2.7절 공통 에러코드 중 입출금·이체·OTP 화면(API-006/007/008/016)에서
- * 실제로 돌아오는 코드만 다룬다. 새 화면에서 새 코드가 필요해지면 여기에 추가한다.
+ * API설계 2.7절 공통 에러코드 중 고객 화면에서 실제로 돌아오는 코드만 다룬다.
+ * 새 화면에서 새 코드가 필요해지면 여기에 추가한다.
  */
 const DOMAIN_ERROR_MAP: Record<string, DomainErrorEntry> = {
   COMMON_001_VALIDATION_FAILED: { message: "입력값을 다시 확인해주세요." },
+  COMMON_006_INTERNAL_ERROR: { message: "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요." },
+  COMMON_008_TOO_MANY_REQUESTS: { message: "요청이 많습니다. 잠시 후 다시 시도해주세요." },
+  COMMON_009_SERVICE_UNAVAILABLE: { message: "지금은 처리할 수 없습니다. 잠시 후 다시 시도해주세요." },
   ACC_009_ACCOUNT_STATUS_INVALID: { message: "정지 또는 해지된 계좌는 거래할 수 없습니다." },
   TXN_001_INSUFFICIENT_BALANCE: { field: "amount", message: "출금 가능 금액을 초과했습니다." },
   TXN_002_SAME_ACCOUNT_TRANSFER: {
@@ -33,6 +36,7 @@ const DOMAIN_ERROR_MAP: Record<string, DomainErrorEntry> = {
   AUTH_005_OTP_EXPIRED: {
     message: "인증 시간이 만료되어 지급정지가 해제됐습니다. 이체를 다시 시도해주세요.",
   },
+  AUTH_006_PHONE_VERIFICATION_REQUIRED: { message: "휴대폰 인증을 다시 받아주세요." },
   ACC_005_CDD_NOT_COMPLETED: { message: "고객확인 절차가 끝나지 않아 계좌를 개설할 수 없습니다." },
   ACC_006_CUSTOMER_STATUS_INVALID: { message: "정지 또는 해지된 고객은 계좌를 개설할 수 없습니다." },
   PRD_001_MIN_AMOUNT_NOT_MET: {

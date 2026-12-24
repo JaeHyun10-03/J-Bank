@@ -2,14 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AppButton } from "@/components/app-button";
+import { MobileNavBar } from "@/components/mobile-nav-bar";
 import { MobileScreen } from "@/components/mobile-screen";
+import { BottomActions, ScreenTitle } from "@/components/screen-parts";
 import { StepProgress } from "@/components/step-progress";
-import { useSignupWizardStore } from "@/lib/signup-wizard-store";
+import { TextField } from "@/components/text-field";
+import { SIGNUP_STEPS, useSignupWizardStore } from "@/lib/signup-wizard-store";
+import { useSignupGuard } from "../use-signup-guard";
 
 export default function SignupNamePage() {
   const router = useRouter();
+  const savedName = useSignupWizardStore((s) => s.name);
   const setName = useSignupWizardStore((s) => s.setName);
-  const [name, setLocalName] = useState("");
+  const [name, setLocalName] = useState(savedName);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -19,36 +25,28 @@ export default function SignupNamePage() {
     router.push("/signup/ssn");
   }
 
+  if (!useSignupGuard(true)) return null;
+
   return (
-    <MobileScreen className="items-start pb-[32px]">
-      <StepProgress step={1} total={6} />
-      <form onSubmit={handleSubmit} className="flex w-full flex-1 flex-col px-[24px] pt-[30px]">
-        <p className="w-full text-[24px] font-bold leading-[34px] text-[#191f28]">
-          이름을 입력해주세요
-        </p>
-        <input
-          autoFocus
-          value={name}
-          onChange={(e) => setLocalName(e.target.value)}
-          placeholder="이름"
-          className="mt-[32px] w-full rounded-[16px] border border-[#e5e8ef] bg-white p-[20px] text-[18px] font-medium leading-[26px] text-[#191f28] placeholder:text-[#b0b8c1] focus:outline-none"
-        />
-        <div className="min-h-px flex-1" />
-        <button
-          type="submit"
-          disabled={!name.trim()}
-          className="flex w-full items-center justify-center rounded-[14px] bg-[#0414a7] py-[16px] disabled:bg-[#f2f4f6]"
-        >
-          <p
-            className={
-              name.trim()
-                ? "text-[17px] font-bold leading-[24px] text-white"
-                : "text-[17px] font-bold leading-[24px] text-[#b0b8c1]"
-            }
-          >
+    <MobileScreen>
+      <StepProgress step={1} total={SIGNUP_STEPS} />
+      <MobileNavBar onBack={() => router.push("/welcome")} />
+      <ScreenTitle>이름을 입력해주세요</ScreenTitle>
+      <form onSubmit={handleSubmit} noValidate className="flex w-full flex-1 flex-col">
+        <div className="w-full px-[24px] pb-[24px]">
+          <TextField
+            label="이름"
+            autoFocus
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setLocalName(e.target.value)}
+          />
+        </div>
+        <BottomActions>
+          <AppButton type="submit" disabled={!name.trim()}>
             다음
-          </p>
-        </button>
+          </AppButton>
+        </BottomActions>
       </form>
     </MobileScreen>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Bell,
   Copy,
@@ -10,9 +9,8 @@ import {
   Landmark,
   Receipt,
 } from "lucide-react";
-import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
-import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
+import { useLogout } from "@/lib/use-logout";
 import { formatWon, isPositiveAmount } from "@/lib/format";
 import { useMyAccounts, VISIBLE_STATUSES } from "@/lib/my-accounts";
 import { MobileScreen } from "@/components/mobile-screen";
@@ -22,25 +20,11 @@ import { BottomTabBar } from "@/components/bottom-tab-bar";
 const BLOCKED_LABEL: Record<string, string> = { SUSPENDED: "정지", DORMANT: "휴면" };
 
 export default function HomePage() {
-  const router = useRouter();
+  const logout = useLogout();
   const customerId = useAuthStore((state) => state.customerId);
   const name = useAuthStore((state) => state.name);
-  const logout = useAuthStore((state) => state.logout);
 
   const { data, isLoading, isError } = useMyAccounts(VISIBLE_STATUSES);
-
-  const resetTransfer = useTransferWizardStore((state) => state.reset);
-
-  async function handleLogout() {
-    try {
-      await apiClient.post("/auth/logout");
-    } finally {
-      logout();
-      // 같은 탭을 이어 쓰는 다음 사람에게 앞 사람의 이체 정보와 데모 인증번호가 보이지 않게 비운다.
-      resetTransfer();
-      router.push("/login");
-    }
-  }
 
   const accounts = data ?? [];
   // 거래할 수 없는 계좌가 대표가 되면 입금·이체가 모두 거절된다.
@@ -61,7 +45,7 @@ export default function HomePage() {
           <Bell className="size-[24px] text-[#191f28]" strokeWidth={1.8} />
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={logout}
             className="text-[13px] font-medium text-[#8b95a1] underline underline-offset-2"
           >
             로그아웃

@@ -1,31 +1,24 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { AppLinkButton } from "@/components/app-button";
 import { MobileScreen } from "@/components/mobile-screen";
+import { BottomActions } from "@/components/screen-parts";
 
 export default function WelcomePage() {
   return (
-    <MobileScreen className="items-start px-[24px] pb-[32px] pt-[170px]">
-      <div className="flex w-full items-center justify-center">
-        <p className="text-[34px] font-extrabold leading-[40px] tracking-[-1.02px] text-[#17008c]">
-          J-Bank
-        </p>
+    <MobileScreen>
+      <div className="flex w-full flex-1 flex-col items-center justify-center gap-[12px] px-[24px] text-center">
+        <h1 className="text-4xl font-extrabold tracking-tight text-brand">J-Bank</h1>
+        <p className="break-keep text-base text-sub">가입부터 송금, 예약이체까지 한 번에</p>
       </div>
-      <div className="min-h-px w-full flex-1" />
-      <Link
-        href="/signup/permissions"
-        className="flex w-full items-center justify-center rounded-[14px] bg-[#0414a7] py-[16px]"
-      >
-        <p className="text-[17px] font-bold leading-[24px] text-white">제이뱅크 시작하기</p>
-      </Link>
-      <Link
-        href="/login"
-        className="flex w-full items-center justify-center gap-[4px] pt-[20px]"
-      >
-        <p className="text-[14px] font-medium leading-[20px] text-[#6b7684]">
+      <BottomActions>
+        <AppLinkButton href="/signup/name">제이뱅크 시작하기</AppLinkButton>
+        <Link
+          href="/login"
+          className="flex min-h-[44px] w-full items-center justify-center rounded-control text-base font-medium text-sub"
+        >
           이미 계좌가 있으신가요?
-        </p>
-        <ChevronRight className="size-[12px] text-[#6b7684]" strokeWidth={2.5} />
-      </Link>
+        </Link>
+      </BottomActions>
     </MobileScreen>
   );
 }

@@ -482,6 +482,7 @@ function hexInCode() {
 async function prepare(browser) {
   const context = await browser.newContext({ baseURL: BASE });
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   await page.goto("/login/id");
   await page.getByLabel("로그인ID").fill("kim01");
   await page.getByLabel("비밀번호").fill("seed-password-1234");
