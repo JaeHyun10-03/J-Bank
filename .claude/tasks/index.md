@@ -4,6 +4,7 @@
 
 - [async-credit](async-credit/task.md): done
 - [core-defect-fixes](core-defect-fixes/task.md): done
+- [customer-screens](customer-screens/task.md): planning
 - [deadlock-docs-cleanup](deadlock-docs-cleanup/task.md): done
 - [ec2-load-test](ec2-load-test/task.md): done
 - [ec2-load-test-followup](ec2-load-test-followup/task.md): done

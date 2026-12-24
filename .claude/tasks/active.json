@@ -1,54 +1,18 @@
 {
-  "id": "core-defect-fixes",
-  "phase": "done",
+  "id": "customer-screens",
+  "phase": "planning",
   "spec_protocol": 1,
-  "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
+  "base_head": "a102858c75bef93cbebecff545ce0e3cb6928968",
   "base_status": "",
-  "updated_at": "2026-12-24T06:17:07.660991+00:00",
+  "updated_at": "2026-12-24T07:11:56.579868+00:00",
   "verifier_calls": [
     {
-      "at": "2026-12-24T05:20:32.238451+00:00",
-      "phase": "waiting",
+      "at": "2026-12-24T07:11:56.578570+00:00",
+      "phase": "planning",
       "stage": "plan",
       "attempt": 0,
       "snapshot": null,
-      "plan_snapshot": "668cfb1bd00848e31dd674d7a2fd9203dd56eb7f0f9c928a05a852789d8bc5b1"
-    },
-    {
-      "at": "2026-12-24T05:30:03.207475+00:00",
-      "phase": "waiting",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "5f8e6bd14b5bd51361335b82a00b4256f4782903d9ba874a3aea582487eccf01"
-    },
-    {
-      "at": "2026-12-24T05:34:20.543095+00:00",
-      "phase": "waiting",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "8d86de8cb289bd0430af8a8f6c688adc54ff300e434416be60d09fbeedcdaaff"
-    },
-    {
-      "at": "2026-12-24T06:05:44.889071+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 1,
-      "snapshot": "f809dcd7a9631b8c5989ed4bb82cfa31ecd350df9087856725968531e4f5c3ea",
-      "plan_snapshot": null
-    },
-    {
-      "at": "2026-12-24T06:15:03.222416+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 2,
-      "snapshot": "6dff000d3f71bbaeb31e5fa18a68e88ebd0ea4ddecbb8c5f697ecdfba0831548",
-      "plan_snapshot": null
+      "plan_snapshot": "6ec197d60bdcc2d0bfa6c116fc6a56aaa3a241602fd24666e911311f19a76fef"
     }
-  ],
-  "approved_plan_snapshot": "8d86de8cb289bd0430af8a8f6c688adc54ff300e434416be60d09fbeedcdaaff",
-  "started": true,
-  "verify_attempts": 2,
-  "review_attempts": 2
+  ]
 }
