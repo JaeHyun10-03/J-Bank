@@ -123,16 +123,14 @@ class CustomerAccountControllerTest {
     then(accountService).should().listByCustomer(eq(1L), eq(List.of()), any());
   }
 
-  // API 설계 문서 2.7절은 400을 요구하지만 쿼리 형식 오류 전용 처리기가 아직 없어 500이다. 상태 필터를
-  // 목록으로 바꾸면서 응답이 달라지지 않았는지만 확인한다.
   @Test
-  void 없는_상태를_주면_기존과_같은_오류로_응답한다() throws Exception {
+  void 없는_상태를_주면_400이고_조회하지_않는다() throws Exception {
     mockMvc
         .perform(
             get("/api/v1/customers/1/accounts?status=UNKNOWN")
                 .with(AuthPostProcessors.asCustomer(1L)))
-        .andExpect(status().isInternalServerError())
-        .andExpect(jsonPath("$.error.code").value("COMMON_006_INTERNAL_ERROR"));
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("COMMON_001_VALIDATION_FAILED"));
 
     then(accountService).shouldHaveNoInteractions();
   }

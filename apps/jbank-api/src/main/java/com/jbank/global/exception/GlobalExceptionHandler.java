@@ -4,12 +4,15 @@ import com.jbank.global.response.ApiResponse;
 import java.util.Objects;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -48,6 +51,19 @@ public class GlobalExceptionHandler {
     ErrorCode errorCode = ErrorCode.COMMON_001_VALIDATION_FAILED;
     return ResponseEntity.status(errorCode.getHttpStatus())
         .body(ApiResponse.error(errorCode.name(), ex.getHeaderName() + " 헤더는 필수입니다"));
+  }
+
+  // 해석할 수 없는 본문·경로·쿼리 값은 고객 입력의 문제다. 아래 Exception 처리기로 떨어져 500이 되지 않게 한다.
+  // 예외 메시지에는 입력값과 내부 타입 이름이 들어 있어 돌려주지 않는다.
+  @ExceptionHandler({
+    HttpMessageNotReadableException.class,
+    MethodArgumentTypeMismatchException.class,
+    MissingServletRequestParameterException.class
+  })
+  public ResponseEntity<ApiResponse<Void>> handleUnreadable(Exception ex) {
+    ErrorCode errorCode = ErrorCode.COMMON_001_VALIDATION_FAILED;
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .body(ApiResponse.error(errorCode.name(), errorCode.getMessage()));
   }
 
   @ExceptionHandler(DomainException.class)
