@@ -1,10 +1,10 @@
 {
   "id": "core-defect-fixes",
-  "phase": "implementing",
+  "phase": "reviewing",
   "spec_protocol": 1,
   "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
   "base_status": "",
-  "updated_at": "2026-12-24T05:35:27.574611+00:00",
+  "updated_at": "2026-12-24T06:05:44.889082+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T05:20:32.238451+00:00",
@@ -29,8 +29,19 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "8d86de8cb289bd0430af8a8f6c688adc54ff300e434416be60d09fbeedcdaaff"
+    },
+    {
+      "at": "2026-12-24T06:05:44.889071+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "f809dcd7a9631b8c5989ed4bb82cfa31ecd350df9087856725968531e4f5c3ea",
+      "plan_snapshot": null
     }
   ],
   "approved_plan_snapshot": "8d86de8cb289bd0430af8a8f6c688adc54ff300e434416be60d09fbeedcdaaff",
-  "started": true
+  "started": true,
+  "verify_attempts": 1,
+  "review_attempts": 1,
+  "review_pending": "f809dcd7a9631b8c5989ed4bb82cfa31ecd350df9087856725968531e4f5c3ea"
 }

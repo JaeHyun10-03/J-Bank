@@ -1,0 +1,181 @@
+# 작업 시작 HEAD
+80543b09b1e121c14f075c1fb7506f65a76d00dc
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+A	apps/frontend/__tests__/transfer.test.tsx
+M	apps/frontend/app/accounts/[accountId]/close/page.tsx
+M	apps/frontend/app/accounts/[accountId]/pull/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transactions/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/confirm/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/otp/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/page.tsx
+M	apps/frontend/e2e/account-close.spec.ts
+M	apps/frontend/e2e/helpers.ts
+M	apps/frontend/e2e/product-subscribe.spec.ts
+M	apps/frontend/e2e/transfer.spec.ts
+M	apps/frontend/lib/domain-error-map.ts
+M	apps/frontend/lib/transfer-wizard-store.ts
+M	apps/frontend/types/api.ts
+M	apps/jbank-api/src/main/java/com/jbank/account/controller/AccountController.java
+M	apps/jbank-api/src/main/java/com/jbank/account/repository/AccountRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/account/service/AccountService.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/CsrfDoubleSubmitFilter.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/config/CurrentOperatorId.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/config/CurrentOperatorIdArgumentResolver.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/config/OperatorAuthenticationFilter.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/config/OperatorSecurityConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/SecurityConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/WebMvcConfig.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/controller/OperatorAuthController.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/domain/Operator.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/domain/OperatorStatus.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorLoginRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorLoginResponse.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/jwt/AuthCookieFactory.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/jwt/JwtTokenProvider.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/repository/OperatorRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/LoginAttemptService.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorAuthResult.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorAuthService.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorBootstrap.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/interest/InterestMaturityJobConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/interest/MaturedContractInterest.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/interest/MaturedContractInterestItemWriter.java
+M	apps/jbank-api/src/main/java/com/jbank/common/event/AccountStatusChangedEvent.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/controller/CustomerController.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/service/CustomerService.java
+M	apps/jbank-api/src/main/java/com/jbank/global/exception/ErrorCode.java
+M	apps/jbank-api/src/main/java/com/jbank/product/service/ProductService.java
+M	apps/jbank-api/src/main/java/com/jbank/support/audit/AuditLogListener.java
+M	apps/jbank-api/src/main/java/com/jbank/support/audit/controller/AuditLogController.java
+M	apps/jbank-api/src/main/java/com/jbank/support/fds/controller/SuspiciousTransactionController.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/domain/TransactionType.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/dto/OtpVerificationRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/dto/TransferResponse.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/OtpService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/TransferService.java
+M	apps/jbank-api/src/main/resources/application.yml
+A	apps/jbank-api/src/main/resources/db/migration/V19__create_operators.sql
+A	apps/jbank-api/src/main/resources/db/migration/V20__add_active_contract_account_index.sql
+M	apps/jbank-api/src/test/java/com/jbank/account/controller/AccountControllerTest.java
+M	apps/jbank-api/src/test/java/com/jbank/auth/jwt/JwtTokenProviderTest.java
+M	apps/jbank-api/src/test/java/com/jbank/concurrency/AccountStatusChangeRaceScenarioTest.java
+A	apps/jbank-api/src/test/java/com/jbank/concurrency/SubscribeCloseRaceScenarioTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AbstractRoleIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AccountServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/InterestMaturityJobIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/OperatorAuthIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/OperatorBootstrapTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/OperatorMigrationIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/RoleAccessIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/TransferDemoOtpIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/TransferServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/support/audit/controller/AuditLogControllerTest.java
+M	apps/jbank-api/src/test/java/com/jbank/testsupport/AuthPostProcessors.java
+M	apps/jbank-api/src/test/java/com/jbank/transfer/controller/TransferControllerTest.java
+M	apps/jbank-api/src/test/java/com/jbank/transfer/service/OtpServiceTest.java
+M	contracts/openapi/openapi.yaml
+M	"docs/01_J-Bank_\354\232\224\352\265\254\354\202\254\355\225\255\353\252\205\354\204\270\354\204\234.md"
+M	docs/02_J-Bank_ERD.md
+M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+M	"docs/04_J-Bank_\355\231\224\353\251\264\355\224\214\353\241\234\354\232\260\354\260\250\355\212\270.md"
+M	"docs/05_J-Bank_\355\224\204\353\241\240\355\212\270\354\227\224\353\223\234\352\270\260\354\210\240\354\212\244\355\203\235.md"
+M	"docs/11_J-Bank_\354\225\214\353\240\244\354\247\204\355\225\234\352\263\204\354\231\200\352\260\234\354\204\240\352\263\274\354\240\234.md"
+M	docs/README.md
+A	docs/adr/0016-operator-account.md
+A	"docs/devlog/2026-12-24_\355\225\265\354\213\254\352\262\260\355\225\250\354\210\230\354\240\225.md"
+M	docs/devlog/README.md
+M	infra/compose/.env.example
+M	infra/compose/docker-compose.yml
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ apps/frontend/__tests__/transfer.test.tsx          | 171 ++++++++
+ .../app/accounts/[accountId]/close/page.tsx        |   2 +-
+ .../app/accounts/[accountId]/pull/page.tsx         |   1 +
+ .../app/accounts/[accountId]/transactions/page.tsx |   1 +
+ .../accounts/[accountId]/transfer/confirm/page.tsx |   2 +
+ .../app/accounts/[accountId]/transfer/otp/page.tsx |  12 +-
+ .../app/accounts/[accountId]/transfer/page.tsx     | 326 +++------------
+ apps/frontend/e2e/account-close.spec.ts            |  25 ++
+ apps/frontend/e2e/helpers.ts                       |  26 +-
+ apps/frontend/e2e/product-subscribe.spec.ts        |  14 +-
+ apps/frontend/e2e/transfer.spec.ts                 |  10 +-
+ apps/frontend/lib/domain-error-map.ts              |   3 +
+ apps/frontend/lib/transfer-wizard-store.ts         |   9 +-
+ apps/frontend/types/api.ts                         | 124 +++++-
+ .../account/controller/AccountController.java      |  17 +-
+ .../account/repository/AccountRepository.java      |  11 +-
+ .../com/jbank/account/service/AccountService.java  |  23 +-
+ .../jbank/auth/config/CsrfDoubleSubmitFilter.java  |  22 +-
+ .../com/jbank/auth/config/CurrentOperatorId.java   |  13 +
+ .../config/CurrentOperatorIdArgumentResolver.java  |  35 ++
+ .../auth/config/OperatorAuthenticationFilter.java  |  51 +++
+ .../jbank/auth/config/OperatorSecurityConfig.java  |  65 +++
+ .../java/com/jbank/auth/config/SecurityConfig.java |  10 +-
+ .../java/com/jbank/auth/config/WebMvcConfig.java   |   1 +
+ .../auth/controller/OperatorAuthController.java    |  65 +++
+ .../main/java/com/jbank/auth/domain/Operator.java  |  73 ++++
+ .../java/com/jbank/auth/domain/OperatorStatus.java |   6 +
+ .../com/jbank/auth/dto/OperatorLoginRequest.java   |   8 +
+ .../com/jbank/auth/dto/OperatorLoginResponse.java  |   6 +
+ .../java/com/jbank/auth/jwt/AuthCookieFactory.java |  20 +-
+ .../java/com/jbank/auth/jwt/JwtTokenProvider.java  |  46 ++-
+ .../jbank/auth/repository/OperatorRepository.java  |  30 ++
+ .../jbank/auth/service/LoginAttemptService.java    |  39 +-
+ .../com/jbank/auth/service/OperatorAuthResult.java |   6 +
+ .../jbank/auth/service/OperatorAuthService.java    | 103 +++++
+ .../com/jbank/auth/service/OperatorBootstrap.java  |  81 ++++
+ .../batch/interest/InterestMaturityJobConfig.java  |   2 +-
+ .../batch/interest/MaturedContractInterest.java    |   2 +-
+ .../MaturedContractInterestItemWriter.java         |  69 +++-
+ .../common/event/AccountStatusChangedEvent.java    |   9 +-
+ .../customer/controller/CustomerController.java    |  16 +-
+ .../jbank/customer/service/CustomerService.java    |   4 +-
+ .../java/com/jbank/global/exception/ErrorCode.java |   1 +
+ .../com/jbank/product/service/ProductService.java  |   5 +-
+ .../com/jbank/support/audit/AuditLogListener.java  |   4 +-
+ .../audit/controller/AuditLogController.java       |   6 +-
+ .../SuspiciousTransactionController.java           |   6 +-
+ .../com/jbank/transfer/domain/TransactionType.java |   4 +-
+ .../jbank/transfer/dto/OtpVerificationRequest.java |   9 +-
+ .../com/jbank/transfer/dto/TransferResponse.java   |  37 +-
+ .../com/jbank/transfer/service/OtpService.java     |   8 +-
+ .../jbank/transfer/service/TransferService.java    |   9 +-
+ apps/jbank-api/src/main/resources/application.yml  |   6 +
+ .../db/migration/V19__create_operators.sql         |  12 +
+ .../V20__add_active_contract_account_index.sql     |   4 +
+ .../account/controller/AccountControllerTest.java  |  17 +-
+ .../com/jbank/auth/jwt/JwtTokenProviderTest.java   |  34 ++
+ .../AccountStatusChangeRaceScenarioTest.java       |   3 +-
+ .../SubscribeCloseRaceScenarioTest.java            | 245 +++++++++++
+ .../integration/AbstractRoleIntegrationTest.java   | 181 ++++++++
+ .../integration/AccountServiceIntegrationTest.java |  52 ++-
+ .../InterestMaturityJobIntegrationTest.java        | 175 +++++++-
+ .../integration/OperatorAuthIntegrationTest.java   | 194 +++++++++
+ .../jbank/integration/OperatorBootstrapTest.java   | 203 +++++++++
+ .../OperatorMigrationIntegrationTest.java          |  89 ++++
+ .../integration/RoleAccessIntegrationTest.java     | 454 +++++++++++++++++++++
+ .../TransferDemoOtpIntegrationTest.java            | 117 ++++++
+ .../TransferServiceIntegrationTest.java            |   2 +
+ .../audit/controller/AuditLogControllerTest.java   |  14 +-
+ .../com/jbank/testsupport/AuthPostProcessors.java  |  21 +-
+ .../controller/TransferControllerTest.java         |   3 +-
+ .../com/jbank/transfer/service/OtpServiceTest.java |  27 ++
+ contracts/openapi/openapi.yaml                     |  92 ++++-
+ ...225\255\353\252\205\354\204\270\354\204\234.md" |   8 +-
+ docs/02_J-Bank_ERD.md                              |  29 +-
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |  45 +-
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |   7 +-
+ ...270\260\354\210\240\354\212\244\355\203\235.md" |   2 +
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |  13 +-
+ docs/README.md                                     |   2 +-
+ docs/adr/0016-operator-account.md                  |  40 ++
+ ...262\260\355\225\250\354\210\230\354\240\225.md" |  60 +++
+ docs/devlog/README.md                              |   1 +
+ infra/compose/.env.example                         |   6 +
+ infra/compose/docker-compose.yml                   |   5 +
+ 85 files changed, 3374 insertions(+), 437 deletions(-)
+
