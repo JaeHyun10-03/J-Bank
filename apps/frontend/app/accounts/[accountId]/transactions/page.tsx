@@ -25,6 +25,7 @@ const TX_TYPE_LABEL: Record<string, string> = {
   WITHDRAWAL: "출금",
   TRANSFER: "이체",
   INTEREST: "이자",
+  MATURITY_PRINCIPAL: "만기 원금",
 };
 
 const TX_STATUS_LABEL: Record<string, string> = {

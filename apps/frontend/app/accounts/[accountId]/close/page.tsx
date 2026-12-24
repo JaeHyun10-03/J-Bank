@@ -51,7 +51,7 @@ export default function AccountClosePage() {
       <div className="flex w-full flex-col px-[24px] pb-[24px] pt-[16px]">
         <p className="text-[24px] font-bold text-[#191f28]">계좌해지</p>
         <p className="mt-[8px] text-[14px] text-[#8b95a5]">
-          잔액과 지급정지 금액이 모두 0원이어야 해지할 수 있어요.
+          잔액과 지급정지 금액이 모두 0원이고 가입 중인 상품이 없어야 해지할 수 있어요.
         </p>
         {errorMessage ? (
           <p className="mt-[16px] text-[13px] text-[#f04452]">{errorMessage}</p>
