@@ -1,0 +1,188 @@
+
+Running 14 tests using 1 worker
+
+
+  ✓   1 [chromium] › e2e/account-close.spec.ts:17:7 › 계좌해지 › 잔액이 0원인 계좌는 바로 해지된다 (1.7s)
+
+  ✓   2 [chromium] › e2e/account-close.spec.ts:28:7 › 계좌해지 › 잔액이 남아있으면 해지가 거절된다 (2.0s)
+
+  ✓   3 [chromium] › e2e/account-close.spec.ts:45:7 › 계좌해지 › 가입 중인 상품이 있으면 잔액이 0원이어도 해지가 거절된다 (2.5s)
+  ✓   4 [chromium] › e2e/auth.spec.ts:6:7 › 로그인/로그아웃 › 올바른 자격증명으로 로그인하면 홈으로 이동한다 (776ms)
+  ✓   5 [chromium] › e2e/auth.spec.ts:11:7 › 로그인/로그아웃 › 잘못된 비밀번호면 에러 메시지가 뜨고 로그인 화면에 머무른다 (675ms)
+  ✓   6 [chromium] › e2e/auth.spec.ts:21:7 › 로그인/로그아웃 › 로그아웃하면 로그인 화면으로 돌아가고 인증 쿠키가 지워진다 (920ms)
+  ✘   7 [chromium] › e2e/deposit-withdraw.spec.ts:6:7 › 입출금 › 입금하면 잔액이 늘고, 그 금액을 출금하면 잔액이 원복된다 (6.1s)
+  ✓   8 [chromium] › e2e/deposit-withdraw.spec.ts:26:7 › 입출금 › 출금 가능 금액을 초과하면 다음 버튼이 막힌다 (1.4s)
+  ✘   9 [chromium] › e2e/product-subscribe.spec.ts:7:5 › 상품 목록에서 J팜을 가입하면 계약번호와 만기일이 뜬다 (6.2s)
+  ✓  10 [chromium] › e2e/signup.spec.ts:6:5 › 신규 고객이 회원가입부터 계좌개설까지 마친다 (1.8s)
+
+  ✘  11 [chromium] › e2e/transfer.spec.ts:34:7 › 계좌이체 › 임계금액 이하 이체는 OTP 없이 바로 완료된다 (6.2s)
+
+  ✘  12 [chromium] › e2e/transfer.spec.ts:49:7 › 계좌이체 › 임계금액 초과 이체는 OTP 인증 후 완료된다 (6.2s)
+
+  ✘  13 [chromium] › e2e/transfer.spec.ts:75:7 › 계좌이체 › OTP를 틀리면 불일치 안내가 뜬다 (6.3s)
+
+  ✘  14 [chromium] › e2e/transfer.spec.ts:93:7 › 계좌이체 › OTP가 만료되면 지급정지가 풀리고 이체입력 화면으로 돌아간다 (6.4s)
+
+
+  1) [chromium] › e2e/deposit-withdraw.spec.ts:6:7 › 입출금 › 입금하면 잔액이 늘고, 그 금액을 출금하면 잔액이 원복된다 ────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('10,000원이 입금됐어요')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for getByText('10,000원이 입금됐어요')
+
+
+      13 |     await page.getByRole("button", { name: "다음" }).click();
+      14 |     await page.getByRole("button", { name: "입금하기" }).click();
+    > 15 |     await expect(page.getByText("10,000원이 입금됐어요")).toBeVisible();
+         |                                                    ^
+      16 |     await page.getByRole("button", { name: "확인" }).click();
+      17 |
+      18 |     await page.getByRole("link", { name: "출금" }).click();
+        at /home/user/J-Bank/apps/frontend/e2e/deposit-withdraw.spec.ts:15:52
+
+    Error Context: ../../../../../tmp/claude-0/s/767549226582/scratchpad/pw-out/deposit-withdraw-입출금-입금하면-잔액이-늘고-그-금액을-출금하면-잔액이-원복된다-chromium/error-context.md
+
+  2) [chromium] › e2e/product-subscribe.spec.ts:7:5 › 상품 목록에서 J팜을 가입하면 계약번호와 만기일이 뜬다 ───────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('입금됐어요')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for getByText('입금됐어요')
+
+
+      15 |   await page.getByRole("button", { name: "다음" }).click();
+      16 |   await page.getByRole("button", { name: "입금하기" }).click();
+    > 17 |   await expect(page.getByText("입금됐어요")).toBeVisible();
+         |                                         ^
+      18 |
+      19 |   await page.goto("/products");
+      20 |   await page.getByRole("link", { name: /J팜 농장/ }).click();
+        at /home/user/J-Bank/apps/frontend/e2e/product-subscribe.spec.ts:17:41
+
+    Error Context: ../../../../../tmp/claude-0/s/767549226582/scratchpad/pw-out/product-subscribe-상품-목록에서-J팜을-가입하면-계약번호와-만기일이-뜬다-chromium/error-context.md
+
+  3) [chromium] › e2e/transfer.spec.ts:34:7 › 계좌이체 › 임계금액 이하 이체는 OTP 없이 바로 완료된다 ────────────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('입금됐어요')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for getByText('입금됐어요')
+
+
+      28 |     await page.getByRole("button", { name: "다음" }).click();
+      29 |     await page.getByRole("button", { name: "입금하기" }).click();
+    > 30 |     await expect(page.getByText("입금됐어요")).toBeVisible();
+         |                                           ^
+      31 |     await page.getByRole("button", { name: "확인" }).click();
+      32 |   }
+      33 |
+        at depositToPrimary (/home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:30:43)
+        at /home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:36:5
+
+    Error Context: ../../../../../tmp/claude-0/s/767549226582/scratchpad/pw-out/transfer-계좌이체-임계금액-이하-이체는-OTP-없이-바로-완료된다-chromium/error-context.md
+
+  4) [chromium] › e2e/transfer.spec.ts:49:7 › 계좌이체 › 임계금액 초과 이체는 OTP 인증 후 완료된다 ─────────────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('입금됐어요')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for getByText('입금됐어요')
+
+
+      28 |     await page.getByRole("button", { name: "다음" }).click();
+      29 |     await page.getByRole("button", { name: "입금하기" }).click();
+    > 30 |     await expect(page.getByText("입금됐어요")).toBeVisible();
+         |                                           ^
+      31 |     await page.getByRole("button", { name: "확인" }).click();
+      32 |   }
+      33 |
+        at depositToPrimary (/home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:30:43)
+        at /home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:51:5
+
+    Error Context: ../../../../../tmp/claude-0/s/767549226582/scratchpad/pw-out/transfer-계좌이체-임계금액-초과-이체는-OTP-인증-후-완료된다-chromium/error-context.md
+
+  5) [chromium] › e2e/transfer.spec.ts:75:7 › 계좌이체 › OTP를 틀리면 불일치 안내가 뜬다 ───────────────────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('입금됐어요')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for getByText('입금됐어요')
+
+
+      28 |     await page.getByRole("button", { name: "다음" }).click();
+      29 |     await page.getByRole("button", { name: "입금하기" }).click();
+    > 30 |     await expect(page.getByText("입금됐어요")).toBeVisible();
+         |                                           ^
+      31 |     await page.getByRole("button", { name: "확인" }).click();
+      32 |   }
+      33 |
+        at depositToPrimary (/home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:30:43)
+        at /home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:77:5
+
+    Error Context: ../../../../../tmp/claude-0/s/767549226582/scratchpad/pw-out/transfer-계좌이체-OTP를-틀리면-불일치-안내가-뜬다-chromium/error-context.md
+
+  6) [chromium] › e2e/transfer.spec.ts:93:7 › 계좌이체 › OTP가 만료되면 지급정지가 풀리고 이체입력 화면으로 돌아간다 ────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('입금됐어요')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" with timeout 5000ms
+      - waiting for getByText('입금됐어요')
+
+
+      28 |     await page.getByRole("button", { name: "다음" }).click();
+      29 |     await page.getByRole("button", { name: "입금하기" }).click();
+    > 30 |     await expect(page.getByText("입금됐어요")).toBeVisible();
+         |                                           ^
+      31 |     await page.getByRole("button", { name: "확인" }).click();
+      32 |   }
+      33 |
+        at depositToPrimary (/home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:30:43)
+        at /home/user/J-Bank/apps/frontend/e2e/transfer.spec.ts:95:5
+
+    Error Context: ../../../../../tmp/claude-0/s/767549226582/scratchpad/pw-out/transfer-계좌이체-OTP가-만료되면-지급정지가-풀리고-이체입력-화면으로-돌아간다-chromium/error-context.md
+
+  6 failed
+    [chromium] › e2e/deposit-withdraw.spec.ts:6:7 › 입출금 › 입금하면 잔액이 늘고, 그 금액을 출금하면 잔액이 원복된다 ─────────
+    [chromium] › e2e/product-subscribe.spec.ts:7:5 › 상품 목록에서 J팜을 가입하면 계약번호와 만기일이 뜬다 ────────────────
+    [chromium] › e2e/transfer.spec.ts:34:7 › 계좌이체 › 임계금액 이하 이체는 OTP 없이 바로 완료된다 ─────────────────────
+    [chromium] › e2e/transfer.spec.ts:49:7 › 계좌이체 › 임계금액 초과 이체는 OTP 인증 후 완료된다 ──────────────────────
+    [chromium] › e2e/transfer.spec.ts:75:7 › 계좌이체 › OTP를 틀리면 불일치 안내가 뜬다 ────────────────────────────
+    [chromium] › e2e/transfer.spec.ts:93:7 › 계좌이체 › OTP가 만료되면 지급정지가 풀리고 이체입력 화면으로 돌아간다 ─────────────
+  8 passed (52.7s)

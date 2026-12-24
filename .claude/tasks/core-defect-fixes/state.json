@@ -1,11 +1,10 @@
 {
   "id": "core-defect-fixes",
-  "phase": "waiting",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
   "base_status": "",
-  "updated_at": "2026-12-24T05:32:23.563808+00:00",
-  "reason": "사용자 승인 대기: 0단계 커밋 계획과 세부값",
+  "updated_at": "2026-12-24T05:35:27.574611+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T05:20:32.238451+00:00",
@@ -22,6 +21,16 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "5f8e6bd14b5bd51361335b82a00b4256f4782903d9ba874a3aea582487eccf01"
+    },
+    {
+      "at": "2026-12-24T05:34:20.543095+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "8d86de8cb289bd0430af8a8f6c688adc54ff300e434416be60d09fbeedcdaaff"
     }
-  ]
+  ],
+  "approved_plan_snapshot": "8d86de8cb289bd0430af8a8f6c688adc54ff300e434416be60d09fbeedcdaaff",
+  "started": true
 }
