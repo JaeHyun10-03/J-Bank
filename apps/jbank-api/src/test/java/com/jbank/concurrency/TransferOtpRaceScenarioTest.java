@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jbank.account.domain.Account;
 import com.jbank.common.otp.OneTimeCodeStore.Result;
+import com.jbank.global.exception.ErrorCode;
+import com.jbank.transfer.domain.TransactionException;
 import com.jbank.transfer.domain.TransactionStatus;
 import com.jbank.transfer.dto.TransferResponse;
 import com.jbank.transfer.service.OtpService;
@@ -92,32 +94,35 @@ class TransferOtpRaceScenarioTest extends AbstractConcurrencyTest {
 
   @Test
   void 정답만_동시에_넣으면_반드시_한_번_완료된다() throws Exception {
-    Account from = saveAccount(new BigDecimal("50000000.00"));
-    Long transactionId = openPendingTransfer(from, saveAccount(BigDecimal.ZERO));
-    String code = otpService.issue(transactionId);
+    // 뒤 요청이 이미 쓴 번호를 만료로 보고 취소하면 완료가 0건이 된다. 순서에 따라 드러나므로 여러 번 겨룬다.
+    for (int round = 0; round < 20; round++) {
+      Account from = saveAccount(new BigDecimal("50000000.00"));
+      Long transactionId = openPendingTransfer(from, saveAccount(BigDecimal.ZERO));
+      String code = otpService.issue(transactionId);
 
-    List<Boolean> completed =
-        race(
-            THREADS,
-            i ->
-                () -> {
-                  try {
-                    return otpVerificationService
-                            .verify(transactionId, code, from.getCustomerId())
-                            .status()
-                        == TransactionStatus.COMPLETED;
-                  } catch (RuntimeException e) {
-                    return false;
-                  }
-                });
+      List<String> outcomes =
+          race(
+              THREADS,
+              i ->
+                  () -> {
+                    try {
+                      return otpVerificationService
+                          .verify(transactionId, code, from.getCustomerId())
+                          .status()
+                          .name();
+                    } catch (TransactionException e) {
+                      return e.getErrorCode().name();
+                    }
+                  });
 
-    assertThat(completed).filteredOn(Boolean::booleanValue).hasSize(1);
-    assertThat(accountRepository.findById(from.getAccountId()).orElseThrow())
-        .satisfies(
-            after -> {
-              assertThat(after.getCurrentBalanceCache()).isEqualByComparingTo("35000000.00");
-              assertThat(after.getHoldAmount()).isEqualByComparingTo("0");
-            });
+      assertThat(outcomes).filteredOn("COMPLETED"::equals).hasSize(1);
+      assertThat(outcomes)
+          .filteredOn(ErrorCode.TXN_005_TRANSACTION_NOT_PENDING.name()::equals)
+          .hasSize(THREADS - 1);
+      Account after = accountRepository.findById(from.getAccountId()).orElseThrow();
+      assertThat(after.getCurrentBalanceCache()).isEqualByComparingTo("35000000.00");
+      assertThat(after.getHoldAmount()).isEqualByComparingTo("0");
+    }
   }
 
   private Long openPendingTransfer() {

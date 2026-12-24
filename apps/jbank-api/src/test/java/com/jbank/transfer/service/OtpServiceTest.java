@@ -63,12 +63,18 @@ class OtpServiceTest {
   }
 
   @Test
-  void 검증에_성공하면_코드가_삭제되어_재사용할_수_없다() {
+  void 검증에_성공한_번호는_다시_쓸_수_없고_만료와_구분된다() {
     Long transactionId = nextTransactionId();
     String code = otpService.issue(transactionId);
     otpService.verify(transactionId, code);
 
-    assertThat(otpService.verify(transactionId, code)).isEqualTo(OneTimeCodeStore.Result.EXPIRED);
+    assertThat(otpService.verify(transactionId, code))
+        .isEqualTo(OneTimeCodeStore.Result.ALREADY_USED);
+    assertThat(otpService.verify(transactionId, "used"))
+        .isEqualTo(OneTimeCodeStore.Result.ALREADY_USED);
+    // 표시가 영원히 남지 않게 번호의 유효시간을 물려받는다.
+    assertThat(redissonClient.getBucket("transfer:otp:" + transactionId).remainTimeToLive())
+        .isBetween(1L, 180_000L);
   }
 
   @Test
