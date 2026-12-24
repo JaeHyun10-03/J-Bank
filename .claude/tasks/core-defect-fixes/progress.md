@@ -38,4 +38,22 @@
 - 고객 계좌 목록 조회에 정렬이 없다. 거래가 쌓이면 순서가 바뀌어 홈의 대표 계좌가 해지된 계좌가 될 수 있고, 페이지를 넘길 때 중복·누락이 생길 수 있다.
 - 갱신 토큰이 access_token 쿠키로도 인증된다.
 
-다음 행동: verify → 결과 검증.
+## 결과 검증 1회차 처리(수정 필요: 중요 1, 개선 8)
+
+원문은 review.md.
+
+| 지적 | 처리 |
+| --- | --- |
+| M-1 운영자 비밀번호의 DEBUG 본문 로그 | 요청의 비밀번호와 응답의 CSRF 값을 toString에서 가렸다. 새 시험은 수정 전 요청 DTO에서 실패했고 수정 뒤 통과했다 |
+| S-1 역할 표 빈칸 | 해지·출금을 표에 넣고, EDD·OTP 검증을 운영자 토큰으로 부르는 시험을 추가했다 |
+| S-2 비교 기록 | `logs/contract-and-secrets.txt`에 저장했다. DEBUG는 긴 응답을 앞 100자만 남겨 가린 응답이 0건으로 보인다. 전체 본문을 남기는 TRACE 조건은 `TransferDemoOtpIntegrationTest`가 확인한다 |
+| S-3 로그아웃 뒤 데모 번호 | 두 로그아웃 버튼이 이체 정보를 비운다. 시험 추가 |
+| S-4 시험 위치 | 계획의 `OperatorAuthControllerTest`는 `OperatorAuthIntegrationTest`가, `AccountControllerTest`의 ACC_013은 `AccountServiceIntegrationTest`와 e2e가 대신한다. 실제 필터와 DB를 지나므로 더 강한 시험이다 |
+| S-5 e2e 식별 정보 | `logs/e2e.txt`와 `logs/check-screens.txt` 첫 줄에 커밋·시각·버전을 적었다. 그 뒤 커밋은 문서·기록뿐이다 |
+| S-6 로그아웃 200/204 | 고객 로그아웃과 같은 생성 방식의 한계라 그대로 둔다 |
+| S-7 Swagger 안내 | 운영자 쿠키와 CSRF 값을 안내에 추가하고 계약을 다시 만들었다 |
+| S-8 오래된 문서 | docs/07·10과 roadmap/W4를 고쳤다 |
+
+범위 밖 추가: 고객 `LoginRequest`(비밀번호)와 가입 요청도 같은 DEBUG 본문 로그 문제가 있다. 전부터 있던 결함이라 후속 작업으로 넘긴다.
+
+다음 행동: 재검사 → 결과 검증 2회차.

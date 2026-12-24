@@ -1,23 +1,25 @@
+커밋 1b40e4c67010f63f57fb8cf0b7407d02341a4831, 2026-12-24T06:11:25Z, node v22.24.0, Playwright Version 1.62.0, PostgreSQL 16·Redis 7(compose), 새 DB, API local,seed + demo-expose=true
 
 Running 14 tests using 1 worker
 
 
-  ✓   1 [chromium] › e2e/account-close.spec.ts:17:7 › 계좌해지 › 잔액이 0원인 계좌는 바로 해지된다 (2.0s)
+  ✓   1 [chromium] › e2e/account-close.spec.ts:17:7 › 계좌해지 › 잔액이 0원인 계좌는 바로 해지된다 (1.9s)
 
-  ✓   2 [chromium] › e2e/account-close.spec.ts:28:7 › 계좌해지 › 잔액이 남아있으면 해지가 거절된다 (2.2s)
+  ✓   2 [chromium] › e2e/account-close.spec.ts:28:7 › 계좌해지 › 잔액이 남아있으면 해지가 거절된다 (1.9s)
 
-  ✓   3 [chromium] › e2e/account-close.spec.ts:45:7 › 계좌해지 › 가입 중인 상품이 있으면 잔액이 0원이어도 해지가 거절된다 (2.4s)
-  ✓   4 [chromium] › e2e/auth.spec.ts:6:7 › 로그인/로그아웃 › 올바른 자격증명으로 로그인하면 홈으로 이동한다 (748ms)
-  ✓   5 [chromium] › e2e/auth.spec.ts:11:7 › 로그인/로그아웃 › 잘못된 비밀번호면 에러 메시지가 뜨고 로그인 화면에 머무른다 (629ms)
-  ✓   6 [chromium] › e2e/auth.spec.ts:21:7 › 로그인/로그아웃 › 로그아웃하면 로그인 화면으로 돌아가고 인증 쿠키가 지워진다 (905ms)
+  ✓   3 [chromium] › e2e/account-close.spec.ts:45:7 › 계좌해지 › 가입 중인 상품이 있으면 잔액이 0원이어도 해지가 거절된다 (2.3s)
+  ✓   4 [chromium] › e2e/auth.spec.ts:6:7 › 로그인/로그아웃 › 올바른 자격증명으로 로그인하면 홈으로 이동한다 (692ms)
+  ✓   5 [chromium] › e2e/auth.spec.ts:11:7 › 로그인/로그아웃 › 잘못된 비밀번호면 에러 메시지가 뜨고 로그인 화면에 머무른다 (604ms)
+  ✓   6 [chromium] › e2e/auth.spec.ts:21:7 › 로그인/로그아웃 › 로그아웃하면 로그인 화면으로 돌아가고 인증 쿠키가 지워진다 (811ms)
   ✓   7 [chromium] › e2e/deposit-withdraw.spec.ts:6:7 › 입출금 › 입금하면 잔액이 늘고, 그 금액을 출금하면 잔액이 원복된다 (1.5s)
   ✓   8 [chromium] › e2e/deposit-withdraw.spec.ts:26:7 › 입출금 › 출금 가능 금액을 초과하면 다음 버튼이 막힌다 (1.2s)
-  ✓   9 [chromium] › e2e/product-subscribe.spec.ts:7:5 › 상품 목록에서 J팜을 가입하면 계약번호와 만기일이 뜬다 (1.8s)
+  ✓   9 [chromium] › e2e/product-subscribe.spec.ts:7:5 › 상품 목록에서 J팜을 가입하면 계약번호와 만기일이 뜬다 (1.7s)
   ✓  10 [chromium] › e2e/signup.spec.ts:6:5 › 신규 고객이 회원가입부터 계좌개설까지 마친다 (1.6s)
 
   ✓  11 [chromium] › e2e/transfer.spec.ts:34:7 › 계좌이체 › 임계금액 이하 이체는 OTP 없이 바로 완료된다 (2.2s)
-  ✓  12 [chromium] › e2e/transfer.spec.ts:49:7 › 계좌이체 › 임계금액 초과 이체는 OTP 인증 후 완료된다 (2.8s)
+  ✓  12 [chromium] › e2e/transfer.spec.ts:49:7 › 계좌이체 › 임계금액 초과 이체는 OTP 인증 후 완료된다 (2.7s)
   ✓  13 [chromium] › e2e/transfer.spec.ts:75:7 › 계좌이체 › OTP를 틀리면 불일치 안내가 뜬다 (2.6s)
-  ✓  14 [chromium] › e2e/transfer.spec.ts:93:7 › 계좌이체 › OTP가 만료되면 지급정지가 풀리고 이체입력 화면으로 돌아간다 (2.8s)
+  ✓  14 [chromium] › e2e/transfer.spec.ts:93:7 › 계좌이체 › OTP가 만료되면 지급정지가 풀리고 이체입력 화면으로 돌아간다 (2.7s)
 
-  14 passed (26.2s)
+  14 passed (25.1s)
+EXIT=0

@@ -1,3 +1,4 @@
+커밋 1b40e4c67010f63f57fb8cf0b7407d02341a4831, 2026-12-24T06:11:25Z, node v22.24.0, Playwright Version 1.62.0, PostgreSQL 16·Redis 7(compose), 새 DB, API local,seed + demo-expose=true
 통과 | 송금 입력: 가로 스크롤 없음 | 0px
 통과 | 송금 입력: 계좌번호 입력 가리지 않음
 통과 | 송금 입력: 다음 가리지 않음
