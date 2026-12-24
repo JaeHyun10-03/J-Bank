@@ -138,7 +138,7 @@ export default function TransferOtpPage() {
             placeholder="인증번호"
             aria-label="인증번호"
             disabled={expired}
-            className="flex-1 bg-transparent text-[18px] font-medium leading-[26px] text-[#191f28] placeholder:text-[#8b95a1] focus:outline-none disabled:opacity-50"
+            className="min-w-0 flex-1 bg-transparent text-[18px] font-medium leading-[26px] text-[#191f28] placeholder:text-[#8b95a1] focus:outline-none disabled:opacity-50"
           />
           <p className={expired ? "text-[13px] font-semibold text-[#8b95a1]" : "text-[13px] font-semibold text-[#f04452]"}>
             {formatTimer(remainingSeconds)}
