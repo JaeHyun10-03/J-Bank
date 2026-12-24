@@ -63,7 +63,7 @@ Tailwind CSS와 shadcn/ui 조합을 사용한다. shadcn/ui는 컴포넌트 코�
 
 Axios 인스턴스를 하나 두고, 요청과 응답 인터셉터에서 API설계.md의 공통 규칙을 전부 처리한다.
 
-요청 인터셉터가 하는 일은 두 가지다. 첫째, 입금/출금/이체처럼 Idempotency-Key가 필요한 요청에는 헤더가 비어 있을 때만 UUID를 생성해 채운다. 둘째, 상태를 바꾸는 요청에는 `XSRF-TOKEN` 쿠키에서 값을 읽어 `X-CSRF-TOKEN` 헤더에 복사한다.
+요청 인터셉터가 하는 일은 두 가지다. 첫째, 입금/출금/이체처럼 Idempotency-Key가 필요한 요청에는 헤더가 비어 있을 때만 UUID를 생성해 채운다. 송금·입출금·예약 등록 화면은 `lib/money-request.ts`로 키를 직접 넣는다. 보낼 내용이 그대로면 같은 키를 다시 써, 응답이 끊긴 뒤 한 번 더 눌러도 두 번 처리되지 않는다. 둘째, 상태를 바꾸는 요청에는 `XSRF-TOKEN` 쿠키에서 값을 읽어 `X-CSRF-TOKEN` 헤더에 복사한다.
 
 인증 토큰을 헤더에 싣는 처리는 하지 않는다. 인증 쿠키는 브라우저가 자동으로 실어 보내고, 그 값은 스크립트가 읽을 수 없다. 인스턴스 설정에서 자격 증명 전송을 켜두는 것으로 충분하다.
 
@@ -101,21 +101,24 @@ v1.2까지는 API설계 문서가 토큰을 응답 본문에 JSON으로 내려�
 
 | 화면 | 라우트 |
 |---|---|
-| 로그인 | `/login` |
-| 회원가입 - 정보입력 | `/signup` |
+| 시작 | `/welcome` |
+| 로그인(간편비밀번호, 아이디) | `/login`, `/login/id` |
+| 회원가입 1~5단계 | `/signup/name`, `/signup/ssn`, `/signup/phone`, `/signup/otp`, `/signup/pin` |
 | 강화된 고객확인 입력 | `/signup/edd` |
-| 계좌개설 | `/accounts/new` |
-| 홈 - 계좌목록 | `/` |
+| 계좌개설 | `/accounts/open` |
+| 홈 | `/` |
 | 계좌상세 | `/accounts/[accountId]` |
-| 거래내역 조회 | `/accounts/[accountId]/transactions` |
-| 입금 | `/accounts/[accountId]/deposit` |
-| 출금 | `/accounts/[accountId]/withdraw` |
-| 이체 - 입력/확인 | `/accounts/[accountId]/transfer` |
-| OTP 검증 | `/transfers/[transactionId]/otp` |
-| 상품목록 | `/products` |
-| 상품상세 | `/products/[productCode]` |
-| 상품가입 신청 | `/products/[productCode]/subscribe` |
+| 거래내역(전체 계좌, 계좌별) | `/history`, `/accounts/[accountId]/transactions` |
+| 입금, 출금 | `/accounts/[accountId]/deposit`, `/accounts/[accountId]/withdraw` |
+| 이체 입력, 확인, 인증번호 | `/accounts/[accountId]/transfer`, `.../transfer/confirm`, `.../transfer/otp` |
+| 가져오기(내 다른 계좌에서) | `/accounts/[accountId]/pull` |
+| 계좌해지 | `/accounts/[accountId]/close` |
+| 예약·자동이체 목록, 등록, 상세 | `/scheduled-transfers`, `/scheduled-transfers/new`, `/scheduled-transfers/[scheduledTransferId]` |
+| 상품목록, 상세, 가입 | `/products`, `/products/[productCode]`, `/products/[productCode]/subscribe` |
 | 내 가입상품 | `/contracts` |
+| 전체 메뉴 | `/menu` |
+
+없앤 화면의 주소는 `next.config.mjs`의 redirects가 새 화면으로 보낸다. 나중에 같은 주소를 다시 쓸 수 있게 브라우저가 기억하지 않는 307을 쓴다.
 
 여기에 화면이 아닌 경로 하나가 더 있다. 10절의 프록시용 라우트 핸들러가 `/api/proxy/[...path]`에 위치한다.
 
@@ -125,7 +128,7 @@ v1.2까지는 API설계 문서가 토큰을 응답 본문에 JSON으로 내려�
 
 컴포넌트 단위 테스트는 Jest와 React Testing Library로 작성한다. 폼 검증 로직과 금액 포맷팅 유틸리티처럼 로직이 있는 부분을 우선순위로 둔다. 잔액과 출금 가능 금액의 표시 분기 로직도 여기에 포함한다.
 
-E2E 테스트는 Playwright로 작성하고, 화면플로우차트.md에 그린 7개 흐름을 그대로 테스트 시나리오로 옮긴다. 특히 이체 플로우는 임계금액 이하/초과 두 경로, OTP 불일치/만료 두 실패 케이스까지 포함해 시나리오를 짠다. 이 매핑 덕분에 설계 문서가 그대로 테스트 커버리지 체크리스트 역할도 하게 된다.
+E2E 테스트는 Playwright로 작성하고, 화면플로우차트.md에 그린 흐름을 그대로 테스트 시나리오로 옮긴다. 특히 이체 플로우는 임계금액 이하/초과 두 경로, OTP 불일치/만료 두 실패 케이스까지 포함해 시나리오를 짠다. 예약이체는 화면에서 등록한 뒤 시험 도우미가 로컬 DB의 예정일만 어제로 바꾸고 실제 워커의 실행을 기다린다. 운영 코드에는 날짜를 바꾸는 기능을 두지 않는다. 09시(한국 시간) 전에는 실행되지 않으므로 건너뛴 것으로 표시된다. 이 매핑 덕분에 설계 문서가 그대로 테스트 커버리지 체크리스트 역할도 하게 된다.
 
 ## 10. 배포 전략
 

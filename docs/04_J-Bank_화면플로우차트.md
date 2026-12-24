@@ -6,6 +6,7 @@
 |---|---|---|
 | v1.0 | 2026-07-21 | 최초 작성 - Phase 1+2 고객용 화면 전체에 대한 화면 전환 플로우차트 작성 |
 | v1.1 | 2026-07-26 | 프로젝트명을 J-Bank로 변경. 인증 플로우의 토큰 저장 노드를 쿠키 기반으로 수정, 출금 가능 금액과 지급정지 개념을 입출금·이체 플로우에 반영 |
+| v1.2 | 2026-12-24 | 가입을 실제 휴대폰 인증과 6단계로 바꾸고, 송금에 예금주 확인을 넣고, 예약·자동이체 플로우(8.1절)와 내역·전체 탭을 추가. 동작하지 않던 혜택·서비스·설정 화면 삭제 |
 
 ## 관련 문서
 
@@ -30,7 +31,7 @@
 ```mermaid
 flowchart LR
     Login["로그인 화면"]
-    Signup["회원가입 - 정보입력"]
+    Signup["회원가입 - 이름·주민등록번호·휴대폰 인증·간편비밀번호"]
     EDD["강화된 고객확인 입력"]
     AccountOpen["계좌개설"]
     Home["홈 - 계좌목록"]
@@ -47,6 +48,12 @@ flowchart LR
     ProductSubscribe["상품가입 신청"]
     MyContracts["내 가입상품"]
     AccountClose["계좌해지"]
+    History["내역 탭"]
+    Menu["전체 탭 - 모든 메뉴·로그아웃"]
+    Pull["가져오기"]
+    Schedule["예약·자동이체 목록"]
+    ScheduleNew["예약·자동이체 등록"]
+    ScheduleDetail["예약 상세 - 회차 결과·취소"]
 
     Login --> Home
     Login --> Signup
@@ -69,7 +76,19 @@ flowchart LR
     ProductList --> ProductDetail
     ProductDetail --> ProductSubscribe
     ProductSubscribe --> MyContracts
+    Home --> History
+    Home --> Menu
+    Menu --> TransferInput
+    Menu --> Pull
+    Menu --> Schedule
+    Menu --> AccountOpen
+    Menu --> MyContracts
+    Schedule --> ScheduleNew
+    Schedule --> ScheduleDetail
+    AccountClose -- "ACC_014" --> Schedule
 ```
+
+하단 탭은 홈·상품·내역·전체 네 개다. 동작하지 않던 화면의 옛 주소(`/benefits`, `/services`는 홈, `/menu/settings`는 전체)는 새 화면으로 보낸다.
 
 ## 3. 앱 진입 및 인증 플로우
 
@@ -95,7 +114,7 @@ flowchart TD
     LockCheck -- 예 --> Locked["계정 잠김 안내 화면"]
     LoginResult -- "AUTH_002 계정 잠김" --> Locked
 
-    Home --> Logout["로그아웃 버튼"]
+    Home --> Logout["전체 탭의 로그아웃 버튼"]
     Logout --> SubmitLogout["API-015 로그아웃 요청"] --> ClearCookie["서버가 쿠키 3종 만료 처리"] --> Login
 ```
 
@@ -113,17 +132,23 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Login["로그인 화면"] --> SignupBtn["회원가입 버튼"]
-    SignupBtn --> SignupForm["회원정보 입력 화면 - 이름/실명번호/생년월일/연락처/주소/직업/거래목적/자금원천"]
-    SignupForm --> SubmitSignup["API-001 고객 등록 요청"]
+    Welcome["시작 화면"] --> Name["1 이름"] --> Ssn["2 주민등록번호 - 생년월일은 여기서 계산"] --> Phone["3 휴대폰번호"]
+    Phone --> Issue["API-025 인증번호 발급"]
+    Issue -- "COMMON_008 횟수 초과" --> Phone
+    Issue -- 성공 --> OtpCheck["4 인증번호 - 데모 설정이면 번호를 화면에 표시"]
+    OtpCheck --> Confirm["API-026 확인"]
+    Confirm -- "AUTH_004 불일치" --> OtpCheck
+    Confirm -- "AUTH_006 만료 또는 5회 오입력" --> Reissue["인증번호 다시 받기"] --> OtpCheck
+    Confirm -- 성공 --> Pin["5 간편비밀번호 두 번 입력"]
+    Pin --> SubmitSignup["API-001 고객 등록 요청"]
     SubmitSignup --> SignupResult{"처리 결과"}
-    SignupResult -- "COMMON_001 형식 오류" --> SignupError["입력값 오류 표시, 해당 필드 하이라이트"] --> SignupForm
-    SignupResult -- "ACC_001 이미 등록된 실명번호" --> DuplicateNotice["기존 계정 안내 화면, 로그인 유도"] --> Login
-    SignupResult -- "ACC_002 실명확인 실패" --> IdentityError["실명확인 실패 안내, 정보 재입력 유도"] --> SignupForm
-    SignupResult -- 성공 --> EddCheck{"eddRequired = true?"}
+    SignupResult -- "ACC_001, ACC_011 이미 가입" --> DuplicateNotice["로그인하러 가기"] --> Login["로그인 화면"]
+    SignupResult -- "AUTH_006 인증 만료" --> Phone
+    SignupResult -- "그 밖의 실패" --> Retry["이유와 다시 시도하기"] --> SubmitSignup
+    SignupResult -- "성공, API-011 자동 로그인" --> EddCheck{"eddRequired = true?"}
 
-    EddCheck -- 아니오 --> AccountOpenScreen["계좌개설 화면 - 상품유형/초기입금액"]
-    EddCheck -- 예 --> EddForm["강화된 고객확인 입력 화면 - 거래목적 상세/자금원천/증빙자료"]
+    EddCheck -- 아니오 --> AccountOpenScreen["6 계좌개설 화면"]
+    EddCheck -- 예 --> EddForm["강화된 고객확인 입력 화면 - 거래목적/자금원천/증빙자료 번호"]
     EddForm --> SubmitEdd["API-013 EDD 등록 요청"]
     SubmitEdd --> EddResult{"처리 결과"}
     EddResult -- "ACC_003 소명 불충분" --> EddError["소명자료 부족 안내, 보완 요청"] --> EddForm
@@ -131,12 +156,14 @@ flowchart TD
 
     AccountOpenScreen --> SubmitAccountOpen["API-002 계좌개설 요청"]
     SubmitAccountOpen --> AccountOpenResult{"처리 결과"}
-    AccountOpenResult -- "ACC_005 CDD 미완료" --> AccountOpenError["CDD 미완료 안내"] --> SignupForm
+    AccountOpenResult -- "ACC_005 CDD 미완료" --> AccountOpenError["추가 확인하러 가기"] --> EddForm
     AccountOpenResult -- 성공 --> AccountOpenComplete["계좌개설 완료 화면 - 계좌번호 안내"]
     AccountOpenComplete --> Home["홈 화면"]
 ```
 
-`ACC_005 CDD 미완료` 분기는 정상 흐름에서는 발생하지 않아야 하지만, 회원가입과 계좌개설 사이에 세션이 끊기거나 다른 기기에서 이어서 진행하는 경우를 대비한 방어적 분기다.
+`ACC_005 CDD 미완료` 분기는 정상 흐름에서는 발생하지 않아야 하지만, 회원가입과 계좌개설 사이에 세션이 끊기거나 다른 기기에서 이어서 진행하는 경우를 대비한 방어적 분기다. 이때는 가입을 다시 시작하지 않고 추가 확인(EDD)으로 바로 보낸다.
+
+입력한 값은 메모리에만 둔다. 주민등록번호와 인증번호가 브라우저 저장소에 남지 않게 하려는 것이고, 대신 새로고침하면 1단계로 돌아간다. 가입이 끝난 뒤에는 뒤로 가도 가입 단계가 열리지 않고 홈으로 간다. 가입 요청이 다시 나가는 것을 막기 위해서다.
 
 ## 5. 입출금 플로우
 
@@ -172,11 +199,12 @@ flowchart TD
 ```mermaid
 flowchart TD
     AccountDetail["계좌상세 화면"] --> TransferBtn["이체 버튼"]
-    TransferBtn --> TransferInput["이체 입력 화면 - 상대계좌/금액/메모"]
+    TransferBtn --> TransferInput["이체 입력 화면 - 받는 계좌(최근 보낸 계좌에서 고르기)/금액"]
     TransferInput --> InputValidate{"입력값 검증"}
     InputValidate -- "TXN_002 동일 계좌" --> SameAccountError["동일 계좌 이체 불가 안내"] --> TransferInput
     InputValidate -- "TXN_003 상대계좌 없음" --> NotFoundError["계좌번호 확인 안내"] --> TransferInput
-    InputValidate -- 통과 --> TransferConfirm["이체 확인 화면 - 최종 금액/수수료 확인"]
+    InputValidate -- "TXN_004 거래할 수 없는 계좌" --> CounterpartyError
+    InputValidate -- "API-027 예금주 이름 확인" --> TransferConfirm["이체 확인 화면 - 이름님에게 N원, 계좌번호·메모 확인"]
 
     TransferConfirm --> SubmitTransfer["API-008 이체 요청, Idempotency-Key 자동생성"]
     SubmitTransfer --> TransferResult{"처리 결과"}
@@ -198,6 +226,10 @@ flowchart TD
 프론트엔드에서는 API-008 응답의 HTTP 상태코드로 분기해야 한다. 201이면 이체 확인 화면에서 바로 이체 완료 화면으로 넘어가고, 202면 응답에 담긴 `transactionId`를 들고 OTP 화면으로 이동해야 한다.
 
 `TXN_002`, `TXN_003`은 이체 확인 화면까지 가기 전, 입력 화면 단계의 클라이언트 사이드 검증이나 서버 사전 검증으로 걸러지는 것이 이상적이지만, 서버가 최종적으로 다시 검증하므로 이체 확인 화면에서도 이 에러가 돌아올 수 있다. 두 지점 모두에 에러 핸들링을 넣어야 한다.
+
+계좌번호를 다 넣으면 API-027로 예금주를 조회하고, 이름이 확인되기 전에는 다음으로 갈 수 없다. 번호를 고쳐 넣는 동안 늦게 온 이전 응답이 새 번호의 이름을 덮지 않도록 조회 결과를 계좌번호별로 보관한다. 실패한 조회는 횟수 제한을 쓰므로 자동으로 다시 시도하지 않는다.
+
+응답이 끊기면 실패로 단정하지 않고 "처리 결과를 확인하지 못했다"고 안내한다. 같은 내용으로 다시 누르면 같은 `Idempotency-Key`를 써 두 번 나가지 않는다.
 
 송금 입력은 계좌번호만 받는다. 휴대폰번호 송금은 번호로 계좌를 찾는 API가 없어, 고정 연락처로 완료 화면만 보여주던 흐름을 없앴다.
 
@@ -235,15 +267,37 @@ flowchart TD
     CloseResult -- "ACC_010 지급정지 금액 잔존" --> HoldError["인증 대기 중인 이체가 있다는 안내, 완료 또는 취소 후 재시도 유도"] --> AccountDetail
     CloseResult -- "ACC_012 처리 중인 입금" --> PendingCreditError["처리 중인 입금이 있다는 안내, 잠시 후 재시도 유도"] --> AccountDetail
     CloseResult -- "ACC_013 가입 중인 상품" --> ActiveContractError["가입 중인 상품이 있다는 안내, 만기 후 재시도 유도"] --> AccountDetail
+    CloseResult -- "ACC_014 진행 중인 예약" --> ScheduleError["먼저 취소하라는 안내와 예약 목록으로 가는 링크"] --> ScheduleList["예약·자동이체 목록"]
     CloseResult -- 성공 --> CloseComplete["해지완료 화면"]
     CloseComplete --> Home["홈 화면 - 계좌목록에서 제외"]
 ```
 
 잔액이 0원이어도 지급정지 금액이 남아 있으면 2차 인증 대기 중인 이체가 존재한다는 뜻이므로 해지가 거절된다. 두 에러를 같은 문구로 처리하면 사용자가 무엇을 해야 하는지 알 수 없으니 분리해서 안내한다.
 
+## 8.1 예약·자동이체 플로우
+
+```mermaid
+flowchart TD
+    Menu["전체 탭"] --> List["예약·자동이체 목록 - 다음 실행일, 지난 결과와 실패 이유"]
+    List --> From["출금 계좌 선택"] --> Recipient["받는 계좌 - API-027 예금주 확인"]
+    Recipient --> Amount["금액"] --> When["한 번 / 매달, 날짜와 종료일"]
+    When --> Confirm["확인 - 받는 사람, 첫 실행일, 꺼진 날은 다음 운영일에 실행 안내"]
+    Confirm --> Submit["API-029 등록"]
+    Submit -- "ACTIVE" --> Done["등록 완료 - 첫 실행일"]
+    Submit -- "PENDING_OTP, 1천만 원 초과" --> Otp["인증번호 입력"]
+    Submit -- "SCH_001 20건" --> Limit["하나를 취소하라는 안내"]
+    Otp -- "성공" --> Done
+    Otp -- "AUTH_004" --> Otp
+    Otp -- "AUTH_005 또는 TXN_005" --> Again["등록되지 않았다는 안내"] --> Confirm
+    List --> Detail["상세 - 회차별 예정일과 실제 실행 시각"]
+    Detail --> Cancel["한 번 더 묻고 API-032 취소"] --> Detail
+```
+
+인증을 마치지 않은 예약은 목록에서도 "아직 등록되지 않았다"고 보여준다. 다시 등록할 때는 새 `Idempotency-Key`를 쓴다. 같은 키를 쓰면 이미 취소된 처음 예약이 돌아온다.
+
 ## 9. 프론트엔드 구현 시 참고사항
 
-공통 에러 처리는 화면마다 개별로 짜기보다, API설계.md 2.7절의 공통 에러코드(`COMMON_001`~`COMMON_007`)는 전역 인터셉터에서 한 번에 처리하고, 도메인 에러코드(`ACC_`, `TXN_`, `AUTH_`, `PRD_` 접두어)만 각 화면에서 개별 처리하는 구조를 권장한다. 이렇게 나누면 이 문서의 각 플로우에 그려진 도메인 에러 분기만 화면별로 구현하면 되고, 인증 만료나 서버 오류, 위조 방지 토큰 불일치 같은 공통 케이스는 신경 쓸 필요가 없어진다.
+공통 에러 처리는 화면마다 개별로 짜기보다, API설계.md 2.7절의 공통 에러코드(`COMMON_001`~`COMMON_009`)는 전역 인터셉터에서 한 번에 처리하고, 도메인 에러코드(`ACC_`, `TXN_`, `AUTH_`, `PRD_` 접두어)만 각 화면에서 개별 처리하는 구조를 권장한다. 이렇게 나누면 이 문서의 각 플로우에 그려진 도메인 에러 분기만 화면별로 구현하면 되고, 인증 만료나 서버 오류, 위조 방지 토큰 불일치 같은 공통 케이스는 신경 쓸 필요가 없어진다.
 
 화면 전환은 이 문서에 그려진 순서를 그대로 라우터의 페이지 스택으로 옮기면 된다. 예를 들어 이체 플로우는 이체입력 → 이체확인 → (OTP입력) → 이체완료 순으로 뒤로가기 스택이 쌓이되, 이체완료 화면에서 뒤로가기를 누르면 이체입력이 아니라 계좌상세로 바로 돌아가도록 스택을 정리하는 처리가 필요하다. 이는 이체 완료 후 실수로 중복 이체 화면으로 돌아가는 것을 막기 위함이다.
 

@@ -14,6 +14,7 @@ DB: PostgreSQL 기준
 | v1.2 | 2026-07-26 | Account에 지급정지 금액 컬럼 추가, Transaction 상태 기계 정의, 관련 인덱스 반영 |
 | v1.3 | 2026-07-29 | kyc_grade 값 체계를 GENERAL/CDD/EDD 3단계로 명시(API설계 문서 API-001 응답 예시와 통일, 기존 "CDD 또는 EDD" 표기 오류 수정) |
 | v1.4 | 2026-12-24 | Operator 추가, 거래 유형에 INTEREST·MATURITY_PRINCIPAL 명시, 가입 중 계약의 계좌 부분 인덱스 추가, assessed_by 값 정정 |
+| v1.5 | 2026-12-24 | ScheduledTransfer·ScheduledTransferRun 추가(V22), 원장의 거래 뒤 잔액 조회 인덱스 추가(V21) |
 
 ## 1. ERD 다이어그램
 
@@ -244,7 +245,7 @@ balance_after_snapshot은 지급정지를 반영하지 않은 잔액이다. 원�
 | from_account_id | BIGINT | NULL, FK → account.account_id | 출금 계좌, 입금 단독 거래 시 NULL |
 | to_account_id | BIGINT | NULL, FK → account.account_id | 입금 계좌, 출금 단독 거래 시 NULL |
 | amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
-| idempotency_key | VARCHAR(64) | NOT NULL, UNIQUE | 클라이언트가 제공하는 멱등성 키 |
+| idempotency_key | VARCHAR(64) | NOT NULL, UNIQUE | 고객 요청은 UUID만 받는다. 서버가 만드는 거래는 `SUBSCRIBE-`·`PRINCIPAL-`·`INTEREST-` 접두어(상품)나 임의 UUID(예약이체)를 쓴다. 형식을 제한하지 않으면 고객이 시스템 키를 먼저 써 돈이 빠지지 않는 가입을 만들 수 있다 |
 | status | VARCHAR(20) | NOT NULL | 아래 상태 기계 참조 |
 | memo | VARCHAR(200) | NULL | |
 | processed_at | TIMESTAMPTZ | NULL | |
@@ -342,6 +343,38 @@ FR-SUP-004의 판별 결과를 적재하는 큐 테이블. 실제 전송 대신 
 
 고객과 관계가 없는 별도 계정이다(ADR 0016). 감사로그의 `actor_type=OPERATOR`일 때 `actor_id`가 이 표의 operator_id다.
 
+### 2.10 ScheduledTransfer / ScheduledTransferRun
+
+`scheduled_transfers`는 등록 한 건이다. 매달 반복도 다음 회차 하나만 들고 있고, 지난 회차는 `scheduled_transfer_runs`에 남긴다.
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| scheduled_transfer_id | BIGSERIAL | PK | |
+| customer_id | BIGINT | NOT NULL, FK | |
+| from_account_id, to_account_id | BIGINT | NOT NULL, FK, 서로 다름 | |
+| amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
+| memo | VARCHAR(200) | NULL | |
+| repeat_type | VARCHAR(10) | NOT NULL, CHECK | ONCE, MONTHLY |
+| day_of_month | INTEGER | MONTHLY면 필수(1~31), ONCE면 NULL | 없는 달은 말일 |
+| start_date, end_date | DATE | start_date만 NOT NULL | end_date는 MONTHLY에서만 선택 |
+| status | VARCHAR(20) | NOT NULL, CHECK | PENDING_OTP, ACTIVE, COMPLETED, CANCELLED |
+| next_due_date | DATE | NULL | 다음 회차의 예정일 |
+| next_run_at | TIMESTAMPTZ | CHECK: ACTIVE일 때만 값이 있다 | 재시도를 기다리면 재시도 시각 |
+| otp_expires_at | TIMESTAMPTZ | PENDING_OTP면 필수 | |
+| activated_at | TIMESTAMPTZ | NULL | 비어 있으면 인증을 마치지 않아 시작된 적이 없다 |
+| idempotency_key | VARCHAR(64) | UNIQUE(customer_id, idempotency_key) | |
+| created_at, updated_at | TIMESTAMPTZ | NOT NULL | |
+
+| 컬럼(runs) | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| run_id | BIGSERIAL | PK | |
+| scheduled_transfer_id, due_date | BIGINT, DATE | UNIQUE(둘 다), FK | 같은 회차가 두 번 생기지 않는다 |
+| status | VARCHAR(20) | NOT NULL, CHECK | RETRYING, SUCCEEDED, FAILED, CANCELLED |
+| transaction_key | VARCHAR(64) | NOT NULL, UNIQUE | 거래 멱등키로 쓸 임의 UUID |
+| transaction_id | BIGINT | UNIQUE, FK, CHECK: SUCCEEDED일 때만 값이 있다 | |
+| failure_code | VARCHAR(60) | NULL | |
+| first_attempted_at, last_attempted_at, created_at | TIMESTAMPTZ | NOT NULL | 재시도 기한은 첫 시도일로 판단한다 |
+
 ## 3. 인덱스 설계
 
 | 테이블 | 인덱스 | 목적 |
@@ -349,11 +382,16 @@ FR-SUP-004의 판별 결과를 적재하는 큐 테이블. 실제 전송 대신 
 | customer | UNIQUE(resident_reg_no_hash) | CIF 중복 방지 |
 | account | UNIQUE(account_number), INDEX(customer_id) | 계좌 조회, 고객별 계좌 목록 |
 | ledger_entry | INDEX(account_id, occurred_at), INDEX(transaction_id) | 거래내역 조회, 잔액 계산 |
+| ledger_entry | INDEX(account_id, transaction_id) | 거래내역 한 페이지의 거래 뒤 잔액 조회(V21) |
 | transaction | UNIQUE(idempotency_key), INDEX(from_account_id), INDEX(to_account_id) | 멱등성 보장, 계좌별 거래 조회 |
 | transaction | INDEX(status, created_at) WHERE status = 'PENDING_OTP' | 만료된 대기 거래 정리 스케줄러 |
 | product_contract | INDEX(customer_id), INDEX(maturity_at) | 고객별 계약 조회, 만기 배치 대상 조회 |
 | product_contract | INDEX(account_id) WHERE status = 'ACTIVE' | 계좌 해지 전 가입 중인 상품 확인(V20) |
 | operator | UNIQUE(login_id) | 운영자 로그인 |
+| scheduled_transfer | INDEX(next_run_at) WHERE status = 'ACTIVE' | 실행할 예약 찾기. 끝난 예약이 쌓여도 커지지 않는다 |
+| scheduled_transfer | INDEX(otp_expires_at) WHERE status = 'PENDING_OTP' | 만료된 인증 대기 정리 |
+| scheduled_transfer | INDEX(from_account_id) WHERE status IN ('ACTIVE', 'PENDING_OTP') | 계좌 해지 전 진행 중인 예약 확인 |
+| scheduled_transfer | INDEX(customer_id, scheduled_transfer_id) | 고객의 예약 목록 |
 | audit_log | INDEX(occurred_at), INDEX(target_type, target_id) | 기간별 조회, 대상별 조회 |
 | ctr_report_queue | INDEX(transaction_date) | 일자별 배치 조회 |
 
