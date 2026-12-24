@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { SentRequest } from "@/lib/money-request";
 
 /** 이체 입력 → 확인 → 인증번호 화면이 함께 쓰는 값. 이름과 인증번호가 있어 브라우저 저장소에 남기지 않는다. */
 type TransferInput = {
@@ -18,11 +19,17 @@ type TransferWizardState = TransferInput & {
   otpExpiresAt: string;
   /** 서버가 데모 설정을 켰을 때만 온다. 없으면 빈 문자열이고 화면에 아무것도 보이지 않는다. */
   demoOtpCode: string;
+  /** 인증 결과를 모르게 되면 같은 이체를 새로 만들지 않게 이 키로 이어 간다. */
+  sent: SentRequest;
+  /** 돈이 나가는 계좌. 결과를 모를 때 이 계좌의 내역을 보여준다. */
+  sourceAccountId: string;
   setInput: (input: TransferInput) => void;
   setPendingOtp: (otp: {
     transactionId: string;
     otpExpiresAt: string;
     demoOtpCode: string;
+    sent: SentRequest;
+    sourceAccountId: string;
   }) => void;
   reset: () => void;
 };
@@ -37,6 +44,8 @@ const initialState = {
   transactionId: "",
   otpExpiresAt: "",
   demoOtpCode: "",
+  sent: { payload: "", key: "" },
+  sourceAccountId: "",
 };
 
 export const useTransferWizardStore = create<TransferWizardState>()((set) => ({

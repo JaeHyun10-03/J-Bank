@@ -5,6 +5,7 @@ import NewPage from "@/app/scheduled-transfers/new/page";
 import ListPage from "@/app/scheduled-transfers/page";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { clearUnresolved } from "@/lib/money-request";
 import { firstDueDate, startDateRange, todayInSeoul } from "@/lib/scheduled-transfers";
 import { apiError, fakeAccount, networkError, ok, renderWithClient } from "@/lib/test-support";
 
@@ -38,6 +39,7 @@ const page = (content: object[]) => ok({ content, page: 0, totalPages: 1 });
 
 beforeEach(() => {
   jest.resetAllMocks();
+  clearUnresolved();
   useAuthStore.setState({ customerId: "1", name: "김테스트" });
 });
 
@@ -127,16 +129,31 @@ describe("등록", () => {
     expect(await screen.findByText(/등록했어요/)).toBeTruthy();
   });
 
-  it.each([
-    [410, "AUTH_005_OTP_EXPIRED"],
-    [409, "TXN_005_TRANSACTION_NOT_PENDING"],
-  ])("인증이 %s으로 끝나면 다시 등록하게 하고 새 멱등키를 쓴다", async (status, code) => {
+  async function toOtp() {
     await toConfirm({ amount: "11000000" });
     post.mockResolvedValueOnce(ok({ ...item, status: "PENDING_OTP" }));
     await register();
+  }
+  const verify = async () => {
     await userEvent.type(await screen.findByLabelText("인증번호"), "000000");
-    post.mockRejectedValueOnce(apiError(status, code));
     await userEvent.click(screen.getByRole("button", { name: "확인" }));
+  };
+  /** 예약 상세만 정한 대로 답한다. */
+  const serveSaved = (answer: () => Promise<unknown>) =>
+    get.mockImplementation(async (url: string) =>
+      url === "/scheduled-transfers/9"
+        ? answer()
+        : ok({ content: [fakeAccount(1), fakeAccount(2)] }),
+    );
+
+  it.each([
+    [410, "AUTH_005_OTP_EXPIRED"],
+    [409, "TXN_005_TRANSACTION_NOT_PENDING"],
+  ])("인증이 %s으로 끝나고 취소된 예약이면 새 멱등키로 다시 등록한다", async (status, code) => {
+    await toOtp();
+    serveSaved(async () => ok({ ...item, status: "CANCELLED" }));
+    post.mockRejectedValueOnce(apiError(status, code));
+    await verify();
     expect(await screen.findByText(/예약이 등록되지 않았어요/)).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "다시 등록하기" }));
@@ -144,6 +161,53 @@ describe("등록", () => {
     await register();
     const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
     expect(new Set(keys).size).toBe(2);
+  });
+
+  it("인증 응답이 끊긴 사이 시작된 예약은 다시 등록시키지 않고 완료로 보인다", async () => {
+    await toOtp();
+    post.mockRejectedValueOnce(networkError());
+    await verify();
+    expect(await screen.findByText(/인증 결과를 확인하지 못했습니다/)).toBeTruthy();
+    serveSaved(async () => ok({ ...item, status: "ACTIVE" }));
+    post.mockRejectedValueOnce(apiError(409, "TXN_005_TRANSACTION_NOT_PENDING"));
+    await verify();
+    expect(await screen.findByText(/보내도록 등록했어요/)).toBeTruthy();
+    expect(sent()).toHaveLength(1);
+  });
+
+  it.each([
+    ["조회도 실패하면", async () => Promise.reject(networkError())],
+    ["아직 처리 중이면", async () => ok({ ...item, status: "PENDING_OTP" })],
+  ])("인증 결과를 모르고 %s 다시 등록 대신 예약 목록을 보게 한다", async (_, answer) => {
+    await toOtp();
+    post.mockRejectedValueOnce(networkError());
+    await verify();
+    await screen.findByText(/인증 결과를 확인하지 못했습니다/);
+    serveSaved(answer);
+    post.mockRejectedValueOnce(apiError(410, "AUTH_005_OTP_EXPIRED"));
+    await verify();
+    expect(await screen.findByText(/등록됐는지 확인하지 못했어요/)).toBeTruthy();
+    expect(screen.queryByText(/등록되지 않았어요/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "다시 등록하기" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "예약 목록 보기" }));
+    expect(router.push).toHaveBeenCalledWith("/scheduled-transfers");
+  });
+
+  it("이어 간 등록이 이미 취소됐으면 등록됐다고 하지 않고, 다시 누르면 새로 등록한다", async () => {
+    await toConfirm({ amount: "11000000" });
+    post.mockRejectedValueOnce(networkError());
+    await register();
+    await screen.findByText(/등록 결과를 확인하지 못했습니다/);
+    post.mockResolvedValueOnce(ok({ ...item, status: "CANCELLED" }));
+    await register();
+    expect(await screen.findByText(/앞서 요청한 예약은 취소됐어요/)).toBeTruthy();
+    expect(screen.queryByText(/등록했어요/)).toBeNull();
+    post.mockResolvedValueOnce(ok({ ...item, status: "PENDING_OTP" }));
+    await register();
+    expect(await screen.findByLabelText("인증번호")).toBeTruthy();
+    const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("응답이 끊겨 다시 누르면 같은 멱등키를 써 예약이 두 건 생기지 않는다", async () => {

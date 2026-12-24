@@ -10,7 +10,7 @@ import { MobileScreen } from "@/components/mobile-screen";
 import { BottomActions, ErrorText, InfoRows, ScreenTitle } from "@/components/screen-parts";
 import { apiClient } from "@/lib/api-client";
 import { formatWon, isPositiveAmount } from "@/lib/format";
-import { moneyErrorMessage, useIdempotencyKey, withIdempotencyKey } from "@/lib/money-request";
+import { moneyErrorMessage, UNRESOLVED_NOTICE, useMoneyRequest } from "@/lib/money-request";
 import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
 import type { components } from "@/types/api";
 
@@ -39,7 +39,7 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
   const [result, setResult] = useState<{ balanceAfter: number | undefined } | null>(null);
   const amountValue = Number(amount);
   const request = { amount: amountValue, channel: "INTERNET_BANKING" };
-  const idempotencyKey = useIdempotencyKey(request);
+  const { send, hasUnresolved } = useMoneyRequest({ kind, accountId, ...request });
 
   const accountQuery = useQuery({
     queryKey: ["account", accountId],
@@ -68,10 +68,12 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<ApiResponseAccountTransactionResponse>(
-        `/accounts/${accountId}/${kind}`,
-        request,
-        withIdempotencyKey(idempotencyKey),
+      const { response } = await send((config) =>
+        apiClient.post<ApiResponseAccountTransactionResponse>(
+          `/accounts/${accountId}/${kind}`,
+          request,
+          config,
+        ),
       );
       setResult({ balanceAfter: response.data.data?.balanceAfter });
       refreshAfterTransfer(accountId);
@@ -118,7 +120,9 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
               { label: `${verb}액`, value: formatWon(amountValue) },
             ]}
           />
-          <ErrorText>{errorMessage}</ErrorText>
+          <ErrorText>
+            {errorMessage ?? (hasUnresolved && !submitting ? UNRESOLVED_NOTICE : null)}
+          </ErrorText>
         </div>
         <BottomActions>
           <AppButton disabled={submitting} onClick={submit}>

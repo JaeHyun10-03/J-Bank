@@ -24,7 +24,13 @@ import { getApiError } from "@/lib/api-error";
 import { useAuthStore } from "@/lib/auth-store";
 import { resolveDomainError } from "@/lib/domain-error-map";
 import { formatWon } from "@/lib/format";
-import { useIdempotencyKey, withIdempotencyKey } from "@/lib/money-request";
+import {
+  forgetUnresolved,
+  rememberUnresolved,
+  UNRESOLVED_NOTICE,
+  useMoneyRequest,
+  type SentRequest,
+} from "@/lib/money-request";
 import { TRADABLE_STATUSES, useMyAccounts, type MyAccount } from "@/lib/my-accounts";
 import { otpExpiry } from "@/lib/otp";
 import {
@@ -47,8 +53,9 @@ const PREVIOUS: Partial<Record<Step, Step>> = {
   confirm: "schedule",
 };
 
-/** 만료(AUTH_005)와 이미 취소됨(TXN_005)은 예약이 사라진 상태라 다시 등록해야 한다. */
-const DISCARDED_CODES = new Set(["AUTH_005_OTP_EXPIRED", "TXN_005_TRANSACTION_NOT_PENDING"]);
+const EXPIRED = "AUTH_005_OTP_EXPIRED";
+/** 이미 시작됐거나 취소된 예약. 어느 쪽인지는 예약을 조회해야 안다. */
+const NOT_PENDING = "TXN_005_TRANSACTION_NOT_PENDING";
 
 /** 예약·자동이체 등록. 단계마다 주소를 두지 않아 새로고침하면 처음부터 다시 한다. */
 export default function NewScheduledTransferPage() {
@@ -69,10 +76,15 @@ export default function NewScheduledTransferPage() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ id: string; demoOtpCode: string; expiresAt: number }>();
-  const [discarded, setDiscarded] = useState(false);
-  // 인증이 버려진 뒤 같은 내용으로 다시 등록하면 새 요청이어야 한다. 같은 키면 취소된 예약이 돌아온다.
-  const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState<{
+    id: string;
+    demoOtpCode: string;
+    expiresAt: number;
+    sent: SentRequest;
+  }>();
+  const [ended, setEnded] = useState(false);
+  // 인증 요청의 응답을 받지 못했으면 이미 시작됐을 수 있다. 확인하기 전에는 다시 등록하게 하지 않는다.
+  const [uncertain, setUncertain] = useState(false);
 
   const request = {
     fromAccountNumber: from?.accountNumber ?? "",
@@ -84,20 +96,25 @@ export default function NewScheduledTransferPage() {
     dayOfMonth: schedule?.repeatType === "MONTHLY" ? schedule.dayOfMonth : undefined,
     endDate: schedule?.endDate || undefined,
   };
-  const idempotencyKey = useIdempotencyKey({ ...request, attempt });
+  const { send, hasUnresolved } = useMoneyRequest(request);
   const exit = () => router.push("/scheduled-transfers");
 
-  function finish(saved: ScheduledTransfer | undefined) {
+  function finish(saved: ScheduledTransfer | undefined, sent: SentRequest) {
     queryClient.invalidateQueries({ queryKey: scheduledTransfersKey(customerId) });
     if (saved?.status === "PENDING_OTP" && saved.scheduledTransferId) {
       setPending({
         id: saved.scheduledTransferId,
         demoOtpCode: saved.demoOtpCode ?? "",
         expiresAt: otpExpiry(),
+        sent,
       });
-      setDiscarded(false);
+      setEnded(false);
+      setUncertain(false);
       setErrorMessage(null);
       setStep("otp");
+    } else if (saved?.status === "CANCELLED") {
+      // 끊긴 요청을 이어 갔는데 그사이 인증 시간이 지난 경우다. 등록된 것으로 보이면 안 된다.
+      setErrorMessage("앞서 요청한 예약은 취소됐어요. 다시 누르면 새로 등록해요.");
     } else {
       setStep("done");
     }
@@ -110,12 +127,10 @@ export default function NewScheduledTransferPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<ApiResponseScheduled>(
-        "/scheduled-transfers",
-        request,
-        withIdempotencyKey(idempotencyKey),
+      const { response, sent } = await send((config) =>
+        apiClient.post<ApiResponseScheduled>("/scheduled-transfers", request, config),
       );
-      finish(response.data.data);
+      finish(response.data.data, sent);
     } catch (error) {
       const apiError = getApiError(error);
       setErrorMessage(
@@ -130,18 +145,57 @@ export default function NewScheduledTransferPage() {
   }
 
   async function verify(otpCode: string) {
+    if (!pending) return;
+    const { id, sent } = pending;
+    const wasUncertain = uncertain;
     setErrorMessage(null);
+    // 응답을 기다리는 동안 시간이 다 되거나 화면을 떠나도 결과를 모르는 예약으로 다룬다.
+    setUncertain(true);
+    rememberUnresolved(sent);
     try {
       const response = await apiClient.post<ApiResponseScheduled>(
-        `/scheduled-transfers/${pending?.id}/otp-verifications`,
+        `/scheduled-transfers/${id}/otp-verifications`,
         { otpCode },
       );
-      finish(response.data.data);
+      forgetUnresolved(sent);
+      finish(response.data.data, sent);
     } catch (error) {
       const apiError = getApiError(error);
-      if (DISCARDED_CODES.has(apiError?.code ?? "")) setDiscarded(true);
+      if (!apiError?.code) {
+        setErrorMessage("인증 결과를 확인하지 못했습니다. 인증번호를 다시 입력해주세요.");
+        return;
+      }
+      if (apiError.code === NOT_PENDING || (apiError.code === EXPIRED && wasUncertain)) {
+        await checkSaved(id, sent);
+        return;
+      }
+      if (!wasUncertain) {
+        setUncertain(false);
+        forgetUnresolved(sent);
+      }
+      if (apiError.code === EXPIRED) setEnded(true);
       else setErrorMessage(resolveDomainError(apiError).message);
     }
+  }
+
+  /** 예약이 시작됐는지 취소됐는지 서버에 묻는다. 그래도 모르면 예약 목록에서 확인하게 한다. */
+  async function checkSaved(id: string, sent: SentRequest) {
+    try {
+      const response = await apiClient.get<ApiResponseScheduled>(`/scheduled-transfers/${id}`);
+      const saved = response.data.data;
+      if (saved?.status === "ACTIVE" || saved?.status === "COMPLETED") {
+        forgetUnresolved(sent);
+        finish(saved, sent);
+        return;
+      }
+      if (saved?.status === "CANCELLED") {
+        forgetUnresolved(sent);
+        setUncertain(false);
+      }
+    } catch {
+      // 조회도 실패하면 결과를 모르는 채로 둔다.
+    }
+    setEnded(true);
   }
 
   const navBar = (
@@ -269,12 +323,20 @@ export default function NewScheduledTransferPage() {
           key={pending.id}
           expiresAt={pending.expiresAt}
           demoOtpCode={pending.demoOtpCode}
-          expired={discarded}
+          expired={ended}
           error={errorMessage}
-          expiredMessage="인증이 끝나 예약이 등록되지 않았어요. 다시 등록해주세요."
-          restartLabel="다시 등록하기"
+          expiredMessage={
+            uncertain
+              ? "등록됐는지 확인하지 못했어요. 다시 등록하기 전에 예약 목록을 확인해주세요."
+              : "인증이 끝나 예약이 등록되지 않았어요. 다시 등록해주세요."
+          }
+          restartLabel={uncertain ? "예약 목록 보기" : "다시 등록하기"}
           onRestart={() => {
-            setAttempt((n) => n + 1);
+            if (uncertain) {
+              queryClient.invalidateQueries({ queryKey: scheduledTransfersKey(customerId) });
+              exit();
+              return;
+            }
             setErrorMessage(null);
             setStep("confirm");
           }}
@@ -325,7 +387,9 @@ export default function NewScheduledTransferPage() {
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
           />
-          <ErrorText>{errorMessage}</ErrorText>
+          <ErrorText>
+            {errorMessage ?? (hasUnresolved && !submitting ? UNRESOLVED_NOTICE : null)}
+          </ErrorText>
         </div>
         <BottomActions>
           <AppButton type="submit" disabled={submitting}>

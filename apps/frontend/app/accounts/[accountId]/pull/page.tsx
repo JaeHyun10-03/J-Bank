@@ -20,7 +20,12 @@ import {
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { formatWon } from "@/lib/format";
-import { moneyErrorMessage, useIdempotencyKey, withIdempotencyKey } from "@/lib/money-request";
+import {
+  CANCELLED_TRANSFER_MESSAGE,
+  moneyErrorMessage,
+  UNRESOLVED_NOTICE,
+  useMoneyRequest,
+} from "@/lib/money-request";
 import { TRADABLE_STATUSES, useMyAccounts, type MyAccount } from "@/lib/my-accounts";
 import { otpExpiry } from "@/lib/otp";
 import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
@@ -62,7 +67,7 @@ export default function PullMoneyPage() {
     toAccountNumber: current?.accountNumber,
     amount: amountValue,
   };
-  const idempotencyKey = useIdempotencyKey(request);
+  const { send, hasUnresolved } = useMoneyRequest(request);
 
   async function submit() {
     if (!source || !current || !canSubmit || submittingRef.current) return;
@@ -70,10 +75,8 @@ export default function PullMoneyPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<ApiResponseTransferResponse>(
-        "/transfers",
-        request,
-        withIdempotencyKey(idempotencyKey),
+      const { response, sent } = await send((config) =>
+        apiClient.post<ApiResponseTransferResponse>("/transfers", request, config),
       );
       const data = response.data.data;
       refreshAfterTransfer(accountId);
@@ -90,11 +93,15 @@ export default function PullMoneyPage() {
           transactionId: data.transactionId,
           otpExpiresAt: new Date(otpExpiry()).toISOString(),
           demoOtpCode: data.demoOtpCode ?? "",
+          sent,
+          // 돈이 나가는 쪽은 가져올 통장이다. 결과는 그 계좌의 내역에서 바로 보인다.
+          sourceAccountId: source.accountId ?? accountId,
         });
         router.replace(`/accounts/${accountId}/transfer/otp`);
         return;
       }
-      setResult({ source, amount: amountValue });
+      if (data?.status === "CANCELLED") setErrorMessage(CANCELLED_TRANSFER_MESSAGE);
+      else setResult({ source, amount: amountValue });
     } catch (error) {
       setErrorMessage(moneyErrorMessage(error));
     }
@@ -174,7 +181,9 @@ export default function PullMoneyPage() {
           }}
         />
         <ErrorText>
-          {source && amountValue > available ? "가져올 수 있는 금액을 초과했습니다" : errorMessage}
+          {source && amountValue > available
+            ? "가져올 수 있는 금액을 초과했습니다"
+            : (errorMessage ?? (hasUnresolved && !submitting ? UNRESOLVED_NOTICE : null))}
         </ErrorText>
       </div>
       <BottomActions>

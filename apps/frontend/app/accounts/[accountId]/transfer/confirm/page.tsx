@@ -11,7 +11,12 @@ import { TextField } from "@/components/text-field";
 import { TransferCompleteCard, type TransferResult } from "@/components/transfer-complete-card";
 import { apiClient } from "@/lib/api-client";
 import { formatWon } from "@/lib/format";
-import { moneyErrorMessage, useIdempotencyKey, withIdempotencyKey } from "@/lib/money-request";
+import {
+  CANCELLED_TRANSFER_MESSAGE,
+  moneyErrorMessage,
+  UNRESOLVED_NOTICE,
+  useMoneyRequest,
+} from "@/lib/money-request";
 import { otpExpiry } from "@/lib/otp";
 import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
 import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
@@ -40,7 +45,7 @@ export default function TransferConfirmPage() {
     amount,
     memo: memo.trim() || undefined,
   };
-  const idempotencyKey = useIdempotencyKey(request);
+  const { send, hasUnresolved } = useMoneyRequest(request);
 
   useEffect(() => {
     if (!toAccountNumber && !result) router.replace(`/accounts/${accountId}/transfer`);
@@ -53,10 +58,8 @@ export default function TransferConfirmPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<ApiResponseTransferResponse>(
-        "/transfers",
-        request,
-        withIdempotencyKey(idempotencyKey),
+      const { response, sent } = await send((config) =>
+        apiClient.post<ApiResponseTransferResponse>("/transfers", request, config),
       );
       const data = response.data.data;
       refreshAfterTransfer(accountId);
@@ -66,18 +69,25 @@ export default function TransferConfirmPage() {
           otpExpiresAt: new Date(otpExpiry()).toISOString(),
           // 없을 때도 빈 값으로 덮어써 앞선 이체의 번호가 남지 않게 한다.
           demoOtpCode: data.demoOtpCode ?? "",
+          sent,
+          sourceAccountId: accountId,
         });
         // 뒤로 가서 같은 이체를 다시 보내지 않게 확인 화면을 기록에서 뺀다.
         router.replace(`/accounts/${accountId}/transfer/otp`);
         return;
       }
-      setResult({
-        recipientName,
-        toAccountNumber,
-        amount,
-        balanceAfter: data?.fromAccountBalanceAfter,
-      });
-      wizard.reset();
+      if (data?.status === "CANCELLED") {
+        // 끊긴 고액 이체를 이어 갔는데 그사이 인증 시간이 지난 경우다. 보낸 것으로 보이면 안 된다.
+        setErrorMessage(CANCELLED_TRANSFER_MESSAGE);
+      } else {
+        setResult({
+          recipientName,
+          toAccountNumber,
+          amount,
+          balanceAfter: data?.fromAccountBalanceAfter,
+        });
+        wizard.reset();
+      }
     } catch (error) {
       setErrorMessage(moneyErrorMessage(error));
     }
@@ -129,7 +139,9 @@ export default function TransferConfirmPage() {
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
           />
-          <ErrorText>{errorMessage}</ErrorText>
+          <ErrorText>
+            {errorMessage ?? (hasUnresolved && !submitting ? UNRESOLVED_NOTICE : null)}
+          </ErrorText>
         </div>
         <BottomActions>
           <AppButton type="submit" disabled={submitting}>
