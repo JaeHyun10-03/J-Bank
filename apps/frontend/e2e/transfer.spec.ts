@@ -4,10 +4,11 @@ import {
   accountNumberByLoginId,
   enterAmount,
   expireOtp,
-  getOtpCode,
   goToPrimaryAccount,
   login,
   otpRedisClient,
+  shownOtpCode,
+  wrongOtpCode,
 } from "./helpers";
 
 // 04번 화면플로우차트 6절 계좌이체 플로우. 임계금액(1000만원) 기준 이하/초과
@@ -63,11 +64,10 @@ test.describe("계좌이체", () => {
     ]);
     const body = await response.json();
     expect(body.data.status).toBe("PENDING_OTP");
-    const transactionId = body.data.transactionId as string;
 
     await page.waitForURL(/\/transfer\/otp/);
-    const code = getOtpCode(transactionId);
-    await page.getByPlaceholder("인증번호").fill(code);
+    await expect(page.getByText(/실제 문자는 보내지 않습니다/)).toBeVisible();
+    await page.getByPlaceholder("인증번호").fill(await shownOtpCode(page));
     await page.getByRole("button", { name: "확인" }).click();
     await expect(page.getByText("보냈어요")).toBeVisible();
   });
@@ -85,7 +85,7 @@ test.describe("계좌이체", () => {
     await page.getByRole("button", { name: "보내기" }).click();
     await page.waitForURL(/\/transfer\/otp/);
 
-    await page.getByPlaceholder("인증번호").fill("000000");
+    await page.getByPlaceholder("인증번호").fill(await wrongOtpCode(page));
     await page.getByRole("button", { name: "확인" }).click();
     await expect(page.getByText("인증번호가 일치하지 않습니다")).toBeVisible();
   });

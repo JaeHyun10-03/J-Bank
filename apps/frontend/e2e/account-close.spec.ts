@@ -41,4 +41,29 @@ test.describe("계좌해지", () => {
     await page.getByRole("button", { name: "해지할게요" }).click();
     await expect(page.getByText("잔액을 0원으로 만든 후 다시 시도해주세요.")).toBeVisible();
   });
+
+  test("가입 중인 상품이 있으면 잔액이 0원이어도 해지가 거절된다", async ({ page }) => {
+    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    const accountNumber = await openNewAccount(page);
+    const accountId = accountIdByAccountNumber(accountNumber);
+
+    await page.goto(`/accounts/${accountId}/deposit`);
+    await enterAmount(page, "10000");
+    await page.getByRole("button", { name: "다음" }).click();
+    await page.getByRole("button", { name: "입금하기" }).click();
+    await expect(page.getByText("입금됐어요")).toBeVisible();
+
+    // 넣은 돈을 모두 상품에 가입해 잔액을 0원으로 만든다.
+    await page.goto("/products/j-farm/subscribe");
+    await page.getByText(accountNumber).click();
+    await enterAmount(page, "10000");
+    await page.getByRole("button", { name: "가입하기" }).click();
+    await expect(page.getByText(/계약번호/)).toBeVisible();
+
+    await page.goto(`/accounts/${accountId}/close`);
+    await page.getByRole("button", { name: "계좌해지" }).click();
+    await page.getByRole("button", { name: "해지할게요" }).click();
+    await expect(page.getByText(/가입 중인 상품이 있어 해지할 수 없습니다/)).toBeVisible();
+    await expect(page.getByText("계좌해지 완료")).toHaveCount(0);
+  });
 });

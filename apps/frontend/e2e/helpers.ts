@@ -1,5 +1,4 @@
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { Page, expect } from "@playwright/test";
 import Redis from "ioredis";
 
@@ -37,21 +36,20 @@ export function otpRedisClient(): Redis {
   return new Redis({ host: "localhost", port: 6379, lazyConnect: false });
 }
 
-const BACKEND_LOG = process.env.JBANK_BACKEND_LOG ?? "/tmp/backend.log";
-
 /**
- * 실제 SMS 발송 대신 서버 로그로만 나가는 이체 OTP 코드를 로그 파일에서 읽는다
- * (OtpService.issue: "OTP 발급: transactionId={}, code={}"). Redisson이 RBucket 값을
- * 바이너리 코덱으로 저장해서 ioredis로 직접 GET하면 깨진 값이 나와 이 방식으로 대체했다.
+ * 이체 화면에 보이는 데모용 인증번호를 읽는다. 서버는 번호를 로그에 남기지 않으므로 백엔드를
+ * JBANK_TRANSFER_OTP_DEMO_EXPOSE=true로 띄워야 한다.
  */
-export function getOtpCode(transactionId: string): string {
-  const log = readFileSync(BACKEND_LOG, "utf-8");
-  const pattern = new RegExp(`OTP 발급: transactionId=${transactionId}, code=(\\d{6})`, "g");
-  const matches = [...log.matchAll(pattern)];
-  if (matches.length === 0) {
-    throw new Error(`OTP code not found in ${BACKEND_LOG} for transactionId=${transactionId}`);
-  }
-  return matches[matches.length - 1][1];
+export async function shownOtpCode(page: Page): Promise<string> {
+  const text = await page.getByText(/데모용 인증번호 \d{6}/).textContent();
+  const match = text?.match(/\d{6}/);
+  if (!match) throw new Error("demo OTP code not shown");
+  return match[0];
+}
+
+/** 화면에 보이는 번호와 반드시 다른 번호. 고정값은 우연히 맞을 수 있다. */
+export async function wrongOtpCode(page: Page): Promise<string> {
+  return (await shownOtpCode(page)) === "000000" ? "111111" : "000000";
 }
 
 /** Redis에서 OTP 키를 강제로 지워 "만료" 상태를 그대로 재현한다(OtpService.verify: stored===null → EXPIRED). */
