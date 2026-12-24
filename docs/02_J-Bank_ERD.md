@@ -13,6 +13,7 @@ DB: PostgreSQL 기준
 | v1.1 | 2026-07-21 | CustomerRiskAssessmentHistory, CtrReportQueue 엔티티 추가 |
 | v1.2 | 2026-07-26 | Account에 지급정지 금액 컬럼 추가, Transaction 상태 기계 정의, 관련 인덱스 반영 |
 | v1.3 | 2026-07-29 | kyc_grade 값 체계를 GENERAL/CDD/EDD 3단계로 명시(API설계 문서 API-001 응답 예시와 통일, 기존 "CDD 또는 EDD" 표기 오류 수정) |
+| v1.4 | 2026-12-24 | Operator 추가, 거래 유형에 INTEREST·MATURITY_PRINCIPAL 명시, 가입 중 계약의 계좌 부분 인덱스 추가, assessed_by 값 정정 |
 
 ## 1. ERD 다이어그램
 
@@ -128,6 +129,15 @@ erDiagram
         created_at timestamptz
     }
 
+    OPERATOR {
+        operator_id bigint PK
+        login_id varchar
+        password_hash varchar
+        status varchar
+        token_version bigint
+        created_at timestamptz
+    }
+
     AUDIT_LOG {
         log_id bigint PK
         event_type varchar
@@ -230,7 +240,7 @@ balance_after_snapshot은 지급정지를 반영하지 않은 잔액이다. 원�
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | transaction_id | BIGSERIAL | PK | |
-| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER |
+| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER, INTEREST(만기 이자), MATURITY_PRINCIPAL(만기 원금) |
 | from_account_id | BIGINT | NULL, FK → account.account_id | 출금 계좌, 입금 단독 거래 시 NULL |
 | to_account_id | BIGINT | NULL, FK → account.account_id | 입금 계좌, 출금 단독 거래 시 NULL |
 | amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
@@ -287,7 +297,7 @@ ProductContract: contract_id(PK), customer_id(FK), product_code(FK), account_id(
 | aml_risk_level | VARCHAR(10) | NOT NULL | |
 | transaction_purpose | VARCHAR(200) | NULL | |
 | fund_source | VARCHAR(200) | NULL | |
-| assessed_by | VARCHAR(50) | NOT NULL | SYSTEM 또는 운영자 ID |
+| assessed_by | VARCHAR(50) | NOT NULL | SYSTEM(가입 때 자동 판정) 또는 CUSTOMER(본인이 EDD 제출) |
 | assessed_at | TIMESTAMPTZ | NOT NULL | |
 
 Customer 테이블은 현재 시점의 KYC등급과 AML위험도만 들고 있는데, 감독당국 검사 시에는 특정 시점에 왜 그 등급으로 판단했는지 근거를 제출해야 한다. 그래서 등급이 바뀔 때마다 이 이력 테이블에 스냅샷을 남긴다.
@@ -319,6 +329,19 @@ FR-SUP-004의 판별 결과를 적재하는 큐 테이블. 실제 전송 대신 
 | detail | JSONB | NULL | 변경 전/후 값 등 구조화된 상세 |
 | occurred_at | TIMESTAMPTZ | NOT NULL | |
 
+### 2.9 Operator
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| operator_id | BIGSERIAL | PK | |
+| login_id | VARCHAR(50) | NOT NULL, UNIQUE | |
+| password_hash | VARCHAR(255) | NOT NULL | bcrypt |
+| status | VARCHAR(20) | NOT NULL, CHECK | ACTIVE, DISABLED |
+| token_version | BIGINT | NOT NULL, DEFAULT 0 | 로그아웃하면 1 늘려 이미 발급된 토큰을 무효로 한다 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT now() | |
+
+고객과 관계가 없는 별도 계정이다(ADR 0016). 감사로그의 `actor_type=OPERATOR`일 때 `actor_id`가 이 표의 operator_id다.
+
 ## 3. 인덱스 설계
 
 | 테이블 | 인덱스 | 목적 |
@@ -329,6 +352,8 @@ FR-SUP-004의 판별 결과를 적재하는 큐 테이블. 실제 전송 대신 
 | transaction | UNIQUE(idempotency_key), INDEX(from_account_id), INDEX(to_account_id) | 멱등성 보장, 계좌별 거래 조회 |
 | transaction | INDEX(status, created_at) WHERE status = 'PENDING_OTP' | 만료된 대기 거래 정리 스케줄러 |
 | product_contract | INDEX(customer_id), INDEX(maturity_at) | 고객별 계약 조회, 만기 배치 대상 조회 |
+| product_contract | INDEX(account_id) WHERE status = 'ACTIVE' | 계좌 해지 전 가입 중인 상품 확인(V20) |
+| operator | UNIQUE(login_id) | 운영자 로그인 |
 | audit_log | INDEX(occurred_at), INDEX(target_type, target_id) | 기간별 조회, 대상별 조회 |
 | ctr_report_queue | INDEX(transaction_date) | 일자별 배치 조회 |
 

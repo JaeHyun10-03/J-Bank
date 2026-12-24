@@ -6,6 +6,7 @@
 |---|---|---|
 | v1.0 | 2026-07-21 | 최초 작성 - 요구사항명세서 6절 API 개요를 전체 엔드포인트 단위로 상세화, 인증/상품/운영자 조회 엔드포인트 신규 추가 |
 | v1.1 | 2026-07-26 | 토큰 발급 방식을 응답 본문에서 Set-Cookie 헤더로 전환(API-011, API-014, API-015). 2.2절 인증 규칙 재작성, 2.8절 상태 변경 요청 위조 방지 규칙 신설, 공통 에러코드에 COMMON_007 추가 |
+| v1.2 | 2026-12-24 | 운영자 로그인·로그아웃(API-023·024)과 운영자 쿠키 추가, API-013 권한을 본인으로 정정, ACC_013 추가, API-008의 202 응답을 실제 구현에 맞추고 `demoOtpCode` 추가 |
 
 ## 관련 문서
 
@@ -51,7 +52,12 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 
 프론트엔드 프록시는 백엔드가 내려준 `Set-Cookie` 헤더를 브라우저로 중계할 때 `Domain` 속성을 제거하고 `Path`를 `/`로 정규화한다. 백엔드 도메인이 그대로 남으면 브라우저가 다른 사이트의 쿠키로 판단해 저장하지 않는다.
 
-운영자용 엔드포인트(`/api/v1/admin/**`)는 운영자 역할(`ROLE_OPERATOR`)이 부여된 계정으로만 접근 가능하며, Spring Security의 `@PreAuthorize`로 역할 검증을 강제한다.
+운영자용 엔드포인트(`/api/v1/admin/**`와 `PATCH /accounts/{accountId}/status`)는 고객과 다른 운영자 계정으로만 호출할 수 있다(ADR 0016). 전용 필터체인이 인증(401 COMMON_002) → 역할(403 COMMON_003) → 위조 방지 토큰(403 COMMON_007) 순으로 판정한다. 고객 쿠키와 운영자 쿠키가 함께 있으면 경로에 맞는 쪽을 쓴다.
+
+| 쿠키 | 수명 | 속성 | 용도 |
+|---|---|---|---|
+| `operator_token` | 30분 | HttpOnly, Secure, SameSite=Lax, Path=/ | 운영자 인증. 갱신 토큰은 없고 만료되면 다시 로그인한다 |
+| `OPERATOR-XSRF-TOKEN` | 30분 | Secure, SameSite=Lax, Path=/ | 운영자의 상태 변경 요청 위조 방지. 값은 `X-CSRF-TOKEN` 헤더로 보낸다 |
 
 ### 2.3 Idempotency-Key
 
@@ -162,7 +168,7 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-010 | GET | /accounts/{accountId}/transactions | 거래내역 조회 | FR-TXN-005 | 필요 |
 | API-011 | POST | /auth/login | 로그인 | FR-AUTH-001 | 불필요 |
 | API-012 | POST | /products/{productCode}/subscriptions | 상품 가입 | FR-PRD-001 | 필요 |
-| API-013 | POST | /customers/{customerId}/edd | 강화된 고객확인 등록 | FR-ACC-006 | 필요, 운영자 |
+| API-013 | POST | /customers/{customerId}/edd | 강화된 고객확인 등록 | FR-ACC-006 | 필요, 본인 |
 | API-014 | POST | /auth/refresh | 토큰 재발급 | FR-AUTH-001 | 갱신 쿠키 |
 | API-015 | POST | /auth/logout | 로그아웃 | FR-AUTH-001 | 필요 |
 | API-016 | POST | /transfers/{transactionId}/otp-verifications | 고액이체 2차 인증 검증 | FR-AUTH-003 | 필요 |
@@ -172,6 +178,8 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-020 | GET | /admin/audit-logs | 감사 로그 조회 | FR-SUP-001 | 필요, 운영자 |
 | API-021 | GET | /admin/ctr-reports | 고액현금거래 보고대상 조회 | FR-SUP-004 | 필요, 운영자 |
 | API-022 | GET | /admin/suspicious-transactions | 이상거래 탐지 결과 조회 | FR-SUP-003 | 필요, 운영자 |
+| API-023 | POST | /admin/auth/login | 운영자 로그인 | FR-ACC-003 | 불필요 |
+| API-024 | POST | /admin/auth/logout | 운영자 로그아웃 | FR-ACC-003 | 필요, 운영자 |
 
 이하 상세 명세에서 Endpoint는 `/api/v1` 접두어를 생략하고 표기한다.
 
@@ -334,7 +342,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-013 POST /customers/{customerId}/edd
 
-**설명**: FR-ACC-006. 고위험 고객의 거래목적과 자금원천을 추가로 확인한다.
+**설명**: FR-ACC-006. 고위험 고객의 거래목적과 자금원천을 추가로 확인한다. 고객 본인만 등록할 수 있고, 다른 고객ID면 존재 여부와 상관없이 403(COMMON_003)이다. 이력의 `assessedBy`는 `CUSTOMER`로 남는다.
 
 요청:
 ```json
@@ -424,7 +432,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-004 PATCH /accounts/{accountId}/status
 
-**설명**: FR-ACC-003. 운영자가 계좌 상태를 변경한다.
+**설명**: FR-ACC-003. 운영자가 계좌 상태를 변경한다. 운영자 쿠키가 필요하며 고객이 호출하면 403이다.
 
 요청:
 ```json
@@ -451,11 +459,11 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 |---|---|---|
 | ACC_007_INVALID_STATUS_TRANSITION | 409 | 상태 머신 규칙상 허용되지 않는 전이(예: 해지 계좌를 다시 활성화) |
 
-상태 변경 사유는 AuditLog 테이블에 자동 적재된다.
+변경 전후 상태와 행위자(`OPERATOR`와 운영자 번호)가 AuditLog에 자동으로 남는다. 고객이 직접 해지하면 `CUSTOMER`와 고객 번호로 남는다.
 
 ### API-005 DELETE /accounts/{accountId}
 
-**설명**: FR-ACC-004. 잔액이 0원인 계좌만 해지 가능하다.
+**설명**: FR-ACC-004. 잔액과 지급정지 금액이 0원이고 가입 중인 상품이 없는 계좌만 해지할 수 있다.
 
 응답(200):
 ```json
@@ -475,6 +483,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 | ACC_008_BALANCE_NOT_ZERO | 409 | 잔액이 0원이 아닌 계좌의 해지 시도 |
 | ACC_010_HOLD_AMOUNT_REMAINS | 409 | 인증 대기 중인 지급정지 금액이 남아 있는 계좌의 해지 시도 |
 | ACC_012_PENDING_CREDIT_EXISTS | 409 | 반영을 기다리는 입금이나 이 계좌로 들어올 인증 대기 이체가 있는 계좌의 해지 시도 |
+| ACC_013_ACTIVE_CONTRACT_EXISTS | 409 | 가입 중인 상품이 있는 계좌의 해지 시도. 만기에 원금과 이자를 받을 계좌라서 거부한다 |
 
 잔액이 0원이어도 지급정지 금액이 남아 있으면 인증 대기 중인 거래가 존재한다는 뜻이므로 해지를 거부한다. 이체의 입금은 수신 계좌에 비동기로 반영되므로(ADR 0012), 보이는 잔액이 0원이어도 반영 대기 중이거나 이 계좌로 들어올 인증 대기 이체가 있으면 ACC_012로 거부한다. 반영 대기는 평소 1초 안에 끝나지만 과부하 때는 더 걸릴 수 있고, 인증 대기 이체는 인증 성공 또는 만료 처리(유효 3분 + 정리 주기 1분, 최대 약 4분)까지 남는다. 잠시 뒤 다시 시도하면 된다.
 
@@ -556,13 +565,15 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
   "data": {
     "transactionId": "TXN-2026-0009983",
     "status": "PENDING_OTP",
-    "otpSentTo": "010-****-5678",
-    "holdAmount": "3000000.00",
-    "otpExpiresAt": "2026-07-21T09:18:00+09:00"
+    "fromAccountBalanceAfter": "15000000.00",
+    "processedAt": null,
+    "demoOtpCode": "482910"
   },
   "error": null
 }
 ```
+
+`demoOtpCode`는 서버 설정 `jbank.transfer.otp.demo-expose`를 켠 환경에서, 처음 인증 대기로 바뀐 이 응답에만 있다. 설정이 꺼져 있거나(기본값) 즉시 완료, 같은 `Idempotency-Key`의 재요청, API-016 응답이면 필드 자체가 없다. 인증번호는 로그에도 남지 않는다.
 
 202 응답 시점에 이체 금액이 출금 계좌의 지급정지 금액으로 잡힌다. 같은 잔액으로 여러 건의 대기 거래를 만드는 것을 막기 위한 처리이며, 인증 실패나 만료 시 해제된다.
 
@@ -669,7 +680,21 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ## 8. 운영자 API
 
-이 절의 엔드포인트는 모두 `ROLE_OPERATOR` 권한이 있는 내부 사용자만 호출할 수 있다.
+이 절의 엔드포인트는 로그인을 빼고 모두 `ROLE_OPERATOR` 권한이 있는 내부 사용자만 호출할 수 있다.
+
+### API-023 POST /admin/auth/login
+
+요청은 `loginId`(50자 이하)와 `password`(UTF-8 72바이트 이하)다. 성공하면 200과 함께 2.2절의 운영자 쿠키 두 개를 내려주고, 본문에는 `operatorId`, `loginId`, `expiresAt`, `csrfToken`이 있다.
+
+| 코드 | HTTP 상태 | 설명 |
+|---|---|---|
+| COMMON_001_VALIDATION_FAILED | 400 | 값이 없거나 길이를 넘음. 실패 횟수로 세지 않는다 |
+| AUTH_001_INVALID_CREDENTIALS | 401 | 없는 ID, 틀린 비밀번호, 비활성 운영자. 셋을 구분해 알려주지 않는다 |
+| AUTH_002_ACCOUNT_LOCKED | 423 | 5회 연속 실패 뒤 30분. 없는 ID도 똑같이 잠긴다 |
+
+### API-024 POST /admin/auth/logout
+
+204. 운영자 쿠키 두 개를 만료시키고 그 운영자에게 발급된 토큰을 모두 무효로 한다.
 
 ### API-020 GET /admin/audit-logs
 

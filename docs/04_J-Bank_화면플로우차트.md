@@ -183,7 +183,7 @@ flowchart TD
     TransferResult -- "TXN_001 출금 가능 금액 부족" --> InsufficientError["출금 가능 금액 안내"] --> TransferInput
     TransferResult -- "TXN_004 상대계좌 상태 이상" --> CounterpartyError["상대계좌 이용불가 안내"] --> TransferInput
     TransferResult -- "201 COMPLETED, 임계금액 이하" --> TransferComplete["이체 완료 화면"]
-    TransferResult -- "202 PENDING_OTP, 임계금액 초과" --> OtpScreen["OTP 입력 화면 - 문자로 발송된 인증번호 입력, 이체 금액이 지급정지로 잡힘"]
+    TransferResult -- "202 PENDING_OTP, 임계금액 초과" --> OtpScreen["OTP 입력 화면 - 인증번호 입력(데모 설정을 켜면 번호를 화면에 표시), 이체 금액이 지급정지로 잡힘"]
 
     OtpScreen --> SubmitOtp["API-016 OTP 검증 요청"]
     SubmitOtp --> OtpResult{"검증 결과"}
@@ -198,6 +198,10 @@ flowchart TD
 프론트엔드에서는 API-008 응답의 HTTP 상태코드로 분기해야 한다. 201이면 이체 확인 화면에서 바로 이체 완료 화면으로 넘어가고, 202면 응답에 담긴 `transactionId`를 들고 OTP 화면으로 이동해야 한다.
 
 `TXN_002`, `TXN_003`은 이체 확인 화면까지 가기 전, 입력 화면 단계의 클라이언트 사이드 검증이나 서버 사전 검증으로 걸러지는 것이 이상적이지만, 서버가 최종적으로 다시 검증하므로 이체 확인 화면에서도 이 에러가 돌아올 수 있다. 두 지점 모두에 에러 핸들링을 넣어야 한다.
+
+송금 입력은 계좌번호만 받는다. 휴대폰번호 송금은 번호로 계좌를 찾는 API가 없어, 고정 연락처로 완료 화면만 보여주던 흐름을 없앴다.
+
+실제 문자를 보내지 않으므로 서버가 `demoOtpCode`를 내려주면 OTP 화면에 "데모용 인증번호"와 실제 문자가 아니라는 안내를 함께 보여준다. 값이 없으면 아무것도 보여주지 않고, 번호를 입력칸에 대신 채우지도 않는다.
 
 202 응답을 받은 시점에 이체 금액이 출금계좌의 지급정지 금액으로 잡힌다는 점을 화면에도 반영해야 한다. OTP 화면에 머무는 동안 사용자가 다른 탭에서 계좌를 조회하면 출금 가능 금액이 줄어 있는 것이 정상이므로, OTP 화면에 대기 중인 금액을 명시해두면 혼란을 줄일 수 있다. 인증이 만료되거나 취소되면 지급정지가 해제되므로, OTP 만료 안내 후 계좌 화면으로 돌아갈 때 계좌 관련 조회를 무효화해 최신 값을 다시 받아야 한다.
 
@@ -230,6 +234,7 @@ flowchart TD
     CloseResult -- "ACC_008 잔액이 0원 아님" --> BalanceError["잔액을 0원으로 만든 후 재시도 안내"] --> AccountDetail
     CloseResult -- "ACC_010 지급정지 금액 잔존" --> HoldError["인증 대기 중인 이체가 있다는 안내, 완료 또는 취소 후 재시도 유도"] --> AccountDetail
     CloseResult -- "ACC_012 처리 중인 입금" --> PendingCreditError["처리 중인 입금이 있다는 안내, 잠시 후 재시도 유도"] --> AccountDetail
+    CloseResult -- "ACC_013 가입 중인 상품" --> ActiveContractError["가입 중인 상품이 있다는 안내, 만기 후 재시도 유도"] --> AccountDetail
     CloseResult -- 성공 --> CloseComplete["해지완료 화면"]
     CloseComplete --> Home["홈 화면 - 계좌목록에서 제외"]
 ```
