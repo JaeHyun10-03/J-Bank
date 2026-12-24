@@ -3,6 +3,8 @@ package com.jbank.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.jbank.customer.domain.Customer;
+import com.jbank.customer.domain.KycGrade;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,11 +45,15 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
 
   @Test
   void Redis가_멈추면_503이고_아무것도_만들지_않는다() throws Exception {
+    // 로그인은 Redis에 갱신 토큰을 저장하므로 멈추기 전에 한다.
+    Customer customer = saveCustomer(KycGrade.GENERAL);
+    Session session = loginCustomer(customer);
+    String receiverNumber = saveAccount(customer.getCustomerId(), "0.00").getAccountNumber();
     long customers = customerRepository.count();
     pause();
     try {
       List<CompletableFuture<MockHttpServletResponse>> responses =
-          requests().stream().map(this::send).toList();
+          requests(session, receiverNumber).stream().map(this::send).toList();
       for (CompletableFuture<MockHttpServletResponse> future : responses) {
         MockHttpServletResponse response = future.join();
         assertThat(response.getStatus()).isEqualTo(503);
@@ -59,7 +65,8 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
     assertThat(customerRepository.count()).isEqualTo(customers);
   }
 
-  private List<MockHttpServletRequestBuilder> requests() throws Exception {
+  private List<MockHttpServletRequestBuilder> requests(Session session, String receiverNumber)
+      throws Exception {
     Map<String, String> signup = new HashMap<>();
     signup.put("name", "정민성");
     signup.put("loginId", "outage01");
@@ -71,6 +78,8 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
     signup.put("phoneVerificationId", UUID.randomUUID().toString());
     String verifications = "/api/v1/customers/phone-verifications";
     return List.of(
+        withSession(post("/api/v1/transfers/recipient-lookups"), session)
+            .content(json(Map.of("accountNumber", receiverNumber))),
         post(verifications).content(json(Map.of("phone", "01012345678"))),
         post(verifications + "/" + UUID.randomUUID() + "/confirm")
             .content(json(Map.of("otpCode", "123456"))),
