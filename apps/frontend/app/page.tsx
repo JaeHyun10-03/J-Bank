@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
 import { formatWon, isPositiveAmount } from "@/lib/format";
 import type { components } from "@/types/api";
 import { MobileScreen } from "@/components/mobile-screen";
@@ -39,11 +40,15 @@ export default function HomePage() {
     enabled: !!customerId,
   });
 
+  const resetTransfer = useTransferWizardStore((state) => state.reset);
+
   async function handleLogout() {
     try {
       await apiClient.post("/auth/logout");
     } finally {
       logout();
+      // 같은 탭을 이어 쓰는 다음 사람에게 앞 사람의 이체 정보와 데모 인증번호가 보이지 않게 비운다.
+      resetTransfer();
       router.push("/login");
     }
   }
