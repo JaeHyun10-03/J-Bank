@@ -11,6 +11,7 @@ import com.jbank.global.response.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,15 +39,17 @@ public class CustomerAccountController {
       description =
           """
           한 고객이 보유한 계좌를 페이지 단위로 조회합니다. status 쿼리 파라미터로
-          특정 상태(ACTIVE, SUSPENDED 등)만 필터링할 수 있습니다. 원장이 아직 없어
+          특정 상태(ACTIVE, SUSPENDED 등)만 필터링할 수 있고, status=ACTIVE,SUSPENDED처럼
+          여러 상태를 함께 줄 수 있습니다. sort를 생략하면 accountId 오름차순입니다. 원장이 아직 없어
           balance·holdAmount·availableBalance는 항상 0입니다(W2에서 실제 값 반영).
           """)
   @GetMapping
   public ResponseEntity<ApiResponse<PageResponse<CustomerAccountSummaryResponse>>> list(
       @PathVariable Long customerId,
       @CurrentCustomerId Long requestingCustomerId,
-      @Parameter(description = "필터링할 계좌 상태, 생략하면 전체 조회") @RequestParam(required = false)
-          AccountStatus status,
+      @Parameter(description = "필터링할 계좌 상태. 여러 값은 쉼표로 잇거나 반복한다. 생략하면 전체 조회")
+          @RequestParam(required = false)
+          List<AccountStatus> status,
       Pageable pageable) {
     if (!customerId.equals(requestingCustomerId)) {
       throw new AccountException(ErrorCode.COMMON_003_FORBIDDEN);

@@ -412,7 +412,8 @@ class AccountServiceIntegrationTest {
 
     // when
     PageResponse<CustomerAccountSummaryResponse> response =
-        accountService.listByCustomer(customerId, AccountStatus.SUSPENDED, PageRequest.of(0, 20));
+        accountService.listByCustomer(
+            customerId, List.of(AccountStatus.SUSPENDED), PageRequest.of(0, 20));
 
     // then
     assertThat(response.totalElements()).isEqualTo(1);
@@ -434,7 +435,7 @@ class AccountServiceIntegrationTest {
     // then
     assertThat(physicalOrder(customerId)).isNotEqualTo(openedOrder);
     assertThat(listedIds(customerId, null, PageRequest.of(0, 20))).isEqualTo(openedOrder);
-    assertThat(listedIds(customerId, AccountStatus.ACTIVE, PageRequest.of(0, 20)))
+    assertThat(listedIds(customerId, List.of(AccountStatus.ACTIVE), PageRequest.of(0, 20)))
         .isEqualTo(openedOrder);
   }
 
@@ -487,8 +488,9 @@ class AccountServiceIntegrationTest {
         .toList();
   }
 
-  private List<String> listedIds(Long customerId, AccountStatus status, PageRequest pageRequest) {
-    return accountService.listByCustomer(customerId, status, pageRequest).content().stream()
+  private List<String> listedIds(
+      Long customerId, List<AccountStatus> statuses, PageRequest pageRequest) {
+    return accountService.listByCustomer(customerId, statuses, pageRequest).content().stream()
         .map(CustomerAccountSummaryResponse::accountId)
         .toList();
   }
