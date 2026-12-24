@@ -109,5 +109,14 @@ public class AuthService {
       String accessToken,
       String refreshToken,
       String csrfToken,
-      OffsetDateTime accessTokenExpiresAt) {}
+      OffsetDateTime accessTokenExpiresAt) {
+
+    // 토큰 원문이라 로그나 예외 메시지에 섞여도 드러나지 않게 가린다.
+    @Override
+    public String toString() {
+      return "Tokens[accessToken=***, refreshToken=***, csrfToken=***, accessTokenExpiresAt="
+          + accessTokenExpiresAt
+          + "]";
+    }
+  }
 }

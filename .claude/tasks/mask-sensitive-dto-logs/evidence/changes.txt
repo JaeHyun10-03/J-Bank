@@ -1,0 +1,39 @@
+# 작업 시작 HEAD
+80543b09b1e121c14f075c1fb7506f65a76d00dc
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+M	apps/jbank-api/src/main/java/com/jbank/auth/controller/AuthController.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/dto/LoginRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/dto/LoginResponse.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/dto/RefreshResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/jwt/RefreshToken.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/AuthResult.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/AuthService.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/dto/CustomerRegisterRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/dto/EddRegisterRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/dto/OtpVerificationRequest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/SensitiveLogIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/security/SensitiveRecordMaskingTest.java
+A	"docs/devlog/2026-12-24_\353\257\274\352\260\220\354\240\225\353\263\264\353\241\234\352\267\270\352\260\200\353\246\274.md"
+M	docs/devlog/README.md
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ .../com/jbank/auth/controller/AuthController.java  |  10 +-
+ .../main/java/com/jbank/auth/dto/LoginRequest.java |   9 +-
+ .../java/com/jbank/auth/dto/LoginResponse.java     |  13 +-
+ .../java/com/jbank/auth/dto/RefreshResponse.java   |   9 +-
+ .../main/java/com/jbank/auth/jwt/RefreshToken.java |  13 ++
+ .../java/com/jbank/auth/service/AuthResult.java    |   9 +-
+ .../java/com/jbank/auth/service/AuthService.java   |  11 +-
+ .../customer/dto/CustomerRegisterRequest.java      |  14 +-
+ .../com/jbank/customer/dto/EddRegisterRequest.java |   9 +-
+ .../jbank/transfer/dto/OtpVerificationRequest.java |   9 +-
+ .../integration/SensitiveLogIntegrationTest.java   | 215 +++++++++++++++++++++
+ .../jbank/security/SensitiveRecordMaskingTest.java | 184 ++++++++++++++++++
+ ...241\234\352\267\270\352\260\200\353\246\274.md" |  29 +++
+ docs/devlog/README.md                              |   1 +
+ 14 files changed, 525 insertions(+), 10 deletions(-)
+
