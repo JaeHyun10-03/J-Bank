@@ -55,6 +55,12 @@ const DOMAIN_ERROR_MAP: Record<string, DomainErrorEntry> = {
   ACC_013_ACTIVE_CONTRACT_EXISTS: {
     message: "가입 중인 상품이 있어 해지할 수 없습니다. 상품이 만기된 후 다시 시도해주세요.",
   },
+  ACC_014_SCHEDULED_TRANSFER_EXISTS: {
+    message: "진행 중인 예약·자동이체가 있습니다. 먼저 취소해주세요.",
+  },
+  SCH_001_LIMIT_EXCEEDED: {
+    message: "예약·자동이체는 20건까지 등록할 수 있습니다. 쓰지 않는 예약을 취소해주세요.",
+  },
 };
 
 export function resolveDomainError(error: ErrorDetail | undefined): DomainErrorEntry {
