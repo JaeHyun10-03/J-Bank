@@ -46,6 +46,20 @@ public class WithdrawalService {
       return toResponse(existing, resolveBalanceAfter(existing, requestingCustomerId));
     }
 
+    Account account = lockWithdrawable(accountId, amount, requestingCustomerId);
+    try {
+      return execute(account, amount, idempotencyKey);
+    } catch (DataIntegrityViolationException e) {
+      return idempotencyRecovery.recoverInNewTransaction(
+          () -> {
+            Transaction raced =
+                transactionRepository.findByIdempotencyKey(idempotencyKey).orElseThrow(() -> e);
+            return toResponse(raced, resolveBalanceAfter(raced, requestingCustomerId));
+          });
+    }
+  }
+
+  private Account lockWithdrawable(Long accountId, BigDecimal amount, Long requestingCustomerId) {
     Account account =
         accountRepository
             .findByIdForUpdate(accountId)
@@ -60,19 +74,20 @@ public class WithdrawalService {
       throw new TransactionException(ErrorCode.TXN_001_INSUFFICIENT_BALANCE);
     }
 
+    return account;
+  }
+
+  private AccountTransactionResponse execute(
+      Account account, BigDecimal amount, String idempotencyKey) {
     Transaction transaction =
-        new Transaction(
-            TransactionType.WITHDRAWAL, account.getAccountId(), null, amount, idempotencyKey, null);
-    try {
-      transaction = transactionRepository.save(transaction);
-    } catch (DataIntegrityViolationException e) {
-      return idempotencyRecovery.recoverInNewTransaction(
-          () -> {
-            Transaction raced =
-                transactionRepository.findByIdempotencyKey(idempotencyKey).orElseThrow(() -> e);
-            return toResponse(raced, resolveBalanceAfter(raced, requestingCustomerId));
-          });
-    }
+        transactionRepository.save(
+            new Transaction(
+                TransactionType.WITHDRAWAL,
+                account.getAccountId(),
+                null,
+                amount,
+                idempotencyKey,
+                null));
 
     OffsetDateTime occurredAt = OffsetDateTime.now();
     account.debit(amount);
@@ -87,6 +102,30 @@ public class WithdrawalService {
     transaction.complete(occurredAt);
 
     return toResponse(transaction, account.getCurrentBalanceCache());
+  }
+
+  /**
+   * 다른 업무 트랜잭션의 일부로 반드시 새로 출금해야 할 때 쓴다(상품 가입). 같은 키의 거래가 이미 있으면 그 결과를 돌려주지 않고 거절한다. 돌려주면 돈이 빠지지 않은
+   * 채 호출한 업무만 완료된다. 예외가 나면 호출한 트랜잭션 전체가 되돌려진다.
+   */
+  @Transactional
+  public AccountTransactionResponse withdrawOnce(
+      Long accountId, BigDecimal amount, String systemKey, Long requestingCustomerId) {
+    if (transactionRepository.findByIdempotencyKey(systemKey).isPresent()) {
+      throw alreadyUsed();
+    }
+    Account account = lockWithdrawable(accountId, amount, requestingCustomerId);
+    try {
+      return execute(account, amount, systemKey);
+    } catch (DataIntegrityViolationException e) {
+      // 확인한 뒤 같은 키가 먼저 커밋된 경우. 이 트랜잭션은 이미 포기 상태라 어차피 되돌려진다.
+      throw alreadyUsed();
+    }
+  }
+
+  private static TransactionException alreadyUsed() {
+    return new TransactionException(
+        ErrorCode.COMMON_005_CONFLICT, "이미 처리된 출금이 있어 완료하지 못했습니다. 다시 시도해주세요");
   }
 
   private BigDecimal resolveBalanceAfter(Transaction transaction, Long requestingCustomerId) {
