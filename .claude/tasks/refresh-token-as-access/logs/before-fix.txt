@@ -1,0 +1,21 @@
+# 수정 전 재현 (커밋 7c4bccc + TokenTypeIntegrationTest, 2026-12-24)
+# 명령: apps/jbank-api/gradlew -p apps/jbank-api test --tests '*TokenTypeIntegrationTest'
+# 같은 이름의 사례는 줄 번호로 구분: 104 갱신 토큰→인증 쿠키, 116 인증 토큰→재발급 뒤 정상 세션, 177 다른 종류→인증 쿠키, 185 다른 종류→재발급 뒤 정상 세션, 169 표시 없는 토큰의 재발급 결과
+# 1차 실행은 Docker 데몬이 내려가 있어 컨테이너를 못 띄우고 16건 모두 환경 오류로 실패했다. 데몬을 다시 띄운 2차 결과가 아래다.
+FAIL TokenTypeIntegrationTest 표시 없는 기존 토큰=false | java.lang.AssertionError: Status expected:<200> but was:<401> | lines 116
+FAIL TokenTypeIntegrationTest 표시 없는 기존 토큰=true | java.lang.AssertionError: Status expected:<200> but was:<401> | lines 116
+FAIL TokenTypeIntegrationTest 표시_없는_기존_갱신_토큰으로_재발급하면_표시_있는_토큰을_받는다() | org.opentest4j.AssertionFailedError:  expected: "ACCESS"  but was: null | lines 169
+FAIL TokenTypeIntegrationTest 표시 없는 기존 토큰=false | java.lang.AssertionError: Status expected:<401> but was:<200> | lines 207<104
+FAIL TokenTypeIntegrationTest 표시 없는 기존 토큰=true | java.lang.AssertionError: Status expected:<401> but was:<200> | lines 207<104
+ok   TokenTypeIntegrationTest 이미_쓴_갱신_토큰을_다시_쓰면_계열_전체가_폐기된다()
+ok   TokenTypeIntegrationTest 표시_없는_기존_인증_토큰은_만료될_때까지_쓸_수_있다()
+FAIL TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=false | java.lang.AssertionError: Status expected:<401> but was:<200> | lines 207<177
+FAIL TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=true | java.lang.AssertionError: Status expected:<401> but was:<200> | lines 207<177
+FAIL TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=false | java.lang.AssertionError: Status expected:<401> but was:<200> | lines 207<177
+FAIL TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=true | java.lang.AssertionError: Status expected:<401> but was:<200> | lines 207<177
+ok   TokenTypeIntegrationTest 로그인부터_재발급과_로그아웃까지_그대로_동작한다()
+FAIL TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=false | java.lang.AssertionError: Status expected:<200> but was:<401> | lines 185
+FAIL TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=true | java.lang.AssertionError: Status expected:<200> but was:<401> | lines 185
+FAIL TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=false | java.lang.AssertionError: Status expected:<200> but was:<401> | lines 185
+FAIL TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=true | java.lang.AssertionError: Status expected:<200> but was:<401> | lines 185
+tests 16 failed 13 skipped 0

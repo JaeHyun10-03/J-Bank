@@ -71,7 +71,7 @@ public class AuthService {
   public AuthResult<RefreshResponse> refresh(String refreshTokenCookieValue) {
     Claims claims =
         jwtTokenProvider
-            .parse(refreshTokenCookieValue)
+            .parseRefreshToken(refreshTokenCookieValue)
             .orElseThrow(() -> new AuthException(ErrorCode.AUTH_003_REFRESH_TOKEN_INVALID));
     Long customerId = Long.valueOf(claims.getSubject());
     String jti = claims.getId();

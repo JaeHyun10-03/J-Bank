@@ -110,7 +110,7 @@ class AuthServiceTest {
 
   @Test
   void 갱신토큰이_유효하지_않으면_거절한다() {
-    given(jwtTokenProvider.parse("bad-token")).willReturn(Optional.empty());
+    given(jwtTokenProvider.parseRefreshToken("bad-token")).willReturn(Optional.empty());
 
     assertThatThrownBy(() -> authService.refresh("bad-token"))
         .isInstanceOf(AuthException.class)
