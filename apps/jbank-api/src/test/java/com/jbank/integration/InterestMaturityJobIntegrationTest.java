@@ -26,8 +26,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.batch.core.BatchStatus;
@@ -41,6 +45,8 @@ import org.springframework.batch.test.context.SpringBatchTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -55,6 +61,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 // 입금 반영 워커는 끄고, 반영이 필요하면 테스트가 반영 서비스를 직접 부른다(ADR 0012).
 @TestPropertySource(properties = "jbank.transfer.credit-worker.enabled=false")
 @SpringBatchTest
+@ExtendWith(OutputCaptureExtension.class)
 class InterestMaturityJobIntegrationTest {
 
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -89,7 +96,7 @@ class InterestMaturityJobIntegrationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private CustomerRepository customerRepository;
   @Autowired private AccountRepository accountRepository;
-  @Autowired private TransactionRepository transactionRepository;
+  @MockitoSpyBean private TransactionRepository transactionRepository;
 
   // 잡이 여러 개 등록된 애플리케이션 컨텍스트에서는 JobLauncherTestUtils가 잡을 자동으로
   // 못 찾으므로 명시적으로 지정한다.
@@ -217,6 +224,8 @@ class InterestMaturityJobIntegrationTest {
                 .getContent())
         .hasSize(205)
         .allMatch(c -> c.getStatus() == ContractStatus.MATURED);
+    assertThat(ledgerOf(account)).hasSize(410).doesNotHaveDuplicates();
+    assertBalance(account, "211560000");
   }
 
   @Test
@@ -277,6 +286,160 @@ class InterestMaturityJobIntegrationTest {
                 Long.class,
                 account.getAccountId()))
         .isEqualTo(2L);
+  }
+
+  @Test
+  void 원금과_이자가_거래와_원장에_각_한_건씩_남고_잔액이_원장_합과_같다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    ProductContract contract =
+        saveMaturedContract("SAV-LEDGER", "0.0320", account, "1000000", "2023-01-01");
+
+    assertThat(launch("2023-01-02")).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(ledgerOf(account))
+        .containsExactly(
+            "MATURITY_PRINCIPAL:PRINCIPAL-" + contract.getContractId() + ":CREDIT:1000000.00",
+            "INTEREST:INTEREST-" + contract.getContractId() + ":CREDIT:32000.00");
+    assertBalance(account, "1032000");
+  }
+
+  @Test
+  void 이자가_0원이면_원금만_지급하고_만기로_전환한다() throws Exception {
+    // 10원 × 3.2% = 0.32원 → 절사하면 0원
+    Account account = saveAccount(saveCustomer());
+    ProductContract contract =
+        saveMaturedContract("SAV-ZERO", "0.0320", account, "10", "2022-01-01");
+
+    assertThat(launch("2022-01-02")).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(ledgerOf(account))
+        .containsExactly(
+            "MATURITY_PRINCIPAL:PRINCIPAL-" + contract.getContractId() + ":CREDIT:10.00");
+    assertBalance(account, "10");
+    assertThat(statusOf(contract)).isEqualTo(ContractStatus.MATURED);
+  }
+
+  @Test
+  void 원금_저장_뒤_이자_저장이_실패하면_원금도_되돌리고_재시작하면_한번만_지급한다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    ProductContract contract =
+        saveMaturedContract("SAV-MID-FAIL", "0.0320", account, "1000000", "2021-01-01");
+    Mockito.doThrow(new IllegalStateException("이자 거래 저장 장애"))
+        .when(transactionRepository)
+        .save(
+            ArgumentMatchers.argThat(
+                transaction ->
+                    transaction != null
+                        && transaction.getTransactionType() == TransactionType.INTEREST));
+
+    BatchStatus failed;
+    try {
+      failed = launch("2021-01-02");
+    } finally {
+      Mockito.reset(transactionRepository);
+    }
+
+    assertThat(failed).isEqualTo(BatchStatus.FAILED);
+    assertThat(ledgerOf(account)).isEmpty();
+    assertBalance(account, "0");
+    assertThat(statusOf(contract)).isEqualTo(ContractStatus.ACTIVE);
+
+    assertThat(launch("2021-01-02")).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(launch("2021-01-03")).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(ledgerOf(account)).hasSize(2);
+    assertBalance(account, "1032000");
+  }
+
+  @Test
+  void 해지된_계좌의_계약은_보류하고_경고하며_같은_청크의_다른_계약은_지급한다(CapturedOutput output) throws Exception {
+    Account closed = saveAccount(saveCustomer());
+    closed.close();
+    accountRepository.saveAndFlush(closed);
+    Account normal = saveAccount(saveCustomer());
+    ProductContract held =
+        saveMaturedContract("SAV-CLOSED", "0.0320", closed, "1000000", "2020-01-01");
+    ProductContract paid =
+        saveMaturedContract("SAV-NORMAL", "0.0320", normal, "1000000", "2020-01-01");
+
+    assertThat(launch("2020-01-02")).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(ledgerOf(closed)).isEmpty();
+    assertBalance(closed, "0");
+    assertThat(statusOf(held)).isEqualTo(ContractStatus.ACTIVE);
+    assertBalance(normal, "1032000");
+    assertThat(statusOf(paid)).isEqualTo(ContractStatus.MATURED);
+    String warning = "만기 지급 보류: 가입 계좌가 해지되어 운영자 확인이 필요합니다. contractId=" + held.getContractId();
+    assertThat(output.getOut()).containsOnlyOnce(warning);
+
+    // 다음 실행에서도 잊지 않고 다시 알린다.
+    launch("2020-01-03");
+    assertThat(output.getOut().split(java.util.regex.Pattern.quote(warning), -1)).hasSize(3);
+    assertBalance(normal, "1032000");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"SUSPENDED,2019-01-01,2019-01-02", "DORMANT,2018-01-01,2018-01-02"})
+  void 정지_휴면_계좌에는_지급한다(AccountStatus status, String maturityDate, String runDate) throws Exception {
+    Account account = saveAccount(saveCustomer());
+    account.changeStatus(status);
+    accountRepository.saveAndFlush(account);
+    ProductContract contract =
+        saveMaturedContract("SAV-" + status, "0.0320", account, "1000000", maturityDate);
+
+    assertThat(launch(runDate)).isEqualTo(BatchStatus.COMPLETED);
+
+    assertBalance(account, "1032000");
+    assertThat(statusOf(contract)).isEqualTo(ContractStatus.MATURED);
+  }
+
+  // JobExecution을 돌려주는 메서드는 Spring Batch 테스트 도구가 스스로 불러 버려, 상태만 돌려준다.
+  private BatchStatus launch(String runDate) throws Exception {
+    return jobLauncherTestUtils
+        .launchJob(new JobParametersBuilder().addString("runDate", runDate).toJobParameters())
+        .getStatus();
+  }
+
+  private ProductContract saveMaturedContract(
+      String productCode, String rate, Account account, String amount, String maturityDate) {
+    Product product = saveProduct(productCode, new BigDecimal(rate), 12);
+    return saveContract(
+        account.getCustomerId(),
+        product.getProductCode(),
+        account.getAccountId(),
+        new BigDecimal(amount),
+        OffsetDateTime.parse(maturityDate + "T00:00:00+09:00"));
+  }
+
+  private ContractStatus statusOf(ProductContract contract) {
+    return productContractRepository.findById(contract.getContractId()).orElseThrow().getStatus();
+  }
+
+  private List<String> ledgerOf(Account account) {
+    return jdbcTemplate.queryForList(
+        """
+        select t.transaction_type || ':' || t.idempotency_key || ':' || l.entry_type || ':' || l.amount
+        from ledger_entries l join transactions t using (transaction_id)
+        where l.account_id = ? and t.status = 'COMPLETED' order by l.entry_id
+        """,
+        String.class,
+        account.getAccountId());
+  }
+
+  /** 캐시 잔액이 기대값이고, 원장의 대변 합 - 차변 합과도 같은지 본다. */
+  private void assertBalance(Account account, String expected) {
+    assertThat(
+            accountRepository
+                .findById(account.getAccountId())
+                .orElseThrow()
+                .getCurrentBalanceCache())
+        .isEqualByComparingTo(expected);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select coalesce(sum(case entry_type when 'CREDIT' then amount else -amount end), 0)"
+                    + " from ledger_entries where account_id = ?",
+                BigDecimal.class,
+                account.getAccountId()))
+        .isEqualByComparingTo(expected);
   }
 
   private Product saveProduct(
