@@ -2,15 +2,22 @@ package com.jbank.transfer.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
 import org.redisson.config.Config;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.testcontainers.containers.GenericContainer;
 
+@ExtendWith(OutputCaptureExtension.class)
 class OtpServiceTest {
 
   static final GenericContainer<?> REDIS =
@@ -83,6 +90,26 @@ class OtpServiceTest {
     OtpService.VerifyResult third = otpService.verify(transactionId, "wrong-3");
 
     assertThat(third).isEqualTo(OtpService.VerifyResult.LIMIT_EXCEEDED);
+  }
+
+  @Test
+  void 발급한_번호는_DEBUG_로그에도_남지_않고_거래ID만_남는다(CapturedOutput output) {
+    Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+    Level before = root.getLevel();
+    root.setLevel(Level.DEBUG);
+    Long transactionId = nextTransactionId();
+    try {
+      otpService.issue(transactionId);
+    } finally {
+      root.setLevel(before);
+    }
+
+    String stored = redissonClient.<String>getBucket("transfer:otp:" + transactionId).get();
+    assertThat(stored).matches("\\d{6}");
+    assertThat(output.getAll())
+        .contains("OTP 발급: transactionId=" + transactionId)
+        .doesNotContain("code=")
+        .doesNotContainPattern("(?<![0-9A-Za-z.])" + stored + "(?![0-9A-Za-z])");
   }
 
   private Long nextTransactionId() {

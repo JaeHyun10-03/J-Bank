@@ -92,7 +92,8 @@ class TransferControllerTest {
                 .with(AuthPostProcessors.asCustomer(1L))
                 .with(AuthPostProcessors.csrf()))
         .andExpect(status().isAccepted())
-        .andExpect(jsonPath("$.data.status").value("PENDING_OTP"));
+        .andExpect(jsonPath("$.data.status").value("PENDING_OTP"))
+        .andExpect(jsonPath("$.data.demoOtpCode").doesNotExist());
   }
 
   @Test

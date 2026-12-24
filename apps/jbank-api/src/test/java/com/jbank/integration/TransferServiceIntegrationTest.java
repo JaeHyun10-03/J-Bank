@@ -166,6 +166,8 @@ class TransferServiceIntegrationTest {
             from.getCustomerId());
 
     assertThat(response.status()).isEqualTo(TransactionStatus.PENDING_OTP);
+    // 데모 설정을 켜지 않은 기본 상태에서는 번호를 응답에 넣지 않는다.
+    assertThat(response.demoOtpCode()).isNull();
     assertThat(response.processedAt()).isNull();
     assertThat(response.fromAccountBalanceAfter()).isEqualByComparingTo("20000000.00");
     Account unchangedFrom = accountRepository.findById(from.getAccountId()).orElseThrow();
