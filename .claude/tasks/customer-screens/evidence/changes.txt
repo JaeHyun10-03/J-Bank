@@ -542,7 +542,7 @@ M	perf/run-10m.sh
  .../java/com/jbank/auth/service/AuthResult.java    |   9 +-
  .../java/com/jbank/auth/service/AuthService.java   |  13 +-
  .../com/jbank/auth/service/OperatorAuthResult.java |   9 +-
- .../com/jbank/common/otp/OneTimeCodeStore.java     | 120 ++++
+ .../com/jbank/common/otp/OneTimeCodeStore.java     | 132 +++++
  .../common/ratelimit/FixedWindowRateLimiter.java   |  43 ++
  .../customer/controller/CustomerController.java    |   9 +-
  .../controller/PhoneVerificationController.java    |  60 ++
@@ -581,7 +581,7 @@ M	perf/run-10m.sh
  .../service/ScheduledTransferExecutor.java         | 133 +++++
  .../scheduled/service/ScheduledTransferOtp.java    |  57 ++
  .../scheduled/service/ScheduledTransferRunner.java | 120 ++++
- .../service/ScheduledTransferService.java          | 321 +++++++++++
+ .../service/ScheduledTransferService.java          | 323 +++++++++++
  .../scheduled/service/ScheduledTransferWorker.java |  73 +++
  .../main/java/com/jbank/seed/SeedDataRunner.java   |   3 +-
  .../controller/AccountTransactionController.java   |  18 +-
@@ -596,7 +596,7 @@ M	perf/run-10m.sh
  .../jbank/transfer/repository/AccountHolder.java   |  10 +
  .../transfer/repository/TransactionRepository.java |  27 +
  .../com/jbank/transfer/service/OtpService.java     |  63 +-
- .../transfer/service/OtpVerificationService.java   |   3 +-
+ .../transfer/service/OtpVerificationService.java   |   6 +-
  .../transfer/service/RecipientLookupLimit.java     |  31 +
  .../jbank/transfer/service/RecipientService.java   |  61 ++
  .../service/TransactionHistoryService.java         |  72 ++-
@@ -613,7 +613,7 @@ M	perf/run-10m.sh
  .../AccountStatusChangeRaceScenarioTest.java       |   3 +-
  .../concurrency/ReceiverLockScenarioTest.java      |   3 +-
  .../SubscribeCloseRaceScenarioTest.java            |   8 +-
- .../concurrency/TransferOtpRaceScenarioTest.java   | 172 ++++++
+ .../concurrency/TransferOtpRaceScenarioTest.java   | 177 ++++++
  .../controller/CustomerControllerTest.java         |  13 +-
  .../jbank/customer/service/SignupServiceTest.java  | 123 ++++
  .../jbank/global/paging/StablePageableTest.java    |  53 ++
@@ -655,11 +655,11 @@ M	perf/run-10m.sh
  .../src/test/java/com/jbank/testsupport/Race.java  |  39 ++
  .../AccountTransactionControllerTest.java          |  64 ++-
  .../controller/TransferControllerTest.java         |  22 +-
- .../com/jbank/transfer/service/OtpServiceTest.java |  21 +-
+ .../com/jbank/transfer/service/OtpServiceTest.java |  29 +-
  contracts/openapi/openapi.yaml                     | 579 ++++++++++++++++++-
  ...225\255\353\252\205\354\204\270\354\204\234.md" |  35 +-
  docs/02_J-Bank_ERD.md                              |  40 +-
- "docs/03_J-Bank_API\354\204\244\352\263\204.md"    | 154 ++++-
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    | 156 ++++-
  ...241\234\354\232\260\354\260\250\355\212\270.md" |  94 ++-
  ...270\260\354\210\240\354\212\244\355\203\235.md" |  31 +-
  ...236\220\354\235\270\353\205\270\355\212\270.md" |   4 +
@@ -668,7 +668,7 @@ M	perf/run-10m.sh
  docs/adr/0017-token-type.md                        |  51 ++
  docs/adr/0018-scheduled-transfer.md                |  72 +++
  ...210\234\354\204\234\352\263\240\354\240\225.md" |  28 +
- ...230\210\354\225\275\354\235\264\354\262\264.md" |  79 +++
+ ...230\210\354\225\275\354\235\264\354\262\264.md" |  80 +++
  ...241\234\352\267\270\352\260\200\353\246\274.md" |  29 +
  ...232\251\353\217\204\352\265\254\353\266\204.md" |  35 ++
  docs/devlog/README.md                              |   4 +
@@ -679,5 +679,5 @@ M	perf/run-10m.sh
  perf/ec2/metrics_proxy.py                          |  15 +
  perf/prepare-accounts.py                           |  23 +-
  perf/run-10m.sh                                    |  14 +-
- 336 files changed, 16179 insertions(+), 5816 deletions(-)
+ 336 files changed, 16210 insertions(+), 5818 deletions(-)
 

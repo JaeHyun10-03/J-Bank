@@ -1,10 +1,10 @@
 {
   "id": "customer-screens",
-  "phase": "implementing",
+  "phase": "reviewing",
   "spec_protocol": 1,
   "base_head": "a102858c75bef93cbebecff545ce0e3cb6928968",
   "base_status": "",
-  "updated_at": "2026-12-24T16:24:20.899073+00:00",
+  "updated_at": "2026-12-24T16:34:04.718082+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T07:11:56.578570+00:00",
@@ -57,6 +57,7 @@
   ],
   "approved_plan_snapshot": "12570748b8b8d4abdbf9ef76fb8e28401af125e225ae4bc0e09d889d1d68141a",
   "started": true,
-  "verify_attempts": 3,
-  "review_attempts": 1
+  "verify_attempts": 4,
+  "review_attempts": 2,
+  "review_pending": "07cdc5de4d697f17a5205db3c94a9e9536a08afa97d18175508134af74c5ffec"
 }

@@ -1,22 +1,14 @@
 {
-  "passed": false,
-  "snapshot": "55d983906a9d274cfc874c53d251290d8943eafdc4f22db2eff982a5f5332499",
+  "passed": true,
+  "snapshot": "07cdc5de4d697f17a5205db3c94a9e9536a08afa97d18175508134af74c5ffec",
   "unchanged_during_checks": true,
-  "started_at": "2026-12-24T16:20:25.030564+00:00",
-  "finished_at": "2026-12-24T16:24:20.897504+00:00",
+  "started_at": "2026-12-24T16:29:57.161006+00:00",
+  "finished_at": "2026-12-24T16:33:23.988847+00:00",
   "python": "3.13.18",
-  "archive": "verify-003/checks.json",
-  "skipped_checks": [
-    [
-      "npm",
-      "--prefix",
-      "apps/frontend",
-      "run",
-      "build"
-    ]
-  ],
+  "archive": "verify-004/checks.json",
+  "skipped_checks": [],
   "git": {
-    "head": "2e0521bcf4289947c8da6b7e5e860aad4aced9d7",
+    "head": "445c87ae638519b8c0a0f9d7c2f714bc452f9dd9",
     "dirty": false
   },
   "results": [
@@ -30,9 +22,9 @@
         ".claude/tests"
       ],
       "exit_code": 0,
-      "log": "verify-003/check-1.log",
-      "log_hash": "c5456a60195c3b26a970659c891a665253eb745633dbf8cb96d9fa98946176ba",
-      "duration_seconds": 31.649
+      "log": "verify-004/check-1.log",
+      "log_hash": "e34d3d2aec73a2eaaf57a8ea2d3841a8c4417e00d4019eb7354fdf57d2110c70",
+      "duration_seconds": 23.095
     },
     {
       "argv": [
@@ -43,9 +35,9 @@
         "lint"
       ],
       "exit_code": 0,
-      "log": "verify-003/check-2.log",
+      "log": "verify-004/check-2.log",
       "log_hash": "bc7274e8a425bb81729612400bcdaf10b0c5525018ecfdcb9ca46c7ed95b37a7",
-      "duration_seconds": 2.275
+      "duration_seconds": 1.825
     },
     {
       "argv": [
@@ -55,9 +47,9 @@
         "--noEmit"
       ],
       "exit_code": 0,
-      "log": "verify-003/check-3.log",
+      "log": "verify-004/check-3.log",
       "log_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "duration_seconds": 2.582
+      "duration_seconds": 1.832
     },
     {
       "argv": [
@@ -69,9 +61,9 @@
         "--ci"
       ],
       "exit_code": 0,
-      "log": "verify-003/check-4.log",
-      "log_hash": "1b1e12b3fe5d47976927a4c9bbcbd3af1488d4f49e9017eb1937276503a66777",
-      "duration_seconds": 8.671
+      "log": "verify-004/check-4.log",
+      "log_hash": "a32ce00ebefb0e4adbe917163c66e658006d6d28672fb3a36c8c854a47fcb7cb",
+      "duration_seconds": 7.065
     },
     {
       "argv": [
@@ -81,10 +73,23 @@
         "test",
         "spotlessCheck"
       ],
-      "exit_code": 1,
-      "log": "verify-003/check-5.log",
-      "log_hash": "be9336493bfa2f79f62eb73f1067bd6b37b9ba7fe0b18ac481ddcc0b8de66848",
-      "duration_seconds": 190.455
+      "exit_code": 0,
+      "log": "verify-004/check-5.log",
+      "log_hash": "2676f0a14a63c1aeecc70b41563c5a7f1fc59e3dc53bacdb90c012f35b16e4c6",
+      "duration_seconds": 154.867
+    },
+    {
+      "argv": [
+        "npm",
+        "--prefix",
+        "apps/frontend",
+        "run",
+        "build"
+      ],
+      "exit_code": 0,
+      "log": "verify-004/check-6.log",
+      "log_hash": "8b746156d45a10044801e3934276bf4491084658b1626ec02008504d0e97ee80",
+      "duration_seconds": 17.985
     }
   ]
 }

@@ -1,0 +1,95 @@
+{
+  "passed": true,
+  "snapshot": "07cdc5de4d697f17a5205db3c94a9e9536a08afa97d18175508134af74c5ffec",
+  "unchanged_during_checks": true,
+  "started_at": "2026-12-24T16:29:57.161006+00:00",
+  "finished_at": "2026-12-24T16:33:23.988847+00:00",
+  "python": "3.13.18",
+  "archive": "verify-004/checks.json",
+  "skipped_checks": [],
+  "git": {
+    "head": "445c87ae638519b8c0a0f9d7c2f714bc452f9dd9",
+    "dirty": false
+  },
+  "results": [
+    {
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        ".claude/tests"
+      ],
+      "exit_code": 0,
+      "log": "verify-004/check-1.log",
+      "log_hash": "e34d3d2aec73a2eaaf57a8ea2d3841a8c4417e00d4019eb7354fdf57d2110c70",
+      "duration_seconds": 23.095
+    },
+    {
+      "argv": [
+        "npm",
+        "--prefix",
+        "apps/frontend",
+        "run",
+        "lint"
+      ],
+      "exit_code": 0,
+      "log": "verify-004/check-2.log",
+      "log_hash": "bc7274e8a425bb81729612400bcdaf10b0c5525018ecfdcb9ca46c7ed95b37a7",
+      "duration_seconds": 1.825
+    },
+    {
+      "argv": [
+        "apps/frontend/node_modules/.bin/tsc",
+        "-p",
+        "apps/frontend",
+        "--noEmit"
+      ],
+      "exit_code": 0,
+      "log": "verify-004/check-3.log",
+      "log_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "duration_seconds": 1.832
+    },
+    {
+      "argv": [
+        "npm",
+        "--prefix",
+        "apps/frontend",
+        "test",
+        "--",
+        "--ci"
+      ],
+      "exit_code": 0,
+      "log": "verify-004/check-4.log",
+      "log_hash": "a32ce00ebefb0e4adbe917163c66e658006d6d28672fb3a36c8c854a47fcb7cb",
+      "duration_seconds": 7.065
+    },
+    {
+      "argv": [
+        "apps/jbank-api/gradlew",
+        "-p",
+        "apps/jbank-api",
+        "test",
+        "spotlessCheck"
+      ],
+      "exit_code": 0,
+      "log": "verify-004/check-5.log",
+      "log_hash": "2676f0a14a63c1aeecc70b41563c5a7f1fc59e3dc53bacdb90c012f35b16e4c6",
+      "duration_seconds": 154.867
+    },
+    {
+      "argv": [
+        "npm",
+        "--prefix",
+        "apps/frontend",
+        "run",
+        "build"
+      ],
+      "exit_code": 0,
+      "log": "verify-004/check-6.log",
+      "log_hash": "8b746156d45a10044801e3934276bf4491084658b1626ec02008504d0e97ee80",
+      "duration_seconds": 17.985
+    }
+  ]
+}
