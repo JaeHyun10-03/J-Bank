@@ -8,6 +8,7 @@ import com.jbank.account.domain.AccountException;
 import com.jbank.account.domain.AccountNumberGenerator;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.service.AccountService;
+import com.jbank.global.config.ClockConfig;
 import com.jbank.global.exception.DomainException;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.ledger.domain.EntryType;
@@ -32,7 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 이체는 수신 계좌를 KEY SHARE로만 읽는다(ADR 0012). 반영 워커·다른 이체의 NO KEY UPDATE에는 막히지 않고, 해지의 FOR UPDATE와는 순서가
  * 정해져 해지된 계좌에 입금이 남지 않아야 한다.
  */
-@Import({AccountService.class, AccountNumberGenerator.class})
+@Import({AccountService.class, ClockConfig.class, AccountNumberGenerator.class})
 class ReceiverLockScenarioTest extends AbstractConcurrencyTest {
 
   private static final BigDecimal OTP_AMOUNT = new BigDecimal("15000000.00");

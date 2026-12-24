@@ -86,7 +86,9 @@ public class AccountController {
     return ResponseEntity.ok(ApiResponse.success(accountService.getBalance(accountId, customerId)));
   }
 
-  @Operation(summary = "계좌 해지", description = "잔액과 지급정지 금액이 모두 0원이고 가입 중인 상품이 없어야 해지할 수 있습니다.")
+  @Operation(
+      summary = "계좌 해지",
+      description = "잔액과 지급정지 금액이 모두 0원이고 가입 중인 상품과 진행 중인 예약·자동이체가 없어야 해지할 수 있습니다.")
   @DeleteMapping("/{accountId}")
   public ResponseEntity<ApiResponse<AccountCloseResponse>> close(
       @PathVariable Long accountId, @CurrentCustomerId Long customerId) {

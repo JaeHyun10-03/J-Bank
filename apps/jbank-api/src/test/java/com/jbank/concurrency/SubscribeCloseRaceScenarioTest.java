@@ -6,6 +6,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountNumberGenerator;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.service.AccountService;
+import com.jbank.global.config.ClockConfig;
 import com.jbank.global.exception.DomainException;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.product.domain.Product;
@@ -40,7 +41,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
  * 상품 가입이 해지·출금과 겹쳐도 "해지된 계좌 + 가입 중인 계약"이나 잔액·원장 불일치가 남지 않아야 한다(REQ-09). 가입이 계좌를 락 없이 먼저 읽으면, 그 사이
  * 커밋된 출금과 해지를 모른 채 옛 상태·잔액으로 진행한다.
  */
-@Import({ProductService.class, AccountService.class, AccountNumberGenerator.class})
+@Import({
+  ProductService.class,
+  AccountService.class,
+  ClockConfig.class,
+  AccountNumberGenerator.class
+})
 class SubscribeCloseRaceScenarioTest extends AbstractConcurrencyTest {
 
   private static final BigDecimal AMOUNT = new BigDecimal("100000");

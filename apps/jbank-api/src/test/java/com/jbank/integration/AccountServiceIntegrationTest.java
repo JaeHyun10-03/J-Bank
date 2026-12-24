@@ -25,6 +25,7 @@ import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
+import com.jbank.global.config.ClockConfig;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.PageResponse;
 import com.jbank.support.audit.AuditLogListener;
@@ -65,6 +66,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
   HmacKeyHolder.class,
   AccountNumberGenerator.class,
   AccountService.class,
+  ClockConfig.class,
   AuditLogListener.class
 })
 class AccountServiceIntegrationTest {

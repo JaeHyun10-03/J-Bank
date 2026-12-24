@@ -23,6 +23,7 @@ import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.paging.StablePageable;
 import com.jbank.global.response.PageResponse;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,18 +43,21 @@ public class AccountService {
   private final CustomerRiskAssessmentHistoryRepository historyRepository;
   private final AccountNumberGenerator accountNumberGenerator;
   private final ApplicationEventPublisher eventPublisher;
+  private final Clock clock;
 
   public AccountService(
       AccountRepository accountRepository,
       CustomerRepository customerRepository,
       CustomerRiskAssessmentHistoryRepository historyRepository,
       AccountNumberGenerator accountNumberGenerator,
-      ApplicationEventPublisher eventPublisher) {
+      ApplicationEventPublisher eventPublisher,
+      Clock clock) {
     this.accountRepository = accountRepository;
     this.customerRepository = customerRepository;
     this.historyRepository = historyRepository;
     this.accountNumberGenerator = accountNumberGenerator;
     this.eventPublisher = eventPublisher;
+    this.clock = clock;
   }
 
   @Transactional
@@ -156,6 +160,9 @@ public class AccountService {
     // 만기 원금이 돌아올 계좌라 잔액보다 먼저 확인한다. 잔액을 다 비운 뒤에야 해지할 수 없다고 알리지 않는다.
     if (accountRepository.hasActiveContract(accountId)) {
       throw new AccountException(ErrorCode.ACC_013_ACTIVE_CONTRACT_EXISTS);
+    }
+    if (accountRepository.hasScheduledTransfer(accountId, OffsetDateTime.now(clock))) {
+      throw new AccountException(ErrorCode.ACC_014_SCHEDULED_TRANSFER_EXISTS);
     }
     if (account.getCurrentBalanceCache().compareTo(BigDecimal.ZERO) != 0) {
       throw new AccountException(ErrorCode.ACC_008_BALANCE_NOT_ZERO);

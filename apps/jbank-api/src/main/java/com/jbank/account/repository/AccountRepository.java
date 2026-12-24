@@ -4,6 +4,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountStatus;
 import io.micrometer.core.annotation.Timed;
 import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -103,6 +104,17 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
           "select exists(select 1 from product_contracts where account_id = :accountId and status = 'ACTIVE')",
       nativeQuery = true)
   boolean hasActiveContract(@Param("accountId") Long accountId);
+
+  // 해지 전 확인: 이 계좌에서 나갈 예약·자동이체가 진행 중인가. 유효시간이 지난 인증 대기는 정리되기 전이라도 세지
+  // 않는다. 예약 등록과 인증 확인은 이 계좌를 잠그므로, 계좌를 FOR UPDATE로 잠근 뒤에 부르면 예약을 잠그지 않아도
+  // 놓치지 않는다. 예약을 잠그면 예약 → 계좌 순서로 잠그는 실행과 교착이 난다.
+  @Query(
+      value =
+          "select exists(select 1 from scheduled_transfers where from_account_id = :accountId "
+              + "and (status = 'ACTIVE' or (status = 'PENDING_OTP' and otp_expires_at > :now)))",
+      nativeQuery = true)
+  boolean hasScheduledTransfer(
+      @Param("accountId") Long accountId, @Param("now") OffsetDateTime now);
 
   // 입금·출금은 단일 계좌만 잠그면 되므로 accountId 기준 락 조회를 별도로 둔다(FR-TXN-002).
   @Timed(
