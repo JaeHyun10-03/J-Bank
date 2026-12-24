@@ -90,6 +90,36 @@ class TransferOtpRaceScenarioTest extends AbstractConcurrencyTest {
     assertThat(ledgerEntryRepository.findByAccountId(from.getAccountId())).hasSize((int) successes);
   }
 
+  @Test
+  void 정답만_동시에_넣으면_반드시_한_번_완료된다() throws Exception {
+    Account from = saveAccount(new BigDecimal("50000000.00"));
+    Long transactionId = openPendingTransfer(from, saveAccount(BigDecimal.ZERO));
+    String code = otpService.issue(transactionId);
+
+    List<Boolean> completed =
+        race(
+            THREADS,
+            i ->
+                () -> {
+                  try {
+                    return otpVerificationService
+                            .verify(transactionId, code, from.getCustomerId())
+                            .status()
+                        == TransactionStatus.COMPLETED;
+                  } catch (RuntimeException e) {
+                    return false;
+                  }
+                });
+
+    assertThat(completed).filteredOn(Boolean::booleanValue).hasSize(1);
+    assertThat(accountRepository.findById(from.getAccountId()).orElseThrow())
+        .satisfies(
+            after -> {
+              assertThat(after.getCurrentBalanceCache()).isEqualByComparingTo("35000000.00");
+              assertThat(after.getHoldAmount()).isEqualByComparingTo("0");
+            });
+  }
+
   private Long openPendingTransfer() {
     return openPendingTransfer(
         saveAccount(new BigDecimal("50000000.00")), saveAccount(BigDecimal.ZERO));

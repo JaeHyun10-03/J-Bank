@@ -203,6 +203,37 @@ class ScheduledTransferApiIntegrationTest extends AbstractScheduledTransferTest 
   }
 
   @Test
+  void 인증하는_사이_출금_계좌가_정지되면_시작하지_않는다() throws Exception {
+    MockHttpServletResponse pending = register(once(OVER_TEN_MILLION, "2027-03-03"));
+    changeStatus(from, AccountStatus.SUSPENDED);
+
+    assertError(verifyOtp(id(pending), otp(pending)), 409, "ACC_009_ACCOUNT_STATUS_INVALID");
+    assertThat(status(id(pending))).isEqualTo("PENDING_OTP");
+  }
+
+  @Test
+  void SQL_문자열은_메모면_글자_그대로_저장되고_계좌번호면_찾지_못한다() throws Exception {
+    String injection = "'; update accounts set current_balance_cache = 0; --";
+    Map<String, Object> memo = once("1000", "2027-03-03");
+    memo.put("memo", injection);
+    Long id = registered(memo);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select memo from scheduled_transfers where scheduled_transfer_id = ?",
+                String.class,
+                id))
+        .isEqualTo(injection);
+
+    for (String field : List.of("fromAccountNumber", "toAccountNumber")) {
+      Map<String, Object> body = once("1000", "2027-03-03");
+      body.put(field, "' or '1'='1");
+      assertThat(register(body).getStatus()).as(field).isIn(400, 404);
+    }
+    assertThat(mine()).isEqualTo(1);
+    assertThat(balance(from)).isEqualByComparingTo("100000.00");
+  }
+
+  @Test
   void 다섯_번_틀리면_취소되고_맞는_번호도_거절한다() throws Exception {
     MockHttpServletResponse pending = register(once(OVER_TEN_MILLION, "2027-03-03"));
     Long id = id(pending);

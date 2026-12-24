@@ -291,6 +291,27 @@ class TransactionHistoryServiceIntegrationTest {
   }
 
   @Test
+  void 내_계좌끼리_이체는_보낸_계좌에_출금_받은_계좌에_입금으로_보인다() {
+    Account a = saveAccount(new BigDecimal("10000.00"));
+    Account b = saveAccount(a.getCustomerId(), BigDecimal.ZERO);
+    transfer(a, b, "3000.00");
+    creditApplier.applyForAccount(b.getAccountId());
+
+    assertThat(historyOf(a).content())
+        .extracting(
+            TransactionSummaryResponse::direction,
+            TransactionSummaryResponse::counterpartyAccountNumber,
+            summary -> summary.balanceAfter().toPlainString())
+        .containsExactly(tuple(TransactionDirection.OUT, b.getAccountNumber(), "7000.00"));
+    assertThat(historyOf(b).content())
+        .extracting(
+            TransactionSummaryResponse::direction,
+            TransactionSummaryResponse::counterpartyAccountNumber,
+            summary -> summary.balanceAfter().toPlainString())
+        .containsExactly(tuple(TransactionDirection.IN, a.getAccountNumber(), "3000.00"));
+  }
+
+  @Test
   void 이자와_만기_원금은_상대방_없는_입금이다() {
     Account a = saveAccount(new BigDecimal("0.00"));
     for (TransactionType type :
@@ -441,7 +462,10 @@ class TransactionHistoryServiceIntegrationTest {
   }
 
   private Account saveAccount(BigDecimal balance) {
-    Long customerId = saveCustomer();
+    return saveAccount(saveCustomer(), balance);
+  }
+
+  private Account saveAccount(Long customerId, BigDecimal balance) {
     Account account =
         new Account(
             "110-" + UUID.randomUUID().toString().substring(0, 9),

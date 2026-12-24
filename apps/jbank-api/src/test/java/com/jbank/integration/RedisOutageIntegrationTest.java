@@ -52,11 +52,24 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
     Session session = loginCustomer(customer);
     String senderNumber = saveAccount(customer.getCustomerId(), "0.00").getAccountNumber();
     String receiverNumber = saveAccount(customer.getCustomerId(), "0.00").getAccountNumber();
+    MockHttpServletResponse pending =
+        send(withSession(post("/api/v1/scheduled-transfers"), session)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .content(json(schedule(senderNumber, receiverNumber, "10000000.01"))))
+            .join();
+    assertThat(pending.getStatus()).isEqualTo(202);
+    String pendingId =
+        objectMapper
+            .readTree(pending.getContentAsByteArray())
+            .at("/data/scheduledTransferId")
+            .asText();
     long customers = customerRepository.count();
     pause();
     try {
       List<CompletableFuture<MockHttpServletResponse>> responses =
-          requests(session, senderNumber, receiverNumber).stream().map(this::send).toList();
+          requests(session, senderNumber, receiverNumber, pendingId).stream()
+              .map(this::send)
+              .toList();
       for (CompletableFuture<MockHttpServletResponse> future : responses) {
         MockHttpServletResponse response = future.join();
         assertThat(response.getStatus()).isEqualTo(503);
@@ -68,14 +81,17 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
     assertThat(customerRepository.count()).isEqualTo(customers);
     assertThat(
             jdbcTemplate.queryForObject(
-                "select count(*) from scheduled_transfers where customer_id = ?",
-                Long.class,
+                "select string_agg(scheduled_transfer_id || ' ' || status, ',')"
+                    + " from scheduled_transfers where customer_id = ?",
+                String.class,
                 customer.getCustomerId()))
-        .isZero();
+        .as("새 예약은 없고, 인증을 기다리던 예약은 그대로 남는다")
+        .isEqualTo(pendingId + " PENDING_OTP");
   }
 
   private List<MockHttpServletRequestBuilder> requests(
-      Session session, String senderNumber, String receiverNumber) throws Exception {
+      Session session, String senderNumber, String receiverNumber, String pendingId)
+      throws Exception {
     Map<String, String> signup = new HashMap<>();
     signup.put("name", "정민성");
     signup.put("loginId", "outage01");
@@ -91,23 +107,28 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
             .content(json(Map.of("accountNumber", receiverNumber))),
         withSession(post("/api/v1/scheduled-transfers"), session)
             .header("Idempotency-Key", UUID.randomUUID().toString())
-            .content(
-                json(
-                    Map.of(
-                        "fromAccountNumber",
-                        senderNumber,
-                        "toAccountNumber",
-                        receiverNumber,
-                        "amount",
-                        "1000",
-                        "repeatType",
-                        "ONCE",
-                        "startDate",
-                        LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(2)))),
+            .content(json(schedule(senderNumber, receiverNumber, "1000"))),
+        withSession(
+                post("/api/v1/scheduled-transfers/" + pendingId + "/otp-verifications"), session)
+            .content(json(Map.of("otpCode", "123456"))),
         post(verifications).content(json(Map.of("phone", "01012345678"))),
         post(verifications + "/" + UUID.randomUUID() + "/confirm")
             .content(json(Map.of("otpCode", "123456"))),
         post("/api/v1/customers").content(json(signup)));
+  }
+
+  private static Map<String, Object> schedule(String from, String to, String amount) {
+    return Map.of(
+        "fromAccountNumber",
+        from,
+        "toAccountNumber",
+        to,
+        "amount",
+        amount,
+        "repeatType",
+        "ONCE",
+        "startDate",
+        LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(2));
   }
 
   private CompletableFuture<MockHttpServletResponse> send(MockHttpServletRequestBuilder request) {
