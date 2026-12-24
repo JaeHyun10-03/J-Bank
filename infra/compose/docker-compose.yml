@@ -53,6 +53,8 @@ services:
       # 최초 운영자 계정. 비우면 만들지 않는다. 예: JBANK_OPERATOR_LOGIN_ID=... JBANK_OPERATOR_PASSWORD=... docker compose ... up
       JBANK_OPERATOR_LOGIN_ID: ${JBANK_OPERATOR_LOGIN_ID:-}
       JBANK_OPERATOR_PASSWORD: ${JBANK_OPERATOR_PASSWORD:-}
+      # 이체 인증번호를 화면에 보여준다(데모 전용). 끄면 문자를 보내지 않으므로 고액 이체를 끝낼 수 없다.
+      JBANK_TRANSFER_OTP_DEMO_EXPOSE: ${JBANK_TRANSFER_OTP_DEMO_EXPOSE:-false}
     depends_on:
       postgres:
         condition: service_healthy

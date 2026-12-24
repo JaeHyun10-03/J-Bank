@@ -37,6 +37,8 @@ public class TransferService {
   private final ApplicationEventPublisher eventPublisher;
   private final OtpService otpService;
   private final BigDecimal otpThresholdAmount;
+  // 문자를 보내지 않는 데모에서 인증번호를 화면에 보여주려고 켠다. 켜면 2차 인증의 보안 효과가 없으므로 기본은 꺼짐이다.
+  private final boolean otpDemoExpose;
   private final TransferLockStrategy lockStrategy;
 
   public TransferService(
@@ -48,6 +50,7 @@ public class TransferService {
       ApplicationEventPublisher eventPublisher,
       OtpService otpService,
       @Value("${jbank.transfer.otp.threshold-amount:10000000}") BigDecimal otpThresholdAmount,
+      @Value("${jbank.transfer.otp.demo-expose:false}") boolean otpDemoExpose,
       TransferLockStrategy lockStrategy) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
@@ -57,6 +60,7 @@ public class TransferService {
     this.eventPublisher = eventPublisher;
     this.otpService = otpService;
     this.otpThresholdAmount = otpThresholdAmount;
+    this.otpDemoExpose = otpDemoExpose;
     this.lockStrategy = lockStrategy;
   }
 
@@ -133,8 +137,9 @@ public class TransferService {
       // 금액을 지급정지로 잡아두지 않으면 같은 잔액으로 여러 건의 대기 거래를 만들 수 있다.
       from.hold(amount);
       transaction.markPendingOtp();
-      otpService.issue(transaction.getTransactionId());
-      return toResponse(transaction, from.getCurrentBalanceCache());
+      String code = otpService.issue(transaction.getTransactionId());
+      TransferResponse response = toResponse(transaction, from.getCurrentBalanceCache());
+      return otpDemoExpose ? response.withDemoOtpCode(code) : response;
     }
 
     executeTransfer(transaction, from, to);

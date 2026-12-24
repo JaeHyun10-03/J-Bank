@@ -38,6 +38,8 @@ jbank:
       threshold-amount: 10000000
       expiry-minutes: 3
       max-attempts: 5
+      # 실제 문자를 보내지 않는 데모에서 인증번호를 이체 응답에 넣는다. 켜면 2차 인증의 보안 효과가 없다.
+      demo-expose: ${JBANK_TRANSFER_OTP_DEMO_EXPOSE:false}
       cleanup:
         poll-interval-ms: 60000
     # 이체의 수신 측 반영 워커(ADR 0012). 코드 기본값은 꺼짐이라 테스트·배치에서는 켜지 않는다.
