@@ -1,5 +1,126 @@
 # 검토 결과
 
+## 검토 범위
+
+시작 커밋 80543b0부터 faa1ede까지의 변경 전체. 결과 검증은 2회 받았다(1회차 수정 필요, 2회차 통과 권고).
+
+## 독립 검증 결과
+
+2회차. 대상 snapshot: 6dff000d3f71bbaeb31e5fa18a68e88ebd0ea4ddecbb8c5f697ecdfba0831548, 증거 verify-002. 아래는 verifier의 응답 원문이다(제목 단계만 낮췄다).
+
+### 결과 리뷰 2/3회차(재리뷰): core-defect-fixes
+
+- 대상 snapshot: `6dff000d3f71bbaeb31e5fa18a68e88ebd0ea4ddecbb8c5f697ecdfba0831548`
+  - 증거는 verify-002, HEAD `faa1ededeb67ca872deab6b30d5d7aee140d82c3`, dirty=false, 검사 중 변경 없음. 지문은 다시 계산하지 않았다.
+- **판정: 통과 권고** (차단 0, 중요 0, 새 개선 3)
+- M-1은 해소됐다. 고친 코드와 verify-002가 남긴 TRACE 로그 원문을 모두 확인했다.
+- 읽기만 했고 테스트·앱은 실행하지 않았다.
+
+#### 1회차 지적별 해소 여부
+
+경로 앞부분은 `/home/user/J-Bank/`이다.
+
+| 지적 | 결과 | 직접 확인한 근거 |
+| --- | --- | --- |
+| M-1 | **해소** | 아래 상세 |
+| S-1 | 해소 | `RoleAccessIntegrationTest.java` 394-401(해지·출금), 154-180(EDD·OTP 검증). 운영자 토큰을 두 쿠키에 각각 넣고 고객 CSRF까지 맞춰도 401이고, 8개 표가 변하지 않는다. 고객 성공도 확인해 권한 때문에 거절됐음을 알 수 있다 |
+| S-2 | 해소 | `logs/contract-and-secrets.txt`: 계약 차이 0줄, OTP 값 0건, 운영자 비밀번호 0건. "가린 응답 0건"의 이유는 progress.md 49행에 있다. 요약만 있고 실행 명령은 없다(N-3) |
+| S-3 | 해소 | `app/page.tsx` 45-54, `app/menu/settings/page.tsx` 26-35. `finally`라서 로그아웃 요청이 실패해도 비운다. 세션 만료는 `window.location` 이동이라 메모리 상태가 사라진다 |
+| S-4 | 해소 | progress.md 51행에 대체 시험을 기록했다 |
+| S-5 | 해소 | `logs/e2e.txt`와 `logs/check-screens.txt` 1행에 커밋·시각·버전이 있다. 14건과 23건 통과 |
+| S-6 | 그대로 둠(타당) | 고객 로그아웃과 같은 생성 방식의 한계이며 개선 항목이다 |
+| S-7 | 해소 | `OpenApiConfig.java` 65-67과 `openapi.yaml` 29-31의 문구가 같다 |
+| S-8 | 해소 | `docs/07` 192·240행, `docs/10` 256행, `docs/roadmap/W4.md` 10행 |
+
+##### M-1 상세
+
+- **수정**: `OperatorLoginRequest.java` 10-14가 비밀번호를, `OperatorLoginResponse.java` 8-18이 `csrfToken`을 가린다.
+- **시험이 결함을 잡는 구조인가: 그렇다.** `TransferDemoOtpIntegrationTest.java` 79-91은 TRACE에서 실제로 로그인한다. 요청·응답 본문이 찍혔는지 먼저 확인한 뒤 값이 없는지 본다. record 기본 `toString`이면 같은 줄에 비밀번호가 나와 실패한다.
+- **실제 로그**: `TEST-com.jbank.integration.TransferDemoOtpIntegrationTest.xml` 254·255행은 `password=***`, 261행은 `csrfToken=***`이다.
+- **다른 경로**: 운영자 로그인 요청의 로그 전체(250-261행)를 읽었다. Security·MVC·Redisson 어디에도 비밀번호, CSRF 값, 운영자 토큰이 없다. 이 파일에 남은 평문 6줄은 모두 고객 `LoginRequest`다.
+- "수정 전 코드에서 실패했다"는 progress.md의 서술뿐이고 로그는 없다. 다만 구조상 실패하는 것이 맞다.
+
+#### 회귀 확인
+
+- verify-001과 verify-002의 `changes.txt`를 파일별로 비교했다. 달라진 것은 운영자 DTO 2개, `OpenApiConfig`, 프론트 로그아웃 2곳, 시험 3개, 계약, 문서 3개뿐이다. 권한·배치·상품·계좌·이체 코드는 변경 줄 수가 같다.
+- 백엔드 XML을 직접 더해 **356건, 실패·오류·건너뜀 0건**이다(1회차 354건 + 새 시험 2건).
+- Jest 41건, 하네스 37건, 빌드 성공을 로그에서 확인했다. `checks.json`의 명령은 모두 실제 검사다.
+
+#### REQ별 최종 판정
+
+이번에 원본을 다시 읽은 것은 REQ-01·02·03·07·08의 핵심 코드다. 나머지는 1회차 판정, 변경 없음, 시험 재통과를 근거로 유지한다. 구현 경로는 `apps/jbank-api/src/main/java/com/jbank/` 기준이다.
+
+| REQ | 판정 | 구현 | 시험 증거(verify-002) |
+| --- | --- | --- | --- |
+| 01 | 충족 | `auth/service/OperatorAuthService` 50-102, `auth/controller/OperatorAuthController` 42-64 | `OperatorAuthIntegrationTest` 14건 |
+| 02 | 충족 | `auth/config/OperatorSecurityConfig` 30-62, `SecurityConfig` 66-67 | `RoleAccessIntegrationTest` 15건 |
+| 03 | 충족 | `auth/jwt/JwtTokenProvider` 84-97, `SecurityConfig` 70-71 | `RoleAccessIntegrationTest`(빈칸 보완), `JwtTokenProviderTest` 7건 |
+| 04 | 충족 | `auth/service/OperatorBootstrap` | `OperatorBootstrapTest` 15건 |
+| 05 | 충족 | `account/service/AccountService`, `support/audit/AuditLogListener` | `RoleAccessIntegrationTest` 311-340 |
+| 06 | 충족 | `customer/controller/CustomerController`, `customer/service/CustomerService` | `RoleAccessIntegrationTest` 342-369 |
+| 07 | 충족 | `batch/interest/MaturedContractInterestItemWriter` 57-115 | `InterestMaturityJobIntegrationTest` 11건, Jest "만기 원금" |
+| 08 | 충족 | 같은 파일 58-71(잠근 뒤 상태 확인) | 같은 시험 |
+| 09 | 충족 | `product/service/ProductService` 71, `AccountService` 155-156, V20 | `SubscribeCloseRaceScenarioTest` 4건, `AccountServiceIntegrationTest` 18건, e2e 해지 거절 |
+| 10 | 충족 | `apps/frontend/app/accounts/[accountId]/transfer/page.tsx` | Jest 2건, e2e 이체 |
+| 11 | 충족 | `transfer/service/OtpService` 41, `TransferResponse`·`OtpVerificationRequest`의 `toString` | `OtpServiceTest` 6건, `TransferDemoOtpIntegrationTest` 3건 |
+| 12 | 충족 | `transfer/service/TransferService`, `application.yml` 42(기본 false), 프론트 `otp/page.tsx` 147-149 | `TransferDemoOtpIntegrationTest`, Jest 3건, e2e |
+
+- 1회차에 미충족이던 SEC-05·OPS-03의 비밀 로그 부분이 충족으로 바뀌었다.
+- 완료 기준 1~6을 모두 충족한다. 계획의 적용 제외 항목은 이번 변경 뒤에도 타당하다.
+
+#### 새 지적 (모두 개선, 완료를 막지 않음)
+
+- **N-1 시험의 검사 범위**: `TransferDemoOtpIntegrationTest.java` 87-90은 `OperatorLogin`이 들어간 줄만 본다. 나중에 원본 JSON 본문이나 헤더를 찍는 로그가 생기면 놓친다. 고객과 운영자가 같은 시험 비밀번호를 써서 생긴 제한이다. 운영자만 다른 비밀번호를 쓰면 출력 전체를 검사할 수 있다. 현재 로그에는 누출이 없다.
+- **N-2 홈 로그아웃 시험 없음**: `transfer.test.tsx` 139-150은 설정 화면만 확인한다. 홈(`app/page.tsx` 51)의 비우기는 코드로만 확인했다.
+- **N-3 기록 보완**: `logs/contract-and-secrets.txt`에 비교·검색 명령이 없다. 고객 `LoginRequest`와 가입 요청의 DEBUG 평문 로그는 progress.md 57행에만 있고 개발일지 "남긴 것"에는 없다. 실제 비밀번호가 남는 결함이므로 후속 작업으로 꼭 등록하길 권한다.
+
+고객 `LoginRequest` 문제를 범위 밖으로 둔 것은 타당하다. 기존 결함이고, 명세 144행의 대상은 OTP와 운영자 비밀번호다.
+
+#### 확인하지 못한 범위
+
+- 테스트·e2e·화면 확인의 실제 실행. e2e 기록 시각(06:11:25Z)은 커밋 `1b40e4c`의 시각과 같고, 다음 커밋까지 46초다. 파일 수정 순서(커밋 → e2e → 화면 캡처 → 비교 기록)는 재실행과 맞지만, 새 DB 조건은 기록으로만 확인했다.
+- 커밋별 diff와 본문(attribution 문구 유무 포함), 커밋마다 테스트가 통과했는지
+- 떠 있는 API와 계약의 비교 원본, e2e 때의 백엔드 로그 원본
+- 운영 DB·운영 `.env`, 사용자 승인 원문
+
+**최종: 통과 권고함.**
+
+## 요구사항별 검증
+
+구현 경로는 따로 적지 않으면 `apps/jbank-api/src/main/java/com/jbank/` 기준이다.
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `auth/service/OperatorAuthService` 50-102, `auth/controller/OperatorAuthController` 42-64 | `OperatorAuthIntegrationTest` 14건 | 통과 |
+| REQ-02 | `auth/config/OperatorSecurityConfig` 30-62, `SecurityConfig` 66-67 | `RoleAccessIntegrationTest` 15건 | 통과 |
+| REQ-03 | `auth/jwt/JwtTokenProvider` 84-97, `SecurityConfig` 70-71 | `RoleAccessIntegrationTest`(빈칸 보완), `JwtTokenProviderTest` 7건 | 통과 |
+| REQ-04 | `auth/service/OperatorBootstrap` | `OperatorBootstrapTest` 15건 | 통과 |
+| REQ-05 | `account/service/AccountService`, `support/audit/AuditLogListener` | `RoleAccessIntegrationTest` 311-340 | 통과 |
+| REQ-06 | `customer/controller/CustomerController`, `customer/service/CustomerService` | `RoleAccessIntegrationTest` 342-369 | 통과 |
+| REQ-07 | `batch/interest/MaturedContractInterestItemWriter` 57-115 | `InterestMaturityJobIntegrationTest` 11건, Jest "만기 원금" | 통과 |
+| REQ-08 | 같은 파일 58-71(잠근 뒤 상태 확인) | 같은 시험 | 통과 |
+| REQ-09 | `product/service/ProductService` 71, `AccountService` 155-156, V20 | `SubscribeCloseRaceScenarioTest` 4건, `AccountServiceIntegrationTest` 18건, e2e 해지 거절 | 통과 |
+| REQ-10 | `apps/frontend/app/accounts/[accountId]/transfer/page.tsx` | Jest 2건, e2e 이체 | 통과 |
+| REQ-11 | `transfer/service/OtpService` 41, `TransferResponse`·`OtpVerificationRequest`의 `toString` | `OtpServiceTest` 6건, `TransferDemoOtpIntegrationTest` 3건 | 통과 |
+| REQ-12 | `transfer/service/TransferService`, `application.yml` 42(기본 false), 프론트 `otp/page.tsx` 147-149 | `TransferDemoOtpIntegrationTest`, Jest 3건, e2e | 통과 |
+
+## 지적별 처리
+
+- 1회차 중요 M-1과 개선 S-1~S-8: progress.md의 "결과 검증 1회차 처리" 표. S-6만 그대로 두었다.
+- 2회차 개선 N-1(로그 시험의 검사 범위), N-2(홈 로그아웃 시험), N-3(비교 명령 기록): 완료를 막지 않아 남긴다. 고객 로그인·가입 요청의 비밀번호 로그는 후속 작업으로 제안했다.
+
+## 성능 테스트 확인
+
+계획에서 생략하기로 했고 이유는 task.md에 있다. 새 조회는 부분 인덱스(V20)를 쓴다.
+
+## 판정과 이유
+
+통과. 차단·중요 지적이 남지 않았고 필수 검사가 모두 통과했다. verifier는 코드와 기록을 읽었고 시험을 다시 실행하지는 않았다.
+
+## 확인하지 못한 부분
+
+운영 DB와 운영 `.env`. 만기 원금 미지급 계약 조회 SQL은 로컬에서만 실행했다.
+
 ## 1회차 (수정 필요)
 
 대상 snapshot: f809dcd7a9631b8c5989ed4bb82cfa31ecd350df9087856725968531e4f5c3ea, 증거 verify-001. 아래는 verifier의 응답 원문이다(제목 단계만 낮췄다).

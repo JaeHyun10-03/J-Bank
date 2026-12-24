@@ -1,6 +1,6 @@
 {
-  "verdict": "fail",
-  "snapshot": "f809dcd7a9631b8c5989ed4bb82cfa31ecd350df9087856725968531e4f5c3ea",
-  "report_hash": "948ecab859e677eca1e42b743285a3035643da6d56372c305b2262aecfd9264f",
-  "verification": "verify-001/checks.json"
+  "verdict": "pass",
+  "snapshot": "6dff000d3f71bbaeb31e5fa18a68e88ebd0ea4ddecbb8c5f697ecdfba0831548",
+  "report_hash": "31b33a2f515429edc7d86768dc574c7d8c97ad9dd5e83c793e7e8508a9afd4b0",
+  "verification": "verify-002/checks.json"
 }

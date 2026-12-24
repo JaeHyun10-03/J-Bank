@@ -12,6 +12,8 @@ M	apps/frontend/app/accounts/[accountId]/transactions/page.tsx
 M	apps/frontend/app/accounts/[accountId]/transfer/confirm/page.tsx
 M	apps/frontend/app/accounts/[accountId]/transfer/otp/page.tsx
 M	apps/frontend/app/accounts/[accountId]/transfer/page.tsx
+M	apps/frontend/app/menu/settings/page.tsx
+M	apps/frontend/app/page.tsx
 M	apps/frontend/e2e/account-close.spec.ts
 M	apps/frontend/e2e/helpers.ts
 M	apps/frontend/e2e/product-subscribe.spec.ts
@@ -47,6 +49,7 @@ M	apps/jbank-api/src/main/java/com/jbank/batch/interest/MaturedContractInterestI
 M	apps/jbank-api/src/main/java/com/jbank/common/event/AccountStatusChangedEvent.java
 M	apps/jbank-api/src/main/java/com/jbank/customer/controller/CustomerController.java
 M	apps/jbank-api/src/main/java/com/jbank/customer/service/CustomerService.java
+M	apps/jbank-api/src/main/java/com/jbank/global/config/OpenApiConfig.java
 M	apps/jbank-api/src/main/java/com/jbank/global/exception/ErrorCode.java
 M	apps/jbank-api/src/main/java/com/jbank/product/service/ProductService.java
 M	apps/jbank-api/src/main/java/com/jbank/support/audit/AuditLogListener.java
@@ -83,22 +86,27 @@ M	docs/02_J-Bank_ERD.md
 M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
 M	"docs/04_J-Bank_\355\231\224\353\251\264\355\224\214\353\241\234\354\232\260\354\260\250\355\212\270.md"
 M	"docs/05_J-Bank_\355\224\204\353\241\240\355\212\270\354\227\224\353\223\234\352\270\260\354\210\240\354\212\244\355\203\235.md"
+M	"docs/07_J-Bank_\352\265\254\355\230\204\352\263\204\355\232\215.md"
+M	"docs/10_J-Bank_\355\217\264\353\215\224\352\265\254\354\241\260.md"
 M	"docs/11_J-Bank_\354\225\214\353\240\244\354\247\204\355\225\234\352\263\204\354\231\200\352\260\234\354\204\240\352\263\274\354\240\234.md"
 M	docs/README.md
 A	docs/adr/0016-operator-account.md
 A	"docs/devlog/2026-12-24_\355\225\265\354\213\254\352\262\260\355\225\250\354\210\230\354\240\225.md"
 M	docs/devlog/README.md
+M	docs/roadmap/W4.md
 M	infra/compose/.env.example
 M	infra/compose/docker-compose.yml
 
 # 작업 시작 HEAD부터 현재 파일까지의 통계
- apps/frontend/__tests__/transfer.test.tsx          | 171 ++++++++
+ apps/frontend/__tests__/transfer.test.tsx          | 185 ++++++++
  .../app/accounts/[accountId]/close/page.tsx        |   2 +-
  .../app/accounts/[accountId]/pull/page.tsx         |   1 +
  .../app/accounts/[accountId]/transactions/page.tsx |   1 +
  .../accounts/[accountId]/transfer/confirm/page.tsx |   2 +
  .../app/accounts/[accountId]/transfer/otp/page.tsx |  12 +-
- .../app/accounts/[accountId]/transfer/page.tsx     | 326 +++------------
+ .../app/accounts/[accountId]/transfer/page.tsx     | 326 ++------------
+ apps/frontend/app/menu/settings/page.tsx           |   5 +
+ apps/frontend/app/page.tsx                         |   5 +
  apps/frontend/e2e/account-close.spec.ts            |  25 ++
  apps/frontend/e2e/helpers.ts                       |  26 +-
  apps/frontend/e2e/product-subscribe.spec.ts        |  14 +-
@@ -117,12 +125,12 @@ M	infra/compose/docker-compose.yml
  .../java/com/jbank/auth/config/SecurityConfig.java |  10 +-
  .../java/com/jbank/auth/config/WebMvcConfig.java   |   1 +
  .../auth/controller/OperatorAuthController.java    |  65 +++
- .../main/java/com/jbank/auth/domain/Operator.java  |  73 ++++
+ .../main/java/com/jbank/auth/domain/Operator.java  |  73 +++
  .../java/com/jbank/auth/domain/OperatorStatus.java |   6 +
- .../com/jbank/auth/dto/OperatorLoginRequest.java   |   8 +
- .../com/jbank/auth/dto/OperatorLoginResponse.java  |   6 +
+ .../com/jbank/auth/dto/OperatorLoginRequest.java   |  15 +
+ .../com/jbank/auth/dto/OperatorLoginResponse.java  |  19 +
  .../java/com/jbank/auth/jwt/AuthCookieFactory.java |  20 +-
- .../java/com/jbank/auth/jwt/JwtTokenProvider.java  |  46 ++-
+ .../java/com/jbank/auth/jwt/JwtTokenProvider.java  |  46 +-
  .../jbank/auth/repository/OperatorRepository.java  |  30 ++
  .../jbank/auth/service/LoginAttemptService.java    |  39 +-
  .../com/jbank/auth/service/OperatorAuthResult.java |   6 +
@@ -130,10 +138,11 @@ M	infra/compose/docker-compose.yml
  .../com/jbank/auth/service/OperatorBootstrap.java  |  81 ++++
  .../batch/interest/InterestMaturityJobConfig.java  |   2 +-
  .../batch/interest/MaturedContractInterest.java    |   2 +-
- .../MaturedContractInterestItemWriter.java         |  69 +++-
+ .../MaturedContractInterestItemWriter.java         |  69 ++-
  .../common/event/AccountStatusChangedEvent.java    |   9 +-
  .../customer/controller/CustomerController.java    |  16 +-
  .../jbank/customer/service/CustomerService.java    |   4 +-
+ .../com/jbank/global/config/OpenApiConfig.java     |   4 +
  .../java/com/jbank/global/exception/ErrorCode.java |   1 +
  .../com/jbank/product/service/ProductService.java  |   5 +-
  .../com/jbank/support/audit/AuditLogListener.java  |   4 +-
@@ -154,28 +163,31 @@ M	infra/compose/docker-compose.yml
  .../integration/AbstractRoleIntegrationTest.java   | 181 ++++++++
  .../integration/AccountServiceIntegrationTest.java |  52 ++-
  .../InterestMaturityJobIntegrationTest.java        | 175 +++++++-
- .../integration/OperatorAuthIntegrationTest.java   | 194 +++++++++
+ .../integration/OperatorAuthIntegrationTest.java   | 194 ++++++++
  .../jbank/integration/OperatorBootstrapTest.java   | 203 +++++++++
  .../OperatorMigrationIntegrationTest.java          |  89 ++++
- .../integration/RoleAccessIntegrationTest.java     | 454 +++++++++++++++++++++
- .../TransferDemoOtpIntegrationTest.java            | 117 ++++++
+ .../integration/RoleAccessIntegrationTest.java     | 490 +++++++++++++++++++++
+ .../TransferDemoOtpIntegrationTest.java            | 131 ++++++
  .../TransferServiceIntegrationTest.java            |   2 +
  .../audit/controller/AuditLogControllerTest.java   |  14 +-
  .../com/jbank/testsupport/AuthPostProcessors.java  |  21 +-
  .../controller/TransferControllerTest.java         |   3 +-
  .../com/jbank/transfer/service/OtpServiceTest.java |  27 ++
- contracts/openapi/openapi.yaml                     |  92 ++++-
+ contracts/openapi/openapi.yaml                     |  96 +++-
  ...225\255\353\252\205\354\204\270\354\204\234.md" |   8 +-
  docs/02_J-Bank_ERD.md                              |  29 +-
  "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |  45 +-
  ...241\234\354\232\260\354\260\250\355\212\270.md" |   7 +-
  ...270\260\354\210\240\354\212\244\355\203\235.md" |   2 +
+ ...265\254\355\230\204\352\263\204\355\232\215.md" |   4 +-
+ ...217\264\353\215\224\352\265\254\354\241\260.md" |   2 +-
  ...260\234\354\204\240\352\263\274\354\240\234.md" |  13 +-
  docs/README.md                                     |   2 +-
  docs/adr/0016-operator-account.md                  |  40 ++
  ...262\260\355\225\250\354\210\230\354\240\225.md" |  60 +++
  docs/devlog/README.md                              |   1 +
+ docs/roadmap/W4.md                                 |   2 +-
  infra/compose/.env.example                         |   6 +
  infra/compose/docker-compose.yml                   |   5 +
- 85 files changed, 3374 insertions(+), 437 deletions(-)
+ 91 files changed, 3480 insertions(+), 441 deletions(-)
 
