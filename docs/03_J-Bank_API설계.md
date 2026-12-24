@@ -313,7 +313,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 |---|---|---|
 | AUTH_004_OTP_MISMATCH | 400 | 입력한 OTP가 발급된 값과 다름 |
 | AUTH_005_OTP_EXPIRED | 410 | OTP 유효시간(3분) 경과 |
-| TXN_005_TRANSACTION_NOT_PENDING | 409 | 이미 완료되었거나 만료되어 취소된 거래 |
+| TXN_005_TRANSACTION_NOT_PENDING | 409 | 이미 완료되었거나 만료되어 취소된 거래, 또는 맞는 번호를 이미 받아 처리 중인 거래 |
 
 검증에 성공하면 대기 중이던 지급정지 금액이 실제 출금으로 확정된다. 실패 횟수가 한도를 넘거나 유효시간이 지나면 거래가 취소되고 지급정지가 해제된다. 지급정지 금액의 정의는 ERD 문서 2.2절에 있다.
 
@@ -734,7 +734,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 |---|---|---|
 | AUTH_004_OTP_MISMATCH | 400 | 번호가 다름. 5번째도 같은 코드이지만 예약은 취소되고, 다음 요청부터 409다 |
 | AUTH_005_OTP_EXPIRED | 410 | 3분이 지났고 아직 정리되기 전 |
-| TXN_005_TRANSACTION_NOT_PENDING | 409 | 이미 시작됐거나 취소된 예약 |
+| TXN_005_TRANSACTION_NOT_PENDING | 409 | 이미 시작됐거나 취소된 예약, 또는 맞는 번호를 이미 받아 처리 중인 예약 |
 
 ### API-031 예약 조회
 
