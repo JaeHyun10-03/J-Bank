@@ -8,7 +8,7 @@ const VARIANTS = {
 } as const;
 
 const BASE =
-  "flex min-h-[56px] w-full items-center justify-center rounded-control px-[20px] py-[8px] text-center text-lg font-semibold transition-colors";
+  "flex min-h-[56px] w-full items-center justify-center break-keep rounded-control px-[12px] py-[8px] text-center text-lg font-semibold transition-colors";
 
 type Common = {
   variant?: keyof typeof VARIANTS;

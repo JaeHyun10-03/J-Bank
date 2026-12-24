@@ -45,7 +45,8 @@ export function AmountForm({
   const value = Number(amount);
   const over = typeof limit === "number" && value > limit;
   const ready = value >= Math.max(min, 1) && !over && limit !== null && !submitting;
-  const ceiling = typeof limit === "number" ? limit : MAX_AMOUNT;
+  // 화면은 원 단위로만 다룬다. 이자처럼 원 아래가 남은 잔액은 버린다.
+  const ceiling = typeof limit === "number" ? Math.floor(limit) : MAX_AMOUNT;
 
   return (
     <div className="flex w-full flex-1 flex-col">
@@ -70,7 +71,7 @@ export function AmountForm({
               </Chip>
             ))}
             {typeof limit === "number" ? (
-              <Chip onClick={() => onChange(String(limit))}>전액</Chip>
+              <Chip onClick={() => onChange(String(ceiling))}>전액</Chip>
             ) : null}
           </div>
         ) : null}
