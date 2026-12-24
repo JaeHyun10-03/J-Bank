@@ -59,15 +59,15 @@ public class OpenApiConfig {
                     **3. 상태를 바꾸는 요청에는 `X-CSRF-TOKEN` 헤더가 필요합니다.**
                     POST·PATCH·DELETE 요청은 `X-CSRF-TOKEN` 헤더 값이 `XSRF-TOKEN` 쿠키 값과 같아야 합니다.
                     이 값은 로그인·재발급 응답 본문의 `csrfToken`과 같고, 재발급하면 새 값으로 바뀝니다.
-                    예외는 로그인과 고객 등록(`POST /api/v1/customers`)입니다.
+                    예외는 로그인, 고객 등록(`POST /api/v1/customers`), 가입 휴대폰 인증(`/api/v1/customers/phone-verifications`)입니다.
                     맞지 않으면 403 `COMMON_007_CSRF_TOKEN_INVALID`입니다.
 
                     운영자 API(`/api/v1/admin/**`와 계좌 상태 변경)는 고객과 다른 쿠키를 씁니다.
                     `POST /api/v1/admin/auth/login`으로 로그인하고, `X-CSRF-TOKEN`에는
                     그 응답의 `csrfToken`(`OPERATOR-XSRF-TOKEN` 쿠키와 같은 값)을 넣습니다.
 
-                    **4. 이체·입금·출금은 `Idempotency-Key` 헤더가 필수입니다.**
-                    클라이언트가 만든 UUID를 넣습니다. 같은 키로 다시 보내면 처음 처리 결과를 돌려주고 두 번 처리하지 않습니다.
+                    **4. 이체·입금·출금·예약이체 등록은 `Idempotency-Key` 헤더가 필수입니다.**
+                    클라이언트가 만든 UUID를 넣습니다. UUID 형식이 아니면 400입니다. 같은 키로 다시 보내면 처음 처리 결과를 돌려주고 두 번 처리하지 않습니다.
 
                     **5. 금액은 문자열입니다.**
                     부동소수점 오차를 피하려고 `"10000.00"`처럼 문자열로 내려갑니다.
@@ -82,9 +82,10 @@ public class OpenApiConfig {
                     ```
 
                     **8. 이 화면에서 직접 호출하려면**
-                    1. `POST /api/v1/customers`로 고객을 등록하고(이미 있으면 생략) `POST /api/v1/auth/login`으로 로그인합니다. 브라우저가 쿠키를 저장합니다.
-                    2. 로그인 응답의 `data.csrfToken` 값을 오른쪽 위 **Authorize**의 `X-CSRF-TOKEN`에 넣습니다.
-                    3. 이후 요청에는 이 헤더가 자동으로 붙습니다.
+                    1. 고객이 없으면 먼저 등록합니다. `POST /api/v1/customers/phone-verifications`로 인증번호를 받고, `/{verificationId}/confirm`으로 확인한 뒤, 그 ID를 `phoneVerificationId`에 넣어 `POST /api/v1/customers`를 부릅니다. 문자는 보내지 않으며 데모 환경에서만 응답의 `demoOtpCode`로 번호를 알려 줍니다.
+                    2. `POST /api/v1/auth/login`으로 로그인합니다. 브라우저가 쿠키를 저장합니다.
+                    3. 로그인 응답의 `data.csrfToken` 값을 오른쪽 위 **Authorize**의 `X-CSRF-TOKEN`에 넣습니다.
+                    4. 이후 요청에는 이 헤더가 자동으로 붙습니다.
 
                     재발급(`/api/v1/auth/refresh`)한 뒤에는 새 `csrfToken`으로 다시 넣고, 페이지를 새로고침해도 다시 넣어야 합니다.
                     """));
