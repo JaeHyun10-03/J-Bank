@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { getApiError } from "@/lib/api-error";
 import { resolveDomainError } from "@/lib/domain-error-map";
+import { useAuthStore } from "@/lib/auth-store";
+import { myAccountsKey } from "@/lib/my-accounts";
 import { MobileScreen } from "@/components/mobile-screen";
 import { MobileNavBar } from "@/components/mobile-nav-bar";
 import { BottomSheet } from "@/components/bottom-sheet";
@@ -12,6 +15,8 @@ import { BottomSheet } from "@/components/bottom-sheet";
 export default function AccountClosePage() {
   const { accountId } = useParams<{ accountId: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const customerId = useAuthStore((state) => state.customerId);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
@@ -21,6 +26,8 @@ export default function AccountClosePage() {
     setErrorMessage(null);
     try {
       await apiClient.delete(`/accounts/${accountId}`);
+      // 갱신 예약(invalidate)만 하면 새 응답이 올 때까지 홈이 옛 목록으로 해지 계좌를 그린다. 아예 버린다.
+      queryClient.removeQueries({ queryKey: myAccountsKey(customerId) });
       setClosed(true);
     } catch (error) {
       setErrorMessage(resolveDomainError(getApiError(error)).message);
