@@ -42,7 +42,7 @@ const SCREENS = [
   { name: "로그인 아이디", path: "/login/id", controls: ["뒤로가기", "로그인ID", "비밀번호", "로그인", "회원가입"], bottom: "로그인", title: "로그인" },
   { name: "로그인 간편비밀번호", open: openPinLogin, controls: ["뒤로가기", "다른 방법으로 로그인", ...PIN_KEYS], title: "간편비밀번호" },
   { name: "로그인 잠김", open: openLocked, controls: ["로그인 화면으로"], bottom: "로그인 화면으로", title: "계정이 잠겼습니다" },
-  { name: "홈", auth: true, path: "/", controls: [/^입출금통장 계좌번호/, "계좌번호 복사", "가져오기", "이체하기", "?이체", "예약·자동이체", "내 가입상품", ...TABS] },
+  { name: "홈", auth: true, path: "/", controls: [/^입출금통장 계좌번호/, "?계좌번호 N원", "계좌번호 복사", "가져오기", "이체하기", "?이체", "예약·자동이체", "내 가입상품", ...TABS] },
   { name: "계좌개설", auth: true, path: "/accounts/open", controls: ["뒤로가기", "계좌 개설하기"], bottom: "계좌 개설하기", title: "계좌개설" },
   { name: "EDD", auth: true, path: "/signup/edd", controls: ["뒤로가기", "거래목적", "자금원천", "증빙자료 참조번호", "제출"], bottom: "제출", title: "추가 확인이 필요해요" },
   { name: "계좌상세", auth: true, path: (f) => `/accounts/${f.id}`, controls: ["뒤로가기", "거래내역", "입금", "출금", "이체", "계좌해지"] },
