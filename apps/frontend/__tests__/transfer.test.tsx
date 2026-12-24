@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AxiosError, type AxiosResponse } from "axios";
 import type { ReactElement } from "react";
 import AccountClosePage from "@/app/accounts/[accountId]/close/page";
 import TransactionsPage from "@/app/accounts/[accountId]/transactions/page";
@@ -11,6 +10,7 @@ import TransferInputPage from "@/app/accounts/[accountId]/transfer/page";
 import MenuPage from "@/app/menu/page";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { apiError, fakeAccount, networkError, ok } from "@/lib/test-support";
 import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
 
 const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -30,14 +30,6 @@ const remove = apiClient.delete as jest.Mock;
 function show(page: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
-}
-
-/** 서버가 돌려준 오류. getApiError는 axios 오류의 response.data.error를 읽는다. */
-function apiError(status: number, code: string) {
-  return new AxiosError("실패", undefined, undefined, undefined, {
-    status,
-    data: { success: false, error: { code, message: "서버 문구" } },
-  } as AxiosResponse);
 }
 
 function fillTransfer() {
@@ -93,6 +85,119 @@ describe("송금 입력", () => {
       recipientName: "이영희",
       amount: 10_000,
     });
+  });
+});
+
+describe("받는 계좌의 예금주", () => {
+  const input = () => screen.findByLabelText("받는 계좌번호");
+  const next = () => screen.getByRole("button", { name: "다음" }) as HTMLButtonElement;
+
+  it("늦게 온 이전 조회 응답이 새 계좌의 이름을 덮지 않는다", async () => {
+    let answerFirst: (value: unknown) => void = () => {};
+    post.mockImplementation((_url: string, { accountNumber }: { accountNumber: string }) =>
+      accountNumber === "110-000002-1"
+        ? new Promise((resolve) => (answerFirst = resolve))
+        : Promise.resolve(ok({ recipientName: "박지훈" })),
+    );
+    show(<TransferInputPage />);
+    await userEvent.type(await input(), "1100000021");
+    expect(next().disabled).toBe(true);
+    await userEvent.clear(await input());
+    await userEvent.type(await input(), "1100000039");
+    expect(await screen.findByText("박지훈")).toBeTruthy();
+
+    await act(async () => answerFirst(ok({ recipientName: "이서연" })));
+    expect(screen.queryByText("이서연")).toBeNull();
+    expect(screen.getByText("박지훈")).toBeTruthy();
+  });
+
+  it.each([
+    [404, "TXN_003_COUNTERPARTY_ACCOUNT_NOT_FOUND", /계좌번호를 다시 확인/, false],
+    [409, "TXN_004_COUNTERPARTY_ACCOUNT_INVALID", /상대 계좌를 이용할 수 없습니다/, false],
+    [429, "COMMON_008_TOO_MANY_REQUESTS", /잠시 후 다시/, true],
+    [503, "COMMON_009_SERVICE_UNAVAILABLE", /잠시 후 다시/, true],
+  ])("조회가 %s로 실패하면 넘어갈 수 없다", async (status, code, message, retryable) => {
+    post.mockRejectedValue(apiError(status, code));
+    show(<TransferInputPage />);
+    await userEvent.type(await input(), "1100000021");
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(next().disabled).toBe(true);
+    expect(!!screen.queryByRole("button", { name: "예금주 다시 확인하기" })).toBe(retryable);
+    // 스스로 다시 시도해 조회 횟수를 쓰지 않는다.
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("출금 계좌와 같은 번호는 조회하지 않고 막는다", async () => {
+    show(<TransferInputPage />);
+    await userEvent.type(await input(), "1100000014");
+    expect(screen.getByText(/동일한 계좌/)).toBeTruthy();
+    expect(next().disabled).toBe(true);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("최근 보낸 계좌를 고르면 번호를 채우고 예금주를 다시 조회한다", async () => {
+    get.mockImplementation(async (url: string) => {
+      if (url === "/transfers/recent-recipients") {
+        return ok([{ recipientName: "이서연", accountNumber: "110-000002-1" }]);
+      }
+      if (url.endsWith("/balance")) return ok({ availableBalance: "50000" });
+      if (url.endsWith("/accounts")) return ok({ content: [fakeAccount(1)] });
+      return ok({ accountId: "1", accountNumber: "110-000001-4" });
+    });
+    // 그 사이 해지됐다면 최근 목록의 이름만 믿고 넘어가면 안 된다.
+    post.mockRejectedValue(apiError(409, "TXN_004_COUNTERPARTY_ACCOUNT_INVALID"));
+    show(<TransferInputPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /^최근 보낸 계좌/ }));
+    expect(((await input()) as HTMLInputElement).value).toBe("110-000002-1");
+    expect(await screen.findByText(/상대 계좌를 이용할 수 없습니다/)).toBeTruthy();
+    expect(next().disabled).toBe(true);
+  });
+});
+
+describe("송금 확인", () => {
+  it("이름·계좌번호·출금 계좌·메모를 보여주고, 완료되면 받는 사람과 잔액을 보인다", async () => {
+    fillTransfer();
+    post.mockResolvedValueOnce(ok({ status: "COMPLETED", fromAccountBalanceAfter: "39000.00" }));
+    show(<TransferConfirmPage />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "이영희님에게11,000,000원을 보낼까요?",
+    );
+    expect(screen.getByText("110-000002-1")).toBeTruthy();
+    expect(screen.getByText("110-000001-4")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("받는 사람에게 보일 메모"), "점심");
+    await userEvent.dblClick(screen.getByRole("button", { name: "보내기" }));
+
+    expect(await screen.findByText(/보냈어요/)).toBeTruthy();
+    expect(screen.getByText("39,000원")).toBeTruthy();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1]).toMatchObject({ memo: "점심" });
+  });
+
+  it("응답이 끊기면 실패로 단정하지 않고, 다시 눌러도 같은 멱등키를 쓴다", async () => {
+    fillTransfer();
+    post.mockRejectedValueOnce(networkError());
+    show(<TransferConfirmPage />);
+    await userEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(await screen.findByText(/처리 결과를 확인하지 못했습니다/)).toBeTruthy();
+    post.mockResolvedValueOnce(ok({ status: "COMPLETED" }));
+    await userEvent.click(screen.getByRole("button", { name: "보내기" }));
+    await screen.findByText(/보냈어요/);
+    const [first, second] = post.mock.calls.map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(first).toBeTruthy();
+    expect(second).toBe(first);
+  });
+
+  it("내용을 바꾸면 새 멱등키를 쓴다", async () => {
+    fillTransfer();
+    post.mockRejectedValue(apiError(409, "TXN_001_INSUFFICIENT_BALANCE"));
+    show(<TransferConfirmPage />);
+    await userEvent.click(screen.getByRole("button", { name: "보내기" }));
+    await screen.findByText(/출금 가능 금액을 초과/);
+    await userEvent.type(screen.getByLabelText("받는 사람에게 보일 메모"), "다시");
+    await userEvent.click(screen.getByRole("button", { name: "보내기" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    const [first, second] = post.mock.calls.map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(second).not.toBe(first);
   });
 });
 
@@ -182,6 +287,17 @@ it("거래내역에서 만기 원금과 이자를 구분해 보여준다", async
   expect(await screen.findByText(/만기 원금/)).toBeTruthy();
   expect(screen.getByText(/^이자/)).toBeTruthy();
   expect(screen.queryByText(/MATURITY_PRINCIPAL/)).toBeNull();
+});
+
+it("진행 중인 예약이체가 있어 해지가 거절되면 예약 목록으로 가는 길을 보인다", async () => {
+  remove.mockRejectedValueOnce(apiError(409, "ACC_014_SCHEDULED_TRANSFER_EXISTS"));
+  show(<AccountClosePage />);
+  await userEvent.click(screen.getByRole("button", { name: "계좌해지" }));
+  await userEvent.click(screen.getByRole("button", { name: "해지할게요" }));
+  expect(await screen.findByText(/먼저 취소해주세요/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "예약·자동이체 보기" }).getAttribute("href")).toBe(
+    "/scheduled-transfers",
+  );
 });
 
 it("가입 중인 상품이 있어 해지가 거절되면 이유를 알리고 완료로 보이지 않는다", async () => {

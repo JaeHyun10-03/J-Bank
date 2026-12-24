@@ -1,0 +1,237 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import DetailPage from "@/app/scheduled-transfers/[scheduledTransferId]/page";
+import NewPage from "@/app/scheduled-transfers/new/page";
+import ListPage from "@/app/scheduled-transfers/page";
+import { apiClient } from "@/lib/api-client";
+import { useAuthStore } from "@/lib/auth-store";
+import { firstDueDate, startDateRange, todayInSeoul } from "@/lib/scheduled-transfers";
+import { apiError, fakeAccount, networkError, ok, renderWithClient } from "@/lib/test-support";
+
+const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useParams: () => ({ scheduledTransferId: "9" }),
+}));
+jest.mock("../lib/api-client", () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
+const get = apiClient.get as jest.Mock;
+const post = apiClient.post as jest.Mock;
+
+const item = {
+  scheduledTransferId: "9",
+  status: "ACTIVE",
+  repeatType: "MONTHLY",
+  dayOfMonth: 31,
+  nextDueDate: "2027-02-28",
+  amount: "50000.00",
+  recipientName: "이서연",
+  fromAccountNumber: "110-000001-1",
+  toAccountNumber: "110-000002-3",
+  lastRun: {
+    dueDate: "2027-01-31",
+    status: "FAILED",
+    attemptedAt: "2027-02-01T00:10:00Z",
+    failureCode: "TXN_001_INSUFFICIENT_BALANCE",
+  },
+};
+const page = (content: object[]) => ok({ content, page: 0, totalPages: 1 });
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  useAuthStore.setState({ customerId: "1", name: "김테스트" });
+});
+
+describe("날짜 규칙", () => {
+  it("한국 날짜로 내일부터 1년 뒤까지 고를 수 있다", () => {
+    expect(todayInSeoul(new Date("2026-12-24T15:00:00Z"))).toBe("2026-12-25");
+    expect(startDateRange("2026-12-31")).toEqual({ min: "2027-01-01", max: "2027-12-31" });
+    expect(startDateRange("2028-02-29").max).toBe("2029-02-28");
+  });
+
+  it.each([
+    ["ONCE", "2027-01-15", 1, "2027-01-15"],
+    ["MONTHLY", "2027-01-15", 15, "2027-01-15"],
+    ["MONTHLY", "2027-01-15", 14, "2027-02-14"],
+    ["MONTHLY", "2027-02-01", 31, "2027-02-28"],
+    ["MONTHLY", "2028-02-01", 31, "2028-02-29"],
+    ["MONTHLY", "2026-12-31", 30, "2027-01-30"],
+  ] as const)("%s %s 매달 %s일의 첫 실행일은 %s", (type, start, day, expected) => {
+    expect(firstDueDate(type, start, day)).toBe(expected);
+  });
+});
+
+describe("등록", () => {
+  async function toConfirm({ monthly = false, amount = "5" } = {}) {
+    get.mockImplementation(async (url: string) =>
+      url.endsWith("/accounts") ? ok({ content: [fakeAccount(1), fakeAccount(2)] }) : ok([]),
+    );
+    post.mockResolvedValueOnce(ok({ recipientName: "이서연" }));
+    renderWithClient(<NewPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /110-000001-1/ }));
+    await userEvent.type(screen.getByLabelText("받는 계좌번호"), "1100000023");
+    expect(await screen.findByText("이서연")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "다음" }));
+    for (const digit of amount) await userEvent.click(screen.getByRole("button", { name: digit }));
+    await userEvent.click(screen.getByRole("button", { name: "다음" }));
+    if (monthly) await userEvent.click(screen.getByRole("radio", { name: "매달" }));
+    expect(screen.getByText(/서버가 꺼진 날이면 다음 운영일에 보내요/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "다음" }));
+  }
+  const register = () => userEvent.click(screen.getByRole("button", { name: "등록하기" }));
+  const sent = () => post.mock.calls.filter(([url]) => url === "/scheduled-transfers");
+
+  it("예금주·금액·첫 실행일·안내를 보여준 뒤 등록한다", async () => {
+    await toConfirm({ monthly: true });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "이서연님에게매달 5원을 보낼까요?",
+    );
+    expect(screen.getByText("첫 실행일")).toBeTruthy();
+    expect(screen.getByText("종료일")).toBeTruthy();
+    expect(screen.getByText(/서버가 꺼진 날이면 다음 운영일에 보내요/)).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+
+    post.mockResolvedValueOnce(ok({ ...item }));
+    await register();
+    expect(await screen.findByText(/보내도록 등록했어요/)).toBeTruthy();
+    expect(sent()[0][1]).toMatchObject({
+      fromAccountNumber: "110-000001-1",
+      toAccountNumber: "110-000002-3",
+      amount: 5,
+      repeatType: "MONTHLY",
+      dayOfMonth: expect.any(Number),
+    });
+  });
+
+  it("한 번만 보내는 예약에는 반복일과 종료일을 보내지 않는다", async () => {
+    await toConfirm();
+    post.mockResolvedValueOnce(ok({ ...item, repeatType: "ONCE" }));
+    await register();
+    expect(sent()[0][1]).toMatchObject({ repeatType: "ONCE", dayOfMonth: undefined, endDate: undefined });
+  });
+
+  it("고액은 인증해야 등록된 것으로 보인다", async () => {
+    await toConfirm({ amount: "11000000" });
+    post.mockResolvedValueOnce(ok({ ...item, status: "PENDING_OTP", demoOtpCode: "482910" }));
+    await register();
+    expect(await screen.findByText("데모용 인증번호 482910")).toBeTruthy();
+    expect(screen.queryByText(/등록했어요/)).toBeNull();
+
+    post.mockRejectedValueOnce(apiError(400, "AUTH_004_OTP_MISMATCH"));
+    await userEvent.type(screen.getByLabelText("인증번호"), "000000");
+    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+    expect(await screen.findByText("인증번호가 일치하지 않습니다.")).toBeTruthy();
+
+    post.mockResolvedValueOnce(ok({ ...item, status: "ACTIVE" }));
+    await userEvent.type(screen.getByLabelText("인증번호"), "482910");
+    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+    expect(await screen.findByText(/등록했어요/)).toBeTruthy();
+  });
+
+  it.each([
+    [410, "AUTH_005_OTP_EXPIRED"],
+    [409, "TXN_005_TRANSACTION_NOT_PENDING"],
+  ])("인증이 %s으로 끝나면 다시 등록하게 하고 새 멱등키를 쓴다", async (status, code) => {
+    await toConfirm({ amount: "11000000" });
+    post.mockResolvedValueOnce(ok({ ...item, status: "PENDING_OTP" }));
+    await register();
+    await userEvent.type(await screen.findByLabelText("인증번호"), "000000");
+    post.mockRejectedValueOnce(apiError(status, code));
+    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+    expect(await screen.findByText(/예약이 등록되지 않았어요/)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "다시 등록하기" }));
+    post.mockResolvedValueOnce(ok({ ...item, status: "PENDING_OTP" }));
+    await register();
+    const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("응답이 끊겨 다시 누르면 같은 멱등키를 써 예약이 두 건 생기지 않는다", async () => {
+    await toConfirm();
+    post.mockRejectedValueOnce(networkError());
+    await register();
+    expect(await screen.findByText(/등록 결과를 확인하지 못했습니다/)).toBeTruthy();
+    post.mockResolvedValueOnce(ok({ ...item }));
+    await register();
+    await screen.findByText(/등록했어요/);
+    const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("20건을 넘으면 이유를 보인다", async () => {
+    await toConfirm();
+    post.mockRejectedValueOnce(apiError(409, "SCH_001_LIMIT_EXCEEDED"));
+    await register();
+    expect(await screen.findByText(/20건까지/)).toBeTruthy();
+    expect(screen.queryByText(/등록했어요/)).toBeNull();
+  });
+});
+
+describe("목록·상세·취소", () => {
+  it("다음 실행일과 지난 실패 이유를 보인다", async () => {
+    get.mockResolvedValue(page([item]));
+    renderWithClient(<ListPage />);
+    expect(await screen.findByText("이서연님에게 50,000원")).toBeTruthy();
+    expect(screen.getByText("다음 실행일 2027년 2월 28일")).toBeTruthy();
+    expect(screen.getByText(/2027년 1월 31일 실패 · 잔액이 부족했어요/)).toBeTruthy();
+    expect(screen.getByText("매달 31일 (없는 달은 말일)")).toBeTruthy();
+  });
+
+  it("인증을 마치지 않은 예약은 등록된 것처럼 보이지 않는다", async () => {
+    get.mockResolvedValue(page([{ ...item, status: "PENDING_OTP", lastRun: null }]));
+    renderWithClient(<ListPage />);
+    expect(await screen.findByText(/아직 등록되지 않았어요/)).toBeTruthy();
+    expect(screen.queryByText(/다음 실행일/)).toBeNull();
+  });
+
+  it("실패를 빈 목록으로 보이지 않는다", async () => {
+    get.mockRejectedValue(new Error("down"));
+    renderWithClient(<ListPage />);
+    expect(await screen.findByText("예약·자동이체를 불러오지 못했습니다.")).toBeTruthy();
+    expect(screen.queryByText("등록한 예약·자동이체가 없어요.")).toBeNull();
+  });
+
+  function serveDetail(detail: object) {
+    get.mockImplementation(async (url: string) =>
+      url.endsWith("/runs") ? page([item.lastRun]) : ok(detail),
+    );
+  }
+
+  it("한 번 더 묻고 취소한 뒤 서버의 상태를 다시 보인다", async () => {
+    serveDetail(item);
+    renderWithClient(<DetailPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "예약 취소하기" }));
+    expect(post).not.toHaveBeenCalled();
+    serveDetail({ ...item, status: "CANCELLED", nextDueDate: null });
+    post.mockResolvedValueOnce(ok({}));
+    await userEvent.click(screen.getByRole("button", { name: "취소할게요" }));
+    expect(post).toHaveBeenCalledWith("/scheduled-transfers/9/cancel");
+    expect(await screen.findByText("취소됨")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "예약 취소하기" })).toBeNull());
+    // 예정일과 실제 시도 시각을 모두 보인다.
+    expect(screen.getByText("2027년 1월 31일 예정")).toBeTruthy();
+    expect(screen.getByText(/마지막 시도/)).toBeTruthy();
+  });
+
+  it("먼저 실행이 끝나 취소가 거절되면 이유와 바뀐 상태를 보인다", async () => {
+    serveDetail(item);
+    renderWithClient(<DetailPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "예약 취소하기" }));
+    serveDetail({ ...item, status: "COMPLETED", nextDueDate: null });
+    post.mockRejectedValueOnce(apiError(409, "TXN_005_TRANSACTION_NOT_PENDING"));
+    await userEvent.click(screen.getByRole("button", { name: "취소할게요" }));
+    expect(await screen.findByText("이미 완료되었거나 취소된 거래입니다.")).toBeTruthy();
+    expect(await screen.findByText("완료")).toBeTruthy();
+  });
+
+  it("없는 예약과 불러오기 실패를 구분한다", async () => {
+    get.mockRejectedValue(apiError(404, "COMMON_004_NOT_FOUND"));
+    const { unmount } = renderWithClient(<DetailPage />);
+    expect(await screen.findByText("예약·자동이체를 찾을 수 없습니다.")).toBeTruthy();
+    unmount();
+    get.mockRejectedValue(apiError(500, "COMMON_006_INTERNAL_ERROR"));
+    renderWithClient(<DetailPage />);
+    expect(await screen.findByText("예약·자동이체를 불러오지 못했습니다.")).toBeTruthy();
+  });
+});
