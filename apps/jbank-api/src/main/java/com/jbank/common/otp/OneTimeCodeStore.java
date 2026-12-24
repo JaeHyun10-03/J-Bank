@@ -3,6 +3,7 @@ package com.jbank.common.otp;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.BinaryOperator;
 import org.redisson.api.RScript;
 import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
@@ -40,13 +41,27 @@ public class OneTimeCodeStore {
   private final String keyPrefix;
   private final Duration expiry;
   private final int maxAttempts;
+  private final BinaryOperator<String> encoder;
 
   public OneTimeCodeStore(
       RedissonClient redissonClient, String keyPrefix, Duration expiry, int maxAttempts) {
+    this(redissonClient, keyPrefix, expiry, maxAttempts, (subject, code) -> code);
+  }
+
+  /**
+   * @param encoder 대상과 번호를 받아 저장·비교할 값을 만든다. 번호 원문을 Redis에 남기지 않을 때 쓴다.
+   */
+  public OneTimeCodeStore(
+      RedissonClient redissonClient,
+      String keyPrefix,
+      Duration expiry,
+      int maxAttempts,
+      BinaryOperator<String> encoder) {
     this.redissonClient = redissonClient;
     this.keyPrefix = keyPrefix;
     this.expiry = expiry;
     this.maxAttempts = maxAttempts;
+    this.encoder = encoder;
   }
 
   /** 새 번호를 만들어 저장한다. 같은 대상에 다시 부르면 이전 번호와 실패 횟수는 사라진다. */
@@ -54,7 +69,9 @@ public class OneTimeCodeStore {
     String code = String.format("%06d", RANDOM.nextInt(1_000_000));
     // 이전 실패 횟수를 먼저 지운다. 나중에 지우면 새 번호에 이미 쌓인 실패까지 지울 수 있다.
     redissonClient.getAtomicLong(failureKey(subject)).delete();
-    redissonClient.<String>getBucket(codeKey(subject), StringCodec.INSTANCE).set(code, expiry);
+    redissonClient
+        .<String>getBucket(codeKey(subject), StringCodec.INSTANCE)
+        .set(encoder.apply(subject, code), expiry);
     return code;
   }
 
@@ -67,7 +84,7 @@ public class OneTimeCodeStore {
                 VERIFY_SCRIPT,
                 RScript.ReturnType.INTEGER,
                 List.of(codeKey(subject), failureKey(subject)),
-                input,
+                encoder.apply(subject, input),
                 String.valueOf(maxAttempts));
     return switch (outcome.intValue()) {
       case 1 -> Result.MATCH;
@@ -75,6 +92,11 @@ public class OneTimeCodeStore {
       case 3 -> Result.LIMIT_EXCEEDED;
       default -> Result.EXPIRED;
     };
+  }
+
+  /** 번호를 쓸 수 없게 만든다. 이미 없으면 아무 일도 하지 않는다. */
+  public void discard(String subject) {
+    redissonClient.getKeys().delete(codeKey(subject), failureKey(subject));
   }
 
   private RScript script() {

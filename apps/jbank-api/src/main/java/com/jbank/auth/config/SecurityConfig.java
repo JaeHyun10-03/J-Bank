@@ -31,6 +31,8 @@ public class SecurityConfig {
     "/swagger-ui/**",
     "/swagger-ui.html",
     "/api/v1/customers",
+    "/api/v1/customers/phone-verifications", // 가입 전이라 로그인할 수 없다
+    "/api/v1/customers/phone-verifications/*/confirm",
     "/api/v1/auth/login",
     "/api/v1/auth/refresh",
     "/actuator/health/**", // kubelet이 인증 없이 readiness/liveness probe를 호출해야 함

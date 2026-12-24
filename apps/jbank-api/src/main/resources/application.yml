@@ -33,6 +33,10 @@ jbank:
         min-count: 3
       late-night:
         threshold: 3000000
+  signup:
+    phone-verification:
+      # 실제 문자를 보내지 않는 데모에서 가입 인증번호를 응답에 넣는다. 켜면 본인확인 효과가 없다.
+      demo-expose: ${JBANK_SIGNUP_PHONE_DEMO_EXPOSE:false}
   transfer:
     otp:
       threshold-amount: 10000000

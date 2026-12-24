@@ -2,6 +2,9 @@ package com.jbank.global.exception;
 
 import com.jbank.global.response.ApiResponse;
 import java.util.Objects;
+import org.redisson.client.RedisException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -18,6 +21,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
@@ -71,6 +76,15 @@ public class GlobalExceptionHandler {
     ErrorCode errorCode = ex.getErrorCode();
     return ResponseEntity.status(errorCode.getHttpStatus())
         .body(ApiResponse.error(errorCode.name(), ex.getMessage()));
+  }
+
+  // 횟수 제한과 인증번호는 Redis가 있어야 판단할 수 있다. 닿지 못하면 통과시키지 않고 거절한다.
+  @ExceptionHandler(RedisException.class)
+  public ResponseEntity<ApiResponse<Void>> handleRedisFailure(RedisException ex) {
+    ErrorCode errorCode = ErrorCode.COMMON_009_SERVICE_UNAVAILABLE;
+    log.warn("Redis 요청 실패: {}", ex.getClass().getSimpleName());
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .body(ApiResponse.error(errorCode.name(), errorCode.getMessage()));
   }
 
   // 매핑 없는 경로가 아래 Exception 처리기로 떨어져 500이 되지 않게 한다.

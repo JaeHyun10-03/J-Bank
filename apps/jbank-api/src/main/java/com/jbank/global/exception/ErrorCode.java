@@ -10,6 +10,8 @@ public enum ErrorCode {
   COMMON_005_CONFLICT(HttpStatus.CONFLICT, "상태 충돌(중복 요청, 동시성 충돌 등)"),
   COMMON_006_INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류"),
   COMMON_007_CSRF_TOKEN_INVALID(HttpStatus.FORBIDDEN, "위조 방지 토큰 누락 또는 쿠키 값과 헤더 값 불일치"),
+  COMMON_008_TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 뒤 다시 시도해주세요"),
+  COMMON_009_SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지금은 처리할 수 없습니다. 잠시 뒤 다시 시도해주세요"),
 
   ACC_001_DUPLICATE_RESIDENT_REG_NO(HttpStatus.CONFLICT, "이미 등록된 실명번호입니다"),
   ACC_003_EDD_EVIDENCE_INSUFFICIENT(
@@ -36,6 +38,7 @@ public enum ErrorCode {
   AUTH_003_REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "갱신 쿠키가 만료, 위조 또는 이미 사용되어 폐기되었습니다"),
   AUTH_004_OTP_MISMATCH(HttpStatus.BAD_REQUEST, "입력한 OTP가 발급된 값과 다릅니다"),
   AUTH_005_OTP_EXPIRED(HttpStatus.GONE, "OTP 유효시간(3분)이 지났습니다"),
+  AUTH_006_PHONE_VERIFICATION_REQUIRED(HttpStatus.BAD_REQUEST, "휴대폰 인증을 다시 받아주세요"),
 
   PRD_001_MIN_AMOUNT_NOT_MET(HttpStatus.BAD_REQUEST, "최소 가입금액에 미달합니다"),
   PRD_002_PRODUCT_NOT_AVAILABLE(HttpStatus.CONFLICT, "판매 중지된 상품입니다");

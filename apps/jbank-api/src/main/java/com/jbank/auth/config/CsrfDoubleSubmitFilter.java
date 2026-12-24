@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -24,7 +25,11 @@ public class CsrfDoubleSubmitFilter extends OncePerRequestFilter {
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
   // 로그인은 문서(API설계 2.8절)가 명시한 예외. 고객 등록은 로그인 이전 익명 사용자가
   // 호출하므로 XSRF-TOKEN 쿠키 자체가 존재할 수 없어 이중제출 검증이 성립하지 않는다.
-  private static final Set<String> EXEMPT_PATHS = Set.of("/api/v1/auth/login", "/api/v1/customers");
+  private static final Set<String> EXEMPT_PATHS =
+      Set.of("/api/v1/auth/login", "/api/v1/customers", "/api/v1/customers/phone-verifications");
+  // 인증번호 확인은 경로에 인증 ID가 있어 정확히 같은 모양만 예외로 둔다.
+  private static final Pattern PHONE_CONFIRM_PATH =
+      Pattern.compile("/api/v1/customers/phone-verifications/[0-9a-fA-F-]+/confirm");
   private static final String CUSTOMER_COOKIE_NAME = "XSRF-TOKEN";
   // 고객용과 이름을 나눠, 같은 브라우저에서 한쪽이 로그아웃·만료돼도 다른 쪽의 변경 요청이 막히지 않게 한다.
   private static final String OPERATOR_COOKIE_NAME = "OPERATOR-XSRF-TOKEN";
@@ -55,7 +60,8 @@ public class CsrfDoubleSubmitFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
     if (SAFE_METHODS.contains(request.getMethod())
-        || exemptPaths.contains(request.getRequestURI())) {
+        || exemptPaths.contains(request.getRequestURI())
+        || PHONE_CONFIRM_PATH.matcher(request.getRequestURI()).matches()) {
       filterChain.doFilter(request, response);
       return;
     }
