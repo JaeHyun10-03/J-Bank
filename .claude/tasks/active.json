@@ -1,37 +1,37 @@
 {
-  "id": "refresh-token-as-access",
+  "id": "malformed-request-handling",
   "phase": "done",
   "spec_protocol": 1,
-  "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
+  "base_head": "72fae55e3da56365f29bf0dc5d8f9723a86d57b5",
   "base_status": "",
-  "updated_at": "2026-12-24T06:44:53.591423+00:00",
+  "updated_at": "2026-12-24T14:13:38.294930+00:00",
   "verifier_calls": [
     {
-      "at": "2026-12-24T06:21:36.996067+00:00",
-      "phase": "waiting",
+      "at": "2026-12-24T07:09:37.764617+00:00",
+      "phase": "planning",
       "stage": "plan",
       "attempt": 0,
       "snapshot": null,
-      "plan_snapshot": "2a8ad7f1dec6a2bcc2909b297701e73fb6c23e005ee59af142fceedd21b11351"
+      "plan_snapshot": "3e2d5c5e61789b989df0b5f1b5b60b350ff9d224dce3305c9f6f82392377e962"
     },
     {
-      "at": "2026-12-24T06:23:23.895904+00:00",
-      "phase": "waiting",
+      "at": "2026-12-24T07:13:06.612497+00:00",
+      "phase": "planning",
       "stage": "plan",
       "attempt": 0,
       "snapshot": null,
-      "plan_snapshot": "6f980bf0125b75d974f60f57dff3fa88fd4312429f83005f5f463d7ef28890d5"
+      "plan_snapshot": "80d88710ac50930801d69d5ebb5e83868c43a4c0852238e4f33da5dc97ff3027"
     },
     {
-      "at": "2026-12-24T06:42:10.113914+00:00",
+      "at": "2026-12-24T07:45:58.499110+00:00",
       "phase": "reviewing",
       "stage": "result",
       "attempt": 1,
-      "snapshot": "e92f6f840d9195f9f7a070e59c42cd63def27d76df71d7943f3c87f22dea8e48",
+      "snapshot": "f61bf6ec632a461f93a741beecbabaf36bb9ffedbd44f717674969e477e8d576",
       "plan_snapshot": null
     }
   ],
-  "approved_plan_snapshot": "6f980bf0125b75d974f60f57dff3fa88fd4312429f83005f5f463d7ef28890d5",
+  "approved_plan_snapshot": "80d88710ac50930801d69d5ebb5e83868c43a4c0852238e4f33da5dc97ff3027",
   "started": true,
   "verify_attempts": 1,
   "review_attempts": 1

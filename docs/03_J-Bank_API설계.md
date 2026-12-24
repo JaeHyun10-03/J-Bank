@@ -122,6 +122,8 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | COMMON_005_CONFLICT | 409 | 상태 충돌(중복 요청, 동시성 충돌 등) |
 | COMMON_006_INTERNAL_ERROR | 500 | 서버 내부 오류 |
 | COMMON_007_CSRF_TOKEN_INVALID | 403 | 위조 방지 토큰 누락 또는 쿠키 값과 헤더 값 불일치 |
+| COMMON_008_METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드(`Allow` 헤더 참고) |
+| COMMON_009_UNSUPPORTED_MEDIA_TYPE | 415 | 지원하지 않는 Content-Type. 요청 본문은 `application/json`만 받는다 |
 
 도메인별 에러코드는 각 절에서 개별적으로 정의한다.
 
