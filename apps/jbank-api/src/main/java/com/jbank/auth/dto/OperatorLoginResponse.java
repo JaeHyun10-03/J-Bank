@@ -3,4 +3,17 @@ package com.jbank.auth.dto;
 import java.time.OffsetDateTime;
 
 public record OperatorLoginResponse(
-    String operatorId, String loginId, OffsetDateTime expiresAt, String csrfToken) {}
+    String operatorId, String loginId, OffsetDateTime expiresAt, String csrfToken) {
+
+  // 요청과 같은 이유로 위조 방지 토큰을 가린다.
+  @Override
+  public String toString() {
+    return "OperatorLoginResponse[operatorId="
+        + operatorId
+        + ", loginId="
+        + loginId
+        + ", expiresAt="
+        + expiresAt
+        + ", csrfToken=***]";
+  }
+}
