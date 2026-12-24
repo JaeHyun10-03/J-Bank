@@ -1,10 +1,10 @@
 {
   "id": "customer-screens",
-  "phase": "planning",
+  "phase": "waiting",
   "spec_protocol": 1,
   "base_head": "a102858c75bef93cbebecff545ce0e3cb6928968",
   "base_status": "",
-  "updated_at": "2026-12-24T07:16:53.407150+00:00",
+  "updated_at": "2026-12-24T07:21:39.761945+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T07:11:56.578570+00:00",
@@ -21,6 +21,15 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "6c78671208069a2ddb2c256394e745b54600d193c28098229bc406b83a5c4225"
+    },
+    {
+      "at": "2026-12-24T07:20:04.186554+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "5e1b4c6c0179d900a93e18c19c0fc234e98f2ab3025654b90081bf679f6f5530"
     }
-  ]
+  ],
+  "reason": "1단계 계획 승인과 세 브랜치 병합 허락 대기"
 }
