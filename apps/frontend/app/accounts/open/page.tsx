@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { AppButton, AppLinkButton } from "@/components/app-button";
+import { MobileNavBar } from "@/components/mobile-nav-bar";
+import { MobileScreen } from "@/components/mobile-screen";
+import { BottomActions, ErrorText, ScreenTitle } from "@/components/screen-parts";
+import { StepProgress } from "@/components/step-progress";
 import { apiClient } from "@/lib/api-client";
 import { getApiError } from "@/lib/api-error";
-import { resolveDomainError } from "@/lib/domain-error-map";
 import { useAuthStore } from "@/lib/auth-store";
-import { MobileScreen } from "@/components/mobile-screen";
+import { resolveDomainError } from "@/lib/domain-error-map";
+import { myAccountsKey } from "@/lib/my-accounts";
+import { SIGNUP_STEPS, useSignupWizardStore } from "@/lib/signup-wizard-store";
 import type { components } from "@/types/api";
 
 type ApiResponseAccountOpenResponse = components["schemas"]["ApiResponseAccountOpenResponse"];
@@ -16,8 +22,10 @@ export default function AccountOpenPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const customerId = useAuthStore((state) => state.customerId);
+  const { atLastStep, leaveLastStep } = useSignupWizardStore((state) => state);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [needsEdd, setNeedsEdd] = useState(false);
   const [accountNumber, setAccountNumber] = useState<string | null>(null);
 
   async function submit() {
@@ -29,43 +37,56 @@ export default function AccountOpenPage() {
         initialDeposit: 0,
       });
       setAccountNumber(response.data.data?.accountNumber ?? null);
-      queryClient.invalidateQueries({ queryKey: ["accounts", customerId] });
+      queryClient.invalidateQueries({ queryKey: myAccountsKey(customerId) });
     } catch (error) {
-      setErrorMessage(resolveDomainError(getApiError(error)).message);
+      const apiError = getApiError(error);
+      setNeedsEdd(apiError?.code === "ACC_005_CDD_NOT_COMPLETED");
+      setErrorMessage(resolveDomainError(apiError).message);
     } finally {
       setSubmitting(false);
     }
   }
 
+  function goHome() {
+    leaveLastStep();
+    router.replace("/");
+  }
+
+  const progress = atLastStep ? <StepProgress step={SIGNUP_STEPS} total={SIGNUP_STEPS} /> : null;
+
   if (accountNumber) {
     return (
-      <MobileScreen className="items-center justify-center gap-[16px] px-[24px] text-center">
-        <p className="text-[20px] font-bold text-[#191f28]">계좌개설 완료</p>
-        <p className="text-[14px] text-[#6b7684]">{accountNumber} 계좌가 개설됐습니다.</p>
-        <button
-          type="button"
-          onClick={() => router.push("/")}
-          className="mt-[8px] flex w-full items-center justify-center rounded-[10px] bg-[#4262ff] py-[13px]"
-        >
-          <p className="text-[15px] font-semibold text-white">홈으로</p>
-        </button>
+      <MobileScreen>
+        {progress}
+        <ScreenTitle className="pt-[56px]" description={`${accountNumber} 계좌가 개설됐습니다.`}>
+          계좌개설 완료
+        </ScreenTitle>
+        <BottomActions>
+          <AppButton onClick={goHome}>홈으로</AppButton>
+        </BottomActions>
       </MobileScreen>
     );
   }
 
   return (
-    <MobileScreen className="items-center justify-center gap-[16px] px-[24px] text-center">
-      <p className="text-[20px] font-bold text-[#191f28]">계좌개설</p>
-      <p className="text-[14px] text-[#6b7684]">입출금이 자유로운 계좌를 개설합니다.</p>
-      {errorMessage ? <p className="text-[13px] text-[#f04452]">{errorMessage}</p> : null}
-      <button
-        type="button"
-        disabled={submitting}
-        onClick={submit}
-        className="mt-[8px] flex w-full items-center justify-center rounded-[10px] bg-[#4262ff] py-[13px] disabled:opacity-50"
-      >
-        <p className="text-[15px] font-semibold text-white">계좌 개설하기</p>
-      </button>
+    <MobileScreen>
+      {progress}
+      {/* 가입 직후라면 바로 앞 기록이 가입 단계다. 어디서 왔든 홈으로 보낸다. */}
+      <MobileNavBar onBack={goHome} />
+      <ScreenTitle description="입출금이 자유로운 계좌를 만들어요. 만들고 나면 바로 입금하고 송금할 수 있어요.">
+        계좌개설
+      </ScreenTitle>
+      <ErrorText className="px-[24px]">{errorMessage}</ErrorText>
+      <BottomActions>
+        {needsEdd ? (
+          // 추가 확인을 미루고 홈으로 나갔던 고객이 다시 이어 갈 길이다.
+          <AppLinkButton href="/signup/edd">추가 확인하러 가기</AppLinkButton>
+        ) : (
+          <AppButton disabled={submitting} onClick={submit}>
+            계좌 개설하기
+          </AppButton>
+        )}
+      </BottomActions>
     </MobileScreen>
   );
 }
