@@ -25,6 +25,8 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,6 +51,8 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
           "ledger_entries",
           "product_contracts",
           "customer_risk_assessment_history",
+          "scheduled_transfers",
+          "scheduled_transfer_runs",
           "audit_log",
           "operators");
 
@@ -151,7 +155,21 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
     }
   }
 
-  // 고객도 조건이 맞아야 성공하는 두 경로. 성공은 EDD 시험과 데모 OTP 시험에서 확인한다.
+  @Test
+  void 고객의_상태변경_요청은_CSRF_헤더가_없으면_403이고_아무것도_바뀌지_않는다() throws Exception {
+    Map<String, Supplier<MockHttpServletRequestBuilder>> requests = customerRequests();
+    Map<String, String> before = snapshot();
+    for (String name : List.of("예금주 조회", "예약 취소", "예약 등록", "이체")) {
+      expectError(
+          mockMvc.perform(
+              requests.get(name).get().cookie(customerSession.token(), customerSession.csrf())),
+          403,
+          "COMMON_007_CSRF_TOKEN_INVALID");
+    }
+    assertThat(snapshot()).isEqualTo(before);
+  }
+
+  // 고객도 조건이 맞아야 성공하는 세 경로. 성공은 EDD 시험과 인증번호 시험에서 확인한다.
   @Test
   void 운영자는_번호가_같은_고객의_EDD와_이체_인증도_할_수_없다() throws Exception {
     Cookie csrf = customerSession.csrf();
@@ -161,6 +179,10 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
             () ->
                 body(
                     post("/api/v1/transfers/1/otp-verifications"),
+                    new OtpVerificationRequest("123456")),
+            () ->
+                body(
+                    post("/api/v1/scheduled-transfers/1/otp-verifications"),
                     new OtpVerificationRequest("123456")));
     Map<String, String> before = snapshot();
 
@@ -411,12 +433,51 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
                         null))
                 .header("Idempotency-Key", UUID.randomUUID().toString()));
     requests.put(
+        "예금주 조회",
+        () ->
+            body(
+                post("/api/v1/transfers/recipient-lookups"),
+                Map.of("accountNumber", receiver.getAccountNumber())));
+    requests.put("최근 받는 계좌", () -> get("/api/v1/transfers/recent-recipients"));
+    String scheduledUrl = "/api/v1/scheduled-transfers";
+    Long scheduledId = saveScheduledTransfer();
+    requests.put("예약 목록", () -> get(scheduledUrl));
+    requests.put("예약 상세", () -> get(scheduledUrl + "/" + scheduledId));
+    requests.put("예약 결과", () -> get(scheduledUrl + "/" + scheduledId + "/runs"));
+    requests.put("예약 취소", () -> post(scheduledUrl + "/" + scheduledId + "/cancel"));
+    requests.put(
+        "예약 등록",
+        () ->
+            body(
+                    post(scheduledUrl),
+                    Map.of(
+                        "fromAccountNumber", account.getAccountNumber(),
+                        "toAccountNumber", receiver.getAccountNumber(),
+                        "amount", "1000",
+                        "repeatType", "ONCE",
+                        "startDate", LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(2)))
+                .header("Idempotency-Key", UUID.randomUUID().toString()));
+    requests.put(
         "상품 가입",
         () ->
             body(
                 post("/api/v1/products/" + productCode + "/subscriptions"),
                 new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("1000"))));
     return requests;
+  }
+
+  private Long saveScheduledTransfer() {
+    return jdbcTemplate.queryForObject(
+        "insert into scheduled_transfers (customer_id, from_account_id, to_account_id, amount,"
+            + " repeat_type, start_date, status, next_due_date, next_run_at, activated_at,"
+            + " idempotency_key, created_at, updated_at)"
+            + " values (?, ?, ?, 1000, 'ONCE', '2099-01-01', 'ACTIVE', '2099-01-01',"
+            + " '2099-01-01T00:00:00Z', now(), ?, now(), now()) returning scheduled_transfer_id",
+        Long.class,
+        customer.getCustomerId(),
+        account.getAccountId(),
+        receiver.getAccountId(),
+        UUID.randomUUID().toString());
   }
 
   private MockHttpServletRequestBuilder deposit() {

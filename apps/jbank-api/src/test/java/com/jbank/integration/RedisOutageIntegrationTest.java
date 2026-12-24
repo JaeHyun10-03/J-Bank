@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.KycGrade;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,12 +50,13 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
     // 로그인은 Redis에 갱신 토큰을 저장하므로 멈추기 전에 한다.
     Customer customer = saveCustomer(KycGrade.GENERAL);
     Session session = loginCustomer(customer);
+    String senderNumber = saveAccount(customer.getCustomerId(), "0.00").getAccountNumber();
     String receiverNumber = saveAccount(customer.getCustomerId(), "0.00").getAccountNumber();
     long customers = customerRepository.count();
     pause();
     try {
       List<CompletableFuture<MockHttpServletResponse>> responses =
-          requests(session, receiverNumber).stream().map(this::send).toList();
+          requests(session, senderNumber, receiverNumber).stream().map(this::send).toList();
       for (CompletableFuture<MockHttpServletResponse> future : responses) {
         MockHttpServletResponse response = future.join();
         assertThat(response.getStatus()).isEqualTo(503);
@@ -63,10 +66,16 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
       unpause();
     }
     assertThat(customerRepository.count()).isEqualTo(customers);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select count(*) from scheduled_transfers where customer_id = ?",
+                Long.class,
+                customer.getCustomerId()))
+        .isZero();
   }
 
-  private List<MockHttpServletRequestBuilder> requests(Session session, String receiverNumber)
-      throws Exception {
+  private List<MockHttpServletRequestBuilder> requests(
+      Session session, String senderNumber, String receiverNumber) throws Exception {
     Map<String, String> signup = new HashMap<>();
     signup.put("name", "정민성");
     signup.put("loginId", "outage01");
@@ -80,6 +89,21 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
     return List.of(
         withSession(post("/api/v1/transfers/recipient-lookups"), session)
             .content(json(Map.of("accountNumber", receiverNumber))),
+        withSession(post("/api/v1/scheduled-transfers"), session)
+            .header("Idempotency-Key", UUID.randomUUID().toString())
+            .content(
+                json(
+                    Map.of(
+                        "fromAccountNumber",
+                        senderNumber,
+                        "toAccountNumber",
+                        receiverNumber,
+                        "amount",
+                        "1000",
+                        "repeatType",
+                        "ONCE",
+                        "startDate",
+                        LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(2)))),
         post(verifications).content(json(Map.of("phone", "01012345678"))),
         post(verifications + "/" + UUID.randomUUID() + "/confirm")
             .content(json(Map.of("otpCode", "123456"))),
