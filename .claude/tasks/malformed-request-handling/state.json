@@ -1,0 +1,38 @@
+{
+  "id": "malformed-request-handling",
+  "phase": "done",
+  "spec_protocol": 1,
+  "base_head": "72fae55e3da56365f29bf0dc5d8f9723a86d57b5",
+  "base_status": "",
+  "updated_at": "2026-12-24T14:13:38.294930+00:00",
+  "verifier_calls": [
+    {
+      "at": "2026-12-24T07:09:37.764617+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "3e2d5c5e61789b989df0b5f1b5b60b350ff9d224dce3305c9f6f82392377e962"
+    },
+    {
+      "at": "2026-12-24T07:13:06.612497+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "80d88710ac50930801d69d5ebb5e83868c43a4c0852238e4f33da5dc97ff3027"
+    },
+    {
+      "at": "2026-12-24T07:45:58.499110+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "f61bf6ec632a461f93a741beecbabaf36bb9ffedbd44f717674969e477e8d576",
+      "plan_snapshot": null
+    }
+  ],
+  "approved_plan_snapshot": "80d88710ac50930801d69d5ebb5e83868c43a4c0852238e4f33da5dc97ff3027",
+  "started": true,
+  "verify_attempts": 1,
+  "review_attempts": 1
+}
