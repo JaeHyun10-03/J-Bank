@@ -50,6 +50,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transfers/recipient-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 예금주 조회
+         * @description 받는 계좌의 예금주 이름을 확인합니다. 계좌번호가 주소와 접속 기록에 남지 않도록 POST로 받습니다.
+         *     없는 계좌면 404(TXN_003), 정지·해지 계좌면 409(TXN_004)이고 이름은 주지 않습니다.
+         *     실패한 조회와 예약이체 등록까지 합쳐 고객당 10분에 30회를 넘으면 429가 납니다.
+         */
+        post: operations["lookupRecipient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scheduled-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 예약·자동이체 목록
+         * @description 내 예약을 최신순으로 줍니다. 인증하지 않고 만료되거나 취소된 예약은 나오지 않습니다.
+         */
+        get: operations["list"];
+        put?: never;
+        /**
+         * 예약·자동이체 등록
+         * @description 예정일 09:00(한국 시간)부터 실행됩니다. 등록할 때 잔액을 확인하거나 묶지 않습니다.
+         *     1천만 원을 넘으면 인증 대기(202)로 만들어지고 3분 안에 인증번호를 확인해야 시작됩니다.
+         *     진행 중인 예약은 고객당 20건까지이고 넘으면 409(SCH_001)가 납니다.
+         *     예금주 조회와 합쳐 10분에 30회를 넘으면 429가 납니다. 같은 Idempotency-Key로 다시 보내면 처음 만든 예약을 돌려줍니다.
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scheduled-transfers/{scheduledTransferId}/otp-verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고액 예약의 인증번호 확인
+         * @description 맞으면 예약이 시작되고 실행할 때는 다시 묻지 않습니다. 틀리면 400(AUTH_004)이고 5번 틀리면 예약이 취소됩니다.
+         *     3분이 지나면 410(AUTH_005), 이미 시작됐거나 취소된 예약이면 409(TXN_005)이고 다시 등록해야 합니다.
+         */
+        post: operations["verifyOtp_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scheduled-transfers/{scheduledTransferId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 예약·자동이체 취소
+         * @description 앞으로의 회차를 모두 멈춥니다. 이미 실행된 회차는 되돌리지 않습니다. 이미 취소한 예약이면 그대로 성공이고,
+         *     모든 회차가 끝난 예약이면 409(TXN_005)가 납니다.
+         */
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products/{productCode}/subscriptions": {
         parameters: {
             query?: never;
@@ -82,10 +173,12 @@ export interface paths {
         /**
          * 고객 등록
          * @description 신규 고객을 등록하고 CDD(고객확인)를 함께 수행합니다. 인증이 필요 없습니다.
+         *     휴대폰 인증을 마친 phoneVerificationId가 필요합니다. 없거나 만료됐거나 이미 썼거나 번호가 다르면
+         *     400(AUTH_006)이 나고 인증을 다시 받아야 합니다.
          *     같은 실명번호로 다시 등록하면 409(ACC_001)가 납니다.
          *     응답의 eddRequired가 true면 계좌 개설 전에 /edd API를 먼저 호출해야 합니다.
          */
-        post: operations["register"];
+        post: operations["register_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -108,6 +201,49 @@ export interface paths {
          *     처리되면 계좌 개설 게이트가 풀립니다.
          */
         post: operations["registerEdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/phone-verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 가입 휴대폰 인증번호 발급
+         * @description 인증이 필요 없습니다. 인증번호는 3분 동안 유효하고, 다시 받으면 이전 번호는 쓸 수 없습니다.
+         *     30초 안에 다시 요청하거나 같은 번호로 1시간에 5번을 넘기면 429가 납니다.
+         *     실제 문자는 보내지 않습니다. 데모 설정을 켠 환경에서만 응답에 번호가 있습니다.
+         */
+        post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/phone-verifications/{verificationId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 가입 휴대폰 인증번호 확인
+         * @description 맞으면 10분 안에 같은 휴대폰번호로 가입할 수 있습니다. 틀리면 AUTH_004이고 다시 입력할 수 있습니다.
+         *     5번째로 틀리거나 만료되면 AUTH_006이고 인증번호를 다시 받아야 합니다.
+         */
+        post: operations["confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -299,6 +435,66 @@ export interface paths {
         patch: operations["changeStatus"];
         trace?: never;
     };
+    "/api/v1/transfers/recent-recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 최근 받는 계좌
+         * @description 내가 완료한 이체의 받는 계좌를 최근 순으로 중복 없이 최대 5개 줍니다. 내 계좌와 거래할 수 없는 계좌는 뺍니다.
+         */
+        get: operations["recentRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scheduled-transfers/{scheduledTransferId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 예약·자동이체 상세
+         * @description 남의 예약은 없는 것과 같이 404입니다.
+         */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scheduled-transfers/{scheduledTransferId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 회차별 실행 결과
+         * @description 예정일의 최신순입니다. 예정일과 실제 실행 시각을 함께 줍니다.
+         */
+        get: operations["listRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -310,7 +506,7 @@ export interface paths {
          * 상품 목록 조회
          * @description 판매중인 상품만 반환합니다. 인증이 필요 없습니다.
          */
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -330,7 +526,7 @@ export interface paths {
          * 고객별 가입 계약 조회
          * @description 한 고객이 가입한 상품 계약을 페이지 단위로 조회합니다.
          */
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -349,10 +545,11 @@ export interface paths {
         /**
          * 고객별 계좌 목록 조회
          * @description 한 고객이 보유한 계좌를 페이지 단위로 조회합니다. status 쿼리 파라미터로
-         *     특정 상태(ACTIVE, SUSPENDED 등)만 필터링할 수 있습니다. 원장이 아직 없어
+         *     특정 상태(ACTIVE, SUSPENDED 등)만 필터링할 수 있고, status=ACTIVE,SUSPENDED처럼
+         *     여러 상태를 함께 줄 수 있습니다. sort를 생략하면 accountId 오름차순입니다. 원장이 아직 없어
          *     balance·holdAmount·availableBalance는 항상 0입니다(W2에서 실제 값 반영).
          */
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -420,7 +617,7 @@ export interface paths {
         post?: never;
         /**
          * 계좌 해지
-         * @description 잔액과 지급정지 금액이 모두 0원이고 가입 중인 상품이 없어야 해지할 수 있습니다.
+         * @description 잔액과 지급정지 금액이 모두 0원이고 가입 중인 상품과 진행 중인 예약·자동이체가 없어야 해지할 수 있습니다.
          */
         delete: operations["close"];
         options?: never;
@@ -437,7 +634,9 @@ export interface paths {
         };
         /**
          * 거래내역 조회
-         * @description type, from, to는 선택입니다. 목록 조회 공통 페이지 규칙을 따릅니다.
+         * @description type, from, to는 선택입니다. 정렬을 지정하지 않으면 최신순입니다. 목록 조회 공통 페이지 규칙을 따릅니다.
+         *     direction과 balanceAfter는 조회한 계좌 기준입니다. 이체 입금은 나중에 반영되지만 원래 거래 위치에
+         *     나오므로 위아래 거래의 balanceAfter가 이어지지 않을 수 있습니다.
          */
         get: operations["getHistory"];
         put?: never;
@@ -500,6 +699,101 @@ export interface components {
         OtpVerificationRequest: {
             otpCode: string;
         };
+        RecipientLookupRequest: {
+            accountNumber: string;
+        };
+        ApiResponseRecipientResponse: {
+            success?: boolean;
+            data?: components["schemas"]["RecipientResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        RecipientResponse: {
+            accountNumber?: string;
+            recipientName?: string;
+        };
+        ScheduledTransferRequest: {
+            fromAccountNumber: string;
+            toAccountNumber: string;
+            amount: number;
+            memo?: string;
+            /** @enum {string} */
+            repeatType: "ONCE" | "MONTHLY";
+            /**
+             * Format: date
+             * @description ONCE면 보내는 날, MONTHLY면 시작일(당일 또는 그 뒤 첫 지정일에 처음 실행). 내일부터 1년 안
+             */
+            startDate: string;
+            /**
+             * Format: int32
+             * @description MONTHLY일 때 필수. 1~31이고 그 달에 없는 날이면 말일에 실행
+             */
+            dayOfMonth?: number;
+            /**
+             * Format: date
+             * @description MONTHLY일 때 선택. 이 날까지 실행
+             */
+            endDate?: string;
+        };
+        ApiResponseScheduledTransferResponse: {
+            success?: boolean;
+            data?: components["schemas"]["ScheduledTransferResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ScheduledTransferResponse: {
+            scheduledTransferId?: string;
+            /** @enum {string} */
+            status?: "PENDING_OTP" | "ACTIVE" | "COMPLETED" | "CANCELLED";
+            /** @enum {string} */
+            repeatType?: "ONCE" | "MONTHLY";
+            /** Format: int32 */
+            dayOfMonth?: number;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            /**
+             * Format: date
+             * @description 다음 실행일. 끝났거나 취소됐으면 null
+             */
+            nextDueDate?: string;
+            /**
+             * Format: date-time
+             * @description 다음 실행 시각. 잔액 부족으로 재시도를 기다리면 재시도 시각
+             */
+            nextRunAt?: string;
+            amount?: number;
+            memo?: string;
+            fromAccountNumber?: string;
+            toAccountNumber?: string;
+            recipientName?: string;
+            /**
+             * Format: date-time
+             * @description 인증번호 만료 시각. 인증이 필요 없는 예약이면 null
+             */
+            otpExpiresAt?: string;
+            lastRun?: components["schemas"]["ScheduledTransferRunResponse"];
+            /** @description 데모용 인증번호. 데모 설정을 켠 환경에서 처음 등록한 응답에만 있다 */
+            demoOtpCode?: string;
+        };
+        /** @description 마지막 회차의 결과. 실행한 적이 없으면 null */
+        ScheduledTransferRunResponse: {
+            /**
+             * Format: date
+             * @description 예정일
+             */
+            dueDate?: string;
+            /** @enum {string} */
+            status?: "RETRYING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+            /**
+             * Format: date-time
+             * @description 마지막으로 실행을 시도한 시각. 성공했으면 실제 실행 시각
+             */
+            attemptedAt?: string;
+            /** @description 실패 이유 코드. 성공이면 null */
+            failureCode?: string;
+            /** @description 성공한 이체의 거래 ID */
+            transactionId?: string;
+        };
         ProductSubscribeRequest: {
             accountNumber: string;
             subscriptionAmount: number;
@@ -531,6 +825,11 @@ export interface components {
             identityVerificationMethod: "FACE_TO_FACE" | "NON_FACE_TO_FACE";
             transactionPurpose?: string;
             fundSource?: string;
+            /**
+             * Format: uuid
+             * @description 인증을 마친 휴대폰 인증 ID
+             */
+            phoneVerificationId: string;
         };
         ApiResponseCustomerRegisterResponse: {
             success?: boolean;
@@ -563,6 +862,29 @@ export interface components {
             amlRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
             /** Format: date-time */
             eddCompletedAt?: string;
+        };
+        PhoneVerificationRequest: {
+            phone: string;
+        };
+        ApiResponsePhoneVerificationResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PhoneVerificationResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        PhoneVerificationResponse: {
+            verificationId?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** @description 데모 설정을 켠 환경에서만 있는 인증번호. 실제 문자는 보내지 않는다 */
+            demoOtpCode?: string;
+        };
+        PhoneVerificationConfirmRequest: {
+            otpCode: string;
+        };
+        ApiResponseVoid: {
+            success?: boolean;
+            data?: Record<string, never>;
+            error?: components["schemas"]["ErrorDetail"];
         };
         ApiResponseRefreshResponse: {
             success?: boolean;
@@ -660,12 +982,49 @@ export interface components {
             data?: components["schemas"]["AccountStatusChangeResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        ApiResponseListRecipientResponse: {
+            success?: boolean;
+            data?: components["schemas"]["RecipientResponse"][];
+            error?: components["schemas"]["ErrorDetail"];
+        };
         Pageable: {
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
             size?: number;
             sort?: string[];
+        };
+        ApiResponsePageResponseScheduledTransferResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PageResponseScheduledTransferResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        PageResponseScheduledTransferResponse: {
+            content?: components["schemas"]["ScheduledTransferResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ApiResponsePageResponseScheduledTransferRunResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PageResponseScheduledTransferRunResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        PageResponseScheduledTransferRunResponse: {
+            content?: components["schemas"]["ScheduledTransferRunResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         ApiResponsePageResponseProductSummaryResponse: {
             success?: boolean;
@@ -856,6 +1215,17 @@ export interface components {
             processedAt?: string;
             /** Format: date-time */
             createdAt?: string;
+            /**
+             * @description 조회한 계좌 기준 방향
+             * @enum {string}
+             */
+            direction?: "IN" | "OUT";
+            /** @description 이체 상대방 이름. 이체가 아니면 null */
+            counterpartyName?: string;
+            /** @description 이체 상대방 계좌번호. 이체가 아니면 null */
+            counterpartyAccountNumber?: string;
+            /** @description 이 거래를 반영한 뒤 이 계좌의 잔액. 인증 대기·취소처럼 원장이 없으면 null */
+            balanceAfter?: number;
         };
         ApiResponseBalanceResponse: {
             success?: boolean;
@@ -944,6 +1314,127 @@ export interface operations {
             };
         };
     };
+    lookupRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipientLookupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRecipientResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query: {
+                pageable: components["schemas"]["Pageable"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseScheduledTransferResponse"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 클라이언트가 생성한 UUID */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseScheduledTransferResponse"];
+                };
+            };
+        };
+    };
+    verifyOtp_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduledTransferId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtpVerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseScheduledTransferResponse"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduledTransferId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseScheduledTransferResponse"];
+                };
+            };
+        };
+    };
     subscribe: {
         parameters: {
             query?: never;
@@ -970,7 +1461,7 @@ export interface operations {
             };
         };
     };
-    register: {
+    register_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1016,6 +1507,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseEddRegisterResponse"];
+                };
+            };
+        };
+    };
+    issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneVerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePhoneVerificationResponse"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneVerificationConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -1234,7 +1775,73 @@ export interface operations {
             };
         };
     };
-    list: {
+    recentRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListRecipientResponse"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduledTransferId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseScheduledTransferResponse"];
+                };
+            };
+        };
+    };
+    listRuns: {
+        parameters: {
+            query: {
+                pageable: components["schemas"]["Pageable"];
+            };
+            header?: never;
+            path: {
+                scheduledTransferId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseScheduledTransferRunResponse"];
+                };
+            };
+        };
+    };
+    list_1: {
         parameters: {
             query: {
                 pageable: components["schemas"]["Pageable"];
@@ -1256,7 +1863,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query: {
                 pageable: components["schemas"]["Pageable"];
@@ -1280,11 +1887,11 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query: {
-                /** @description 필터링할 계좌 상태, 생략하면 전체 조회 */
-                status?: "ACTIVE" | "SUSPENDED" | "DORMANT" | "CLOSED";
+                /** @description 필터링할 계좌 상태. 여러 값은 쉼표로 잇거나 반복한다. 생략하면 전체 조회 */
+                status?: ("ACTIVE" | "SUSPENDED" | "DORMANT" | "CLOSED")[];
                 pageable: components["schemas"]["Pageable"];
             };
             header?: never;
