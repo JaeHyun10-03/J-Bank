@@ -47,6 +47,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -80,6 +81,7 @@ class AccountServiceIntegrationTest {
   @Autowired private CustomerRepository customerRepository;
   @Autowired private AccountRepository accountRepository;
   @Autowired private AccountService accountService;
+  @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private AccountNumberGenerator accountNumberGenerator;
   @Autowired private AuditLogRepository auditLogRepository;
   @Autowired private TransactionRepository transactionRepository;
@@ -359,6 +361,48 @@ class AccountServiceIntegrationTest {
             ex ->
                 assertThat(((AccountException) ex).getErrorCode())
                     .isEqualTo(ErrorCode.ACC_012_PENDING_CREDIT_EXISTS));
+  }
+
+  @Test
+  void 가입_중인_상품이_있으면_잔액이_0원이어도_해지를_거절한다() {
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    Account account = saveZeroAccount(customerId);
+    saveContract(account, "MATURED");
+    saveContract(account, "ACTIVE");
+
+    assertThatThrownBy(() -> accountService.close(account.getAccountId(), customerId))
+        .isInstanceOf(AccountException.class)
+        .satisfies(
+            ex ->
+                assertThat(((AccountException) ex).getErrorCode())
+                    .isEqualTo(ErrorCode.ACC_013_ACTIVE_CONTRACT_EXISTS));
+    assertThat(accountRepository.findById(account.getAccountId()).orElseThrow().getStatus())
+        .isEqualTo(AccountStatus.ACTIVE);
+  }
+
+  @Test
+  void 만기되거나_해지된_상품만_있으면_계좌를_해지할_수_있다() {
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    Account account = saveZeroAccount(customerId);
+    saveContract(account, "MATURED");
+    saveContract(account, "TERMINATED");
+    // 다른 계좌의 가입 중인 상품은 영향을 주지 않는다.
+    saveContract(saveZeroAccount(customerId), "ACTIVE");
+
+    assertThat(accountService.close(account.getAccountId(), customerId).status())
+        .isEqualTo(AccountStatus.CLOSED);
+  }
+
+  private void saveContract(Account account, String status) {
+    jdbcTemplate.update(
+        "insert into products (product_code, product_name, interest_rate, min_subscription_amount, contract_period_months)"
+            + " values ('CLOSE-TEST', '해지 검증용', 0.0300, 1000, 12) on conflict do nothing");
+    jdbcTemplate.update(
+        "insert into product_contracts (customer_id, product_code, account_id, subscription_amount, subscribed_at, maturity_at, status)"
+            + " values (?, 'CLOSE-TEST', ?, 1000, now(), now(), ?)",
+        account.getCustomerId(),
+        account.getAccountId(),
+        status);
   }
 
   private Account saveZeroAccount(Long customerId) {
