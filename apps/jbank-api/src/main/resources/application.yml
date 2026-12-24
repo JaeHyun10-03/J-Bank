@@ -17,6 +17,10 @@ spring:
     locations: classpath:db/migration
 
 jbank:
+  # 운영자가 한 명도 없을 때 기동하면서 만들 최초 계정(ADR 0016). 이미 있으면 쓰지 않는다.
+  operator:
+    login-id: ${JBANK_OPERATOR_LOGIN_ID:}
+    password: ${JBANK_OPERATOR_PASSWORD:}
   batch:
     interest:
       rounding-mode: DOWN

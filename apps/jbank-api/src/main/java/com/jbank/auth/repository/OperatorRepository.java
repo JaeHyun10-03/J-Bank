@@ -22,4 +22,9 @@ public interface OperatorRepository extends JpaRepository<Operator, Long> {
   @Modifying
   @Query("update Operator o set o.tokenVersion = o.tokenVersion + 1 where o.operatorId = :id")
   int revokeTokens(@Param("id") Long operatorId);
+
+  // 최초 운영자 생성을 한 번에 한 프로세스만 하게 하는 트랜잭션 락. 숫자는 이 용도로만 쓰는 임의의 고정 키다.
+  // 함수가 값을 돌려주지 않아(void) 조회 결과로 받을 수 있게 1을 고른다.
+  @Query(value = "select 1 from pg_advisory_xact_lock(20160001)", nativeQuery = true)
+  int lockForBootstrap();
 }

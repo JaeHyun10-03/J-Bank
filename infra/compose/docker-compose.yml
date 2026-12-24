@@ -50,6 +50,9 @@ services:
       MANAGEMENT_SERVER_PORT: "9095"
       # 교착 재현 실험에서만 바꾼다(docs/runbook/transfer-deadlock-experiment.md). 운영은 .env로 넘긴다.
       JBANK_TRANSFER_LOCK_STRATEGY: ${JBANK_TRANSFER_LOCK_STRATEGY:-current}
+      # 최초 운영자 계정. 비우면 만들지 않는다. 예: JBANK_OPERATOR_LOGIN_ID=... JBANK_OPERATOR_PASSWORD=... docker compose ... up
+      JBANK_OPERATOR_LOGIN_ID: ${JBANK_OPERATOR_LOGIN_ID:-}
+      JBANK_OPERATOR_PASSWORD: ${JBANK_OPERATOR_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy
