@@ -57,17 +57,14 @@ public class AccountController {
     return ResponseEntity.ok(ApiResponse.success(response));
   }
 
-  // ponytail: 운영자 계정·역할 모델이 아직 없어(구현계획 문서 어디에도 W3 범위로 명시되지
-  // 않음) 인증된 사용자면 누구나 호출 가능하다. 운영자 로그인이 생기면 hasRole('OPERATOR')로
-  // 좁힌다.
   @Operation(
       summary = "계좌 상태변경",
       description =
           """
           ACTIVE↔SUSPENDED, ACTIVE/SUSPENDED→DORMANT, DORMANT→ACTIVE만 허용합니다.
           CLOSED로의 전환은 이 API로 할 수 없습니다(해지 API를 쓰세요). 허용되지 않는
-          전이는 409(ACC_007)가 납니다. 운영자 전용이지만 운영자 역할 모델이 아직 없어
-          인증된 사용자면 누구나 호출할 수 있습니다.
+          전이는 409(ACC_007)가 납니다. 운영자 로그인이 필요하며 고객이 호출하면
+          403이 납니다.
           """)
   @PatchMapping("/{accountId}/status")
   public ResponseEntity<ApiResponse<AccountStatusChangeResponse>> changeStatus(

@@ -26,14 +26,12 @@ public class AuditLogController {
     this.auditLogService = auditLogService;
   }
 
-  // ponytail: 운영자 계정·역할 모델이 아직 없어 인증된 사용자면 누구나 호출 가능하다.
-  // 운영자 로그인이 생기면 hasRole('OPERATOR')로 좁힌다.
   @Operation(
       summary = "감사 로그 조회",
       description =
           """
-          eventType, actorId, from, to는 선택입니다. 운영자 전용이지만 운영자 역할
-          모델이 아직 없어 인증된 사용자면 누구나 호출할 수 있습니다.
+          eventType, actorId, from, to는 선택입니다. 운영자 로그인이 필요하며 고객이
+          호출하면 403이 납니다.
           """)
   @GetMapping("/audit-logs")
   public ResponseEntity<ApiResponse<PageResponse<AuditLogResponse>>> getAuditLogs(

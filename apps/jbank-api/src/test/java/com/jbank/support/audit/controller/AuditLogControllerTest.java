@@ -8,8 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jbank.auth.config.OperatorSecurityConfig;
 import com.jbank.auth.config.SecurityConfig;
 import com.jbank.auth.jwt.JwtTokenProvider;
+import com.jbank.auth.service.OperatorAuthService;
 import com.jbank.global.config.JacksonConfig;
 import com.jbank.global.response.PageResponse;
 import com.jbank.support.audit.domain.ActorType;
@@ -28,12 +30,18 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(AuditLogController.class)
-@Import({SecurityConfig.class, JacksonConfig.class, JwtTokenProvider.class})
+@Import({
+  SecurityConfig.class,
+  OperatorSecurityConfig.class,
+  JacksonConfig.class,
+  JwtTokenProvider.class
+})
 @TestPropertySource(
     properties = "jbank.jwt.secret=test-secret-key-at-least-32-bytes-long-for-hs256")
 class AuditLogControllerTest {
 
   @Autowired private MockMvc mockMvc;
+  @MockitoBean private OperatorAuthService operatorAuthService;
 
   @MockitoBean private AuditLogService auditLogService;
 
@@ -58,7 +66,7 @@ class AuditLogControllerTest {
                 1));
 
     mockMvc
-        .perform(get("/api/v1/admin/audit-logs").with(AuthPostProcessors.asCustomer(1L)))
+        .perform(get("/api/v1/admin/audit-logs").with(AuthPostProcessors.asOperator(1L)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.totalElements").value(1))
         .andExpect(jsonPath("$.data.content[0].eventType").value("ACCOUNT_STATUS_CHANGED"));
@@ -85,7 +93,7 @@ class AuditLogControllerTest {
                 .queryParam("actorId", "OP-0007")
                 .queryParam("from", "2026-08-01T00:00:00+09:00")
                 .queryParam("to", "2026-08-05T00:00:00+09:00")
-                .with(AuthPostProcessors.asCustomer(1L)))
+                .with(AuthPostProcessors.asOperator(1L)))
         .andExpect(status().isOk());
   }
 }

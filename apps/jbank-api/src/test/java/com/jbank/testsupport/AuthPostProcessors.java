@@ -26,16 +26,33 @@ public final class AuthPostProcessors {
             List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))));
   }
 
+  public static RequestPostProcessor asOperator(Long operatorId) {
+    return SecurityMockMvcRequestPostProcessors.authentication(
+        new UsernamePasswordAuthenticationToken(
+            String.valueOf(operatorId),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_OPERATOR"))));
+  }
+
   /** CsrfDoubleSubmitFilter가 요구하는 쿠키·헤더 쌍을 같은 값으로 채운다. */
   public static RequestPostProcessor csrf() {
+    return csrf("XSRF-TOKEN");
+  }
+
+  /** 운영자 경로는 고객용과 다른 CSRF 쿠키를 쓴다. */
+  public static RequestPostProcessor operatorCsrf() {
+    return csrf("OPERATOR-XSRF-TOKEN");
+  }
+
+  private static RequestPostProcessor csrf(String cookieName) {
     return request -> {
       Cookie[] existing = request.getCookies();
       Cookie[] withCsrf =
           existing == null
-              ? new Cookie[] {new Cookie("XSRF-TOKEN", CSRF_TOKEN)}
+              ? new Cookie[] {new Cookie(cookieName, CSRF_TOKEN)}
               : Arrays.copyOf(existing, existing.length + 1);
       if (existing != null) {
-        withCsrf[existing.length] = new Cookie("XSRF-TOKEN", CSRF_TOKEN);
+        withCsrf[existing.length] = new Cookie(cookieName, CSRF_TOKEN);
       }
       request.setCookies(withCsrf);
       request.addHeader("X-CSRF-TOKEN", CSRF_TOKEN);

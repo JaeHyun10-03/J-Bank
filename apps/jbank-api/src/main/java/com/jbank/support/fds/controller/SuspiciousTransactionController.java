@@ -28,15 +28,13 @@ public class SuspiciousTransactionController {
     this.suspiciousTransactionService = suspiciousTransactionService;
   }
 
-  // ponytail: AuditLogController와 같은 이유 — 운영자 계정·역할 모델이 아직 없어
-  // 인증된 사용자면 누구나 호출 가능하다. 운영자 로그인이 생기면 hasRole('OPERATOR')로 좁힌다.
   @Operation(
       summary = "이상거래 탐지 결과 조회(API-022)",
       description =
           """
           FR-SUP-003 룰 기반 이상거래 탐지 결과를 조회합니다. ruleType, from, to는 선택입니다.
-          자동 차단은 하지 않고 조회만 제공합니다 — 운영자 전용이지만 운영자 역할 모델이
-          아직 없어 인증된 사용자면 누구나 호출할 수 있습니다.
+          자동 차단은 하지 않고 조회만 제공합니다. 운영자 로그인이 필요하며
+          고객이 호출하면 403이 납니다.
           """)
   @GetMapping("/suspicious-transactions")
   public ResponseEntity<ApiResponse<PageResponse<SuspiciousTransactionResponse>>>

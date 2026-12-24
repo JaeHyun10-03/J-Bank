@@ -6,12 +6,14 @@ import com.jbank.auth.service.OperatorAuthService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
@@ -26,7 +28,10 @@ public class OperatorSecurityConfig {
   private static final String LOGIN_PATH = "/api/v1/admin/auth/login";
 
   static final RequestMatcher OPERATOR_PATHS =
-      PathPatternRequestMatcher.withDefaults().matcher("/api/v1/admin/auth/**");
+      new OrRequestMatcher(
+          PathPatternRequestMatcher.withDefaults().matcher("/api/v1/admin/**"),
+          PathPatternRequestMatcher.withDefaults()
+              .matcher(HttpMethod.PATCH, "/api/v1/accounts/{accountId}/status"));
 
   @Bean
   @Order(1)
