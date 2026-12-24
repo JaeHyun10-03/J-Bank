@@ -1,11 +1,15 @@
 package com.jbank.transfer.controller;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,6 +31,8 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -157,5 +163,40 @@ class AccountTransactionControllerTest {
                 .with(AuthPostProcessors.asCustomer(1L))
                 .with(AuthPostProcessors.csrf()))
         .andExpect(status().isBadRequest());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"", "{", "{\"amount\":\"SECRET-INPUT\",\"channel\":\"INTERNET_BANKING\"}", "[]"})
+  void 해석할_수_없는_본문은_400이고_입력값을_되돌려주지_않는다(String body) throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/accounts/1/deposit")
+                .header("Idempotency-Key", "22222222-2222-4222-8222-222222222222")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .with(AuthPostProcessors.asCustomer(1L))
+                .with(AuthPostProcessors.csrf()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("COMMON_001_VALIDATION_FAILED"))
+        .andExpect(content().string(not(containsString("SECRET-INPUT"))));
+
+    then(depositService).shouldHaveNoInteractions();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/api/v1/accounts/abc/transactions",
+        "/api/v1/accounts/1/transactions?type=UNKNOWN",
+        "/api/v1/accounts/1/transactions?from=2027-02-30T00:00:00Z"
+      })
+  void 경로와_쿼리의_형식이_틀리면_400이다(String url) throws Exception {
+    mockMvc
+        .perform(get(url).with(AuthPostProcessors.asCustomer(1L)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error.code").value("COMMON_001_VALIDATION_FAILED"));
+
+    then(transactionHistoryService).shouldHaveNoInteractions();
   }
 }
