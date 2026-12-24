@@ -203,12 +203,14 @@ describe("송금 확인", () => {
     await screen.findByText(/처리 결과를 확인하지 못했습니다/);
     left.unmount();
 
-    show(<TransferConfirmPage />);
+    const again = show(<TransferConfirmPage />);
     expect(screen.getByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeTruthy();
     // 429는 앞서 끊긴 이체가 처리됐는지 알려주지 않으므로 그 뒤에도 키를 버리지 않는다.
     post.mockRejectedValueOnce(apiError(429, "COMMON_008_TOO_MANY_REQUESTS"));
     await userEvent.click(screen.getByRole("button", { name: "보내기" }));
     await screen.findByText(/요청이 많습니다/);
+    again.unmount();
+    show(<TransferConfirmPage />);
     post.mockResolvedValueOnce(ok({ status: "COMPLETED" }));
     await userEvent.click(screen.getByRole("button", { name: "보내기" }));
     await screen.findByText(/보냈어요/);

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import {
   SEED_CUSTOMERS,
   accountNumberByLoginId,
@@ -136,4 +136,77 @@ test.describe("계좌이체", () => {
       queryLocalDb(`SELECT status FROM transactions WHERE transaction_id = ${Number(transactionId)}`),
     ).toBe("CANCELLED");
   });
+
+  test("이체는 됐는데 응답이 끊기면, 뒤로 갔다 다시 보내도 한 번만 나간다", async ({ page }) => {
+    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await depositToPrimary(page, "100000");
+    await page.getByRole("link", { name: "이체", exact: true }).click();
+    await page.waitForURL(/\/transfer$/);
+    await enterRecipient(page, leeAccountNumber, SEED_CUSTOMERS.lee.name);
+    await enterAmount(page, "1234");
+    await page.getByRole("button", { name: "다음" }).click();
+    await page.waitForURL(/\/transfer\/confirm/);
+    const before = transferCount();
+    await loseResponseOnce(page, "**/api/v1/transfers");
+    await page.getByRole("button", { name: "보내기" }).click();
+    await expect(page.getByText(/처리 결과를 확인하지 못했습니다/)).toBeVisible();
+    expect(transferCount()).toBe(before + 1);
+
+    await page.getByRole("button", { name: "뒤로가기" }).click();
+    await page.waitForURL(/\/transfer$/);
+    await page.getByRole("button", { name: "다음" }).click();
+    await page.waitForURL(/\/transfer\/confirm/);
+    await expect(page.getByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeVisible();
+    await page.getByRole("button", { name: "보내기" }).click();
+    await expect(page.getByText("보냈어요")).toBeVisible();
+    expect(transferCount()).toBe(before + 1);
+  });
+
+  test("고액 이체의 인증 응답이 끊기면 취소라 하지 않고 거래내역을 보게 한다", async ({ page }) => {
+    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await depositToPrimary(page, "11000000");
+    await page.getByRole("link", { name: "이체", exact: true }).click();
+    await page.waitForURL(/\/transfer$/);
+    await enterRecipient(page, leeAccountNumber, SEED_CUSTOMERS.lee.name);
+    await enterAmount(page, "11000000");
+    await page.getByRole("button", { name: "다음" }).click();
+    await page.getByRole("button", { name: "보내기" }).click();
+    await page.waitForURL(/\/transfer\/otp/);
+
+    const code = await shownOtpCode(page);
+    await loseResponseOnce(page, "**/otp-verifications");
+    await page.getByLabel("인증번호").fill(code);
+    await page.getByRole("button", { name: "확인" }).click();
+    await expect(page.getByText(/처리 결과를 확인하지 못했습니다/)).toBeVisible();
+    await page.getByLabel("인증번호").fill(code);
+    await page.getByRole("button", { name: "확인" }).click();
+    await expect(page.getByText(/이미 보내졌거나 취소됐어요/)).toBeVisible();
+    await expect(page.getByText(/빠져나가지 않았어요/)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "거래내역 확인하기" }).click();
+    await page.waitForURL(/\/transactions$/);
+    const latest = page.locator("li").first();
+    await expect(latest).toContainText("-11,000,000원");
+    await expect(latest).not.toContainText("취소");
+  });
 });
+
+/** 서버는 요청을 처리했지만 응답이 브라우저에 닿지 않은 상황을 한 번 만든다. */
+async function loseResponseOnce(page: Page, url: string) {
+  await page.route(
+    url,
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+}
+
+function transferCount(): number {
+  return Number(
+    queryLocalDb(
+      `SELECT count(*) FROM transactions t JOIN accounts a ON a.account_id = t.from_account_id JOIN customers c USING (customer_id) WHERE c.login_id = 'kim01' AND t.transaction_type = 'TRANSFER'`,
+    ),
+  );
+}

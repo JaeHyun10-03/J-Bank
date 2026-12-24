@@ -163,13 +163,16 @@ describe("등록", () => {
     expect(new Set(keys).size).toBe(2);
   });
 
-  it("인증 응답이 끊긴 사이 시작된 예약은 다시 등록시키지 않고 완료로 보인다", async () => {
+  it.each([
+    [410, "AUTH_005_OTP_EXPIRED"],
+    [409, "TXN_005_TRANSACTION_NOT_PENDING"],
+  ])("인증 응답이 끊긴 뒤 %s이어도 시작된 예약이면 완료로 보인다", async (status, code) => {
     await toOtp();
     post.mockRejectedValueOnce(networkError());
     await verify();
     expect(await screen.findByText(/인증 결과를 확인하지 못했습니다/)).toBeTruthy();
     serveSaved(async () => ok({ ...item, status: "ACTIVE" }));
-    post.mockRejectedValueOnce(apiError(409, "TXN_005_TRANSACTION_NOT_PENDING"));
+    post.mockRejectedValueOnce(apiError(status, code));
     await verify();
     expect(await screen.findByText(/보내도록 등록했어요/)).toBeTruthy();
     expect(sent()).toHaveLength(1);
