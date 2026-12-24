@@ -86,7 +86,7 @@ export default function AccountDetailPage() {
               거래내역
             </AppLinkButton>
             {status === "ACTIVE" ? (
-              <div className="flex w-full gap-[8px]">
+              <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-[8px]">
                 <AppLinkButton variant="secondary" href={`/accounts/${accountId}/deposit`}>
                   입금
                 </AppLinkButton>

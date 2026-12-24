@@ -8,7 +8,7 @@ import TransactionsPage from "@/app/accounts/[accountId]/transactions/page";
 import TransferConfirmPage from "@/app/accounts/[accountId]/transfer/confirm/page";
 import TransferOtpPage from "@/app/accounts/[accountId]/transfer/otp/page";
 import TransferInputPage from "@/app/accounts/[accountId]/transfer/page";
-import SettingsPage from "@/app/menu/settings/page";
+import MenuPage from "@/app/menu/page";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
@@ -152,7 +152,7 @@ describe("고액 이체 인증번호", () => {
       otpExpiresAt: new Date(Date.now() + 60_000).toISOString(),
       demoOtpCode: "482910",
     });
-    show(<SettingsPage />);
+    show(<MenuPage />);
     await userEvent.click(screen.getByText("로그아웃"));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/login"));
     expect(useTransferWizardStore.getState()).toMatchObject({ transactionId: "", demoOtpCode: "" });

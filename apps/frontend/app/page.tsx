@@ -1,29 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import {
-  Bell,
-  Copy,
-  MoreVertical,
-  ChevronRight,
-  Landmark,
-  Receipt,
-} from "lucide-react";
-import { useAuthStore } from "@/lib/auth-store";
-import { useLogout } from "@/lib/use-logout";
-import { formatWon, isPositiveAmount } from "@/lib/format";
-import { useMyAccounts, VISIBLE_STATUSES } from "@/lib/my-accounts";
-import { MobileScreen } from "@/components/mobile-screen";
+import { Calendar, Copy, FileText, Landmark } from "lucide-react";
+import { AppLinkButton } from "@/components/app-button";
 import { BottomTabBar } from "@/components/bottom-tab-bar";
+import { MenuLink } from "@/components/menu-list";
+import { MobileScreen } from "@/components/mobile-screen";
+import { ErrorText, ScreenTitle, StateText } from "@/components/screen-parts";
+import { useAuthStore } from "@/lib/auth-store";
+import { formatWon, isPositiveAmount } from "@/lib/format";
+import { useMyAccounts, VISIBLE_STATUSES, type MyAccount } from "@/lib/my-accounts";
 
 /** 거래할 수 없는 계좌에만 붙인다. 정상 계좌는 라벨 없이 이체 버튼을 보인다. */
 const BLOCKED_LABEL: Record<string, string> = { SUSPENDED: "정지", DORMANT: "휴면" };
 
 export default function HomePage() {
-  const logout = useLogout();
   const customerId = useAuthStore((state) => state.customerId);
   const name = useAuthStore((state) => state.name);
-
   const { data, isLoading, isError } = useMyAccounts(VISIBLE_STATUSES);
 
   const accounts = data ?? [];
@@ -32,183 +26,46 @@ export default function HomePage() {
   const others = accounts.filter((account) => account !== primary);
 
   return (
-    <MobileScreen className="bg-[#edf1f7]">
-      <div className="flex w-full items-center justify-between px-[24px] pb-[16px] pt-[20px]">
-        <p className="text-[24px] font-bold text-[#191f28]">홈</p>
-        <div className="flex items-center gap-[10px]">
-          {name ? (
-            <div className="flex items-center gap-[5px] rounded-full bg-white px-[12px] py-[7px]">
-              <span className="size-[6px] rounded-full bg-[#8b95a5]" />
-              <p className="text-[13px] font-medium text-[#6b7684]">{name}님</p>
-            </div>
-          ) : null}
-          <Bell className="size-[24px] text-[#191f28]" strokeWidth={1.8} />
-          <button
-            type="button"
-            onClick={logout}
-            className="text-[13px] font-medium text-[#8b95a1] underline underline-offset-2"
-          >
-            로그아웃
-          </button>
-        </div>
-      </div>
+    <MobileScreen className="bg-page">
+      <ScreenTitle className="pt-[20px]" description={name ? `${name}님, 안녕하세요` : undefined}>
+        홈
+      </ScreenTitle>
 
       <div className="flex w-full flex-1 flex-col gap-[12px] px-[16px] pb-[24px]">
         {!customerId ? (
-          <p className="text-[14px] text-[#6b7684]">로그인이 필요합니다.</p>
+          <StateText>로그인이 필요합니다.</StateText>
         ) : isLoading ? (
-          <p className="text-[14px] text-[#6b7684]">불러오는 중...</p>
+          <StateText>불러오는 중...</StateText>
         ) : isError ? (
-          <p className="text-[14px] text-[#f04452]">계좌 목록을 불러오지 못했습니다.</p>
-        ) : accounts.length > 0 ? (
+          <ErrorText>계좌 목록을 불러오지 못했습니다.</ErrorText>
+        ) : (
           <>
             {primary ? (
-              <div className="flex w-full flex-col gap-[16px] rounded-[20px] bg-white p-[20px]">
-                <div className="flex w-full items-center justify-between">
-                  <Link
-                    href={`/accounts/${primary.accountId}`}
-                    className="flex items-center gap-[6px]"
-                  >
-                    <p className="text-[14px] font-medium text-[#6b7684]">
-                      입출금통장 {primary.accountNumber}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigator.clipboard.writeText(primary.accountNumber ?? "");
-                      }}
-                    >
-                      <Copy className="size-[16px] text-[#8b95a5]" strokeWidth={1.8} />
-                    </button>
-                  </Link>
-                  {/* ponytail: 계좌 메뉴 UI만 배치, 실제 메뉴 없음 — 오픈뱅킹/자산위젯과 같은 보류 스코프 */}
-                  <MoreVertical className="size-[16px] text-[#8b95a5]" strokeWidth={1.8} />
-                </div>
-                <p className="text-[28px] font-bold text-[#191f28]">{formatWon(primary.balance)}</p>
-                {isPositiveAmount(primary.holdAmount) ? (
-                  <p className="-mt-[8px] text-[13px] text-[#8b95a1]">
-                    출금 가능 {formatWon(primary.availableBalance)} (지급정지{" "}
-                    {formatWon(primary.holdAmount)})
-                  </p>
-                ) : null}
-                <div className="flex w-full gap-[8px]">
-                  <Link
-                    href={`/accounts/${primary.accountId}/pull`}
-                    className="flex flex-1 items-center justify-center rounded-[10px] bg-[#edf1f7] py-[13px]"
-                  >
-                    <p className="text-[15px] font-semibold text-[#4262ff]">가져오기</p>
-                  </Link>
-                  <Link
-                    href={`/accounts/${primary.accountId}/transfer`}
-                    className="flex flex-1 items-center justify-center rounded-[10px] bg-[#edf1f7] py-[13px]"
-                  >
-                    <p className="text-[15px] font-semibold text-[#4262ff]">이체하기</p>
-                  </Link>
-                </div>
-                <div className="h-px w-full bg-[#edf1f7]" />
-                <div className="flex w-full items-center gap-[12px]">
-                  <div className="flex h-[32px] w-[48px] items-center justify-center rounded-[6px] bg-[#191f28]">
-                    <p className="text-[7px] font-bold text-white">J-Bank</p>
-                  </div>
-                  <div className="flex flex-1 flex-col gap-[3px]">
-                    <p className="text-[13px] font-medium text-[#6b7684]">이번 달 카드로 쓴 돈</p>
-                    <p className="text-[18px] font-bold text-[#191f28]">0원</p>
-                  </div>
-                </div>
-                <div className="flex w-full items-center justify-center gap-[6px]">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span
-                      key={i}
-                      className={
-                        i === 0
-                          ? "size-[6px] rounded-full bg-[#191f28]"
-                          : "size-[6px] rounded-full bg-[#e0e6f1]"
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
+              <PrimaryAccountCard account={primary} />
             ) : (
-              <OpenAccountCard message="거래할 수 있는 계좌가 없습니다." />
+              <OpenAccountCard
+                message={
+                  accounts.length > 0
+                    ? "거래할 수 있는 계좌가 없습니다."
+                    : "보유한 계좌가 없습니다."
+                }
+              />
             )}
-
-            <div className="flex w-full flex-col gap-[16px] rounded-[20px] bg-white p-[20px]">
-              <div className="flex w-full items-center justify-between">
-                <p className="text-[20px] font-bold text-[#191f28]">내 자산</p>
-                <div className="flex items-center gap-[4px] text-[#8b95a5]">
-                  <p className="text-[14px] font-medium">편집</p>
-                  <div className="flex size-[14px] items-center justify-center rounded-full border border-[#e0e6f1]">
-                    <ChevronRight className="size-[10px]" strokeWidth={2} />
-                  </div>
-                </div>
-              </div>
-              {others.length > 0 ? (
-                <>
-                  <p className="text-[15px] font-bold text-[#191f28]">계좌</p>
-                  <ul className="flex w-full flex-col gap-[16px]">
-                    {others.map((account) => (
-                      <li key={account.accountId} className="flex w-full items-center gap-[12px]">
-                        <div className="flex size-[40px] items-center justify-center rounded-full bg-[#edf1f7]">
-                          <Landmark className="size-[18px] text-[#6b7684]" strokeWidth={1.8} />
-                        </div>
-                        <div className="flex flex-1 flex-col gap-[3px]">
-                          <p className="text-[14px] font-medium text-[#6b7684]">
-                            {account.accountNumber}
-                          </p>
-                          <p className="text-[18px] font-bold text-[#191f28]">
-                            {formatWon(account.balance)}
-                          </p>
-                        </div>
-                        {account.status === "ACTIVE" ? (
-                          <Link
-                            href={`/accounts/${account.accountId}/transfer`}
-                            className="rounded-full border border-[#e0e6f1] px-[16px] py-[9px]"
-                          >
-                            <p className="text-[13px] font-medium text-[#6b7684]">이체</p>
-                          </Link>
-                        ) : (
-                          <span className="rounded-full bg-[#edf1f7] px-[10px] py-[4px] text-[12px] font-medium text-[#6b7684]">
-                            {BLOCKED_LABEL[account.status ?? ""] ?? account.status}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-              <div className="flex w-full items-center gap-[12px]">
-                <div className="flex size-[40px] items-center justify-center rounded-full bg-[#edf1f7]">
-                  <Receipt className="size-[18px] text-[#6b7684]" strokeWidth={1.8} />
-                </div>
-                <div className="flex flex-1 flex-col gap-[3px]">
-                  <p className="text-[14px] font-medium text-[#6b7684]">이번 달 내 지출</p>
-                  <p className="text-[18px] font-bold text-[#191f28]">? 원</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex w-full items-center justify-between rounded-[20px] bg-[#d1d8e3] px-[20px] py-[18px]">
-              <div className="flex items-center gap-[10px]">
-                <Bell className="size-[20px] text-[#8b95a5]" strokeWidth={1.6} />
-                <div className="flex flex-col gap-[3px]">
-                  <p className="text-[12px] text-[#8b95a5]">새로워진 제이뱅크 홈</p>
-                  <p className="text-[15px] font-bold text-[#191f28]">
-                    {name ?? "고객"}님의 의견이 궁금해요
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="size-[18px] text-[#8b95a5]" strokeWidth={2} />
-            </div>
-
-            <div className="flex w-full items-center justify-center gap-[12px] pt-[4px] text-[13px]">
-              <p className="text-[#8b95a1]">간편 홈 모드</p>
-              <p className="text-[#e0e6f1]">|</p>
-              <p className="text-[#8b95a1]">홈 화면 설정</p>
-            </div>
+            {others.length > 0 ? (
+              <section className="w-full rounded-card bg-white p-[20px]">
+                <h2 className="pb-[8px] text-lg font-bold text-ink">다른 계좌</h2>
+                <ul className="flex w-full flex-col gap-[8px]">
+                  {others.map((account) => (
+                    <OtherAccountRow key={account.accountId} account={account} />
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <section className="w-full rounded-card bg-white px-[20px] py-[8px]">
+              <MenuLink href="/scheduled-transfers" Icon={Calendar} label="예약·자동이체" />
+              <MenuLink href="/contracts" Icon={FileText} label="내 가입상품" />
+            </section>
           </>
-        ) : (
-          <OpenAccountCard message="보유한 계좌가 없습니다." />
         )}
       </div>
 
@@ -217,16 +74,94 @@ export default function HomePage() {
   );
 }
 
+function PrimaryAccountCard({ account }: { account: MyAccount }) {
+  const [notice, setNotice] = useState("");
+
+  async function copyAccountNumber() {
+    try {
+      await navigator.clipboard.writeText(account.accountNumber ?? "");
+      setNotice("계좌번호를 복사했어요");
+    } catch {
+      // 권한을 막았거나 보안 연결이 아니면 복사할 수 없다.
+      setNotice("복사하지 못했어요. 계좌번호를 직접 옮겨 적어주세요.");
+    }
+  }
+
+  return (
+    <section className="flex w-full flex-col gap-[12px] rounded-card bg-white p-[20px]">
+      <div className="flex w-full items-center justify-between gap-[8px]">
+        <Link
+          href={`/accounts/${account.accountId}`}
+          className="flex min-h-[44px] items-center rounded-control text-base font-medium text-sub"
+        >
+          입출금통장 {account.accountNumber}
+        </Link>
+        <button
+          type="button"
+          aria-label="계좌번호 복사"
+          onClick={copyAccountNumber}
+          className="flex size-[44px] shrink-0 items-center justify-center rounded-control"
+        >
+          <Copy className="size-[18px] text-sub" strokeWidth={1.8} aria-hidden />
+        </button>
+      </div>
+      <p role="status" className="text-sm text-sub empty:hidden">
+        {notice}
+      </p>
+      <p className="text-3xl font-bold text-ink [overflow-wrap:anywhere]">
+        {formatWon(account.balance)}
+      </p>
+      {isPositiveAmount(account.holdAmount) ? (
+        <p className="text-sm text-sub">
+          출금 가능 {formatWon(account.availableBalance)} (지급정지 {formatWon(account.holdAmount)})
+        </p>
+      ) : null}
+      <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-[8px]">
+        <AppLinkButton variant="secondary" href={`/accounts/${account.accountId}/pull`}>
+          가져오기
+        </AppLinkButton>
+        <AppLinkButton href={`/accounts/${account.accountId}/transfer`}>이체하기</AppLinkButton>
+      </div>
+    </section>
+  );
+}
+
+function OtherAccountRow({ account }: { account: MyAccount }) {
+  return (
+    <li className="flex w-full items-center gap-[12px]">
+      <Link
+        href={`/accounts/${account.accountId}`}
+        className="flex min-h-[56px] min-w-0 flex-1 items-center gap-[12px] rounded-control"
+      >
+        <span className="flex size-[40px] shrink-0 items-center justify-center rounded-full bg-point-soft">
+          <Landmark className="size-[18px] text-brand" strokeWidth={1.8} aria-hidden />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm text-sub">{account.accountNumber}</span>
+          <span className="text-lg font-bold text-ink">{formatWon(account.balance)}</span>
+        </span>
+      </Link>
+      {account.status === "ACTIVE" ? (
+        <Link
+          href={`/accounts/${account.accountId}/transfer`}
+          className="flex min-h-[44px] shrink-0 items-center rounded-control bg-page px-[16px] text-base font-medium text-ink"
+        >
+          이체
+        </Link>
+      ) : (
+        <span className="shrink-0 rounded-full bg-page px-[10px] py-[4px] text-sm font-medium text-sub">
+          {BLOCKED_LABEL[account.status ?? ""] ?? account.status}
+        </span>
+      )}
+    </li>
+  );
+}
+
 function OpenAccountCard({ message }: { message: string }) {
   return (
-    <div className="flex w-full flex-col items-center gap-[16px] rounded-[20px] bg-white p-[20px]">
-      <p className="text-[14px] text-[#6b7684]">{message}</p>
-      <Link
-        href="/accounts/open"
-        className="flex w-full items-center justify-center rounded-[10px] bg-[#4262ff] py-[13px]"
-      >
-        <p className="text-[15px] font-semibold text-white">계좌 개설하기</p>
-      </Link>
-    </div>
+    <section className="flex w-full flex-col gap-[16px] rounded-card bg-white p-[20px]">
+      <p className="text-center text-base text-sub">{message}</p>
+      <AppLinkButton href="/accounts/open">계좌 개설하기</AppLinkButton>
+    </section>
   );
 }
