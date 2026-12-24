@@ -1,0 +1,9 @@
+{
+  "id": "refresh-token-as-access",
+  "phase": "waiting",
+  "spec_protocol": 1,
+  "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
+  "base_status": "",
+  "updated_at": "2026-12-24T06:05:47.612507+00:00",
+  "reason": "사용자 결정 대기: Q-01, Q-02, Q-03, 커밋 계획 승인"
+}
