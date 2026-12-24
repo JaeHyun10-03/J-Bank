@@ -95,6 +95,7 @@ export default function PullMoneyPage() {
         setPendingOtp({
           transactionId: data.transactionId,
           otpExpiresAt: new Date(Date.now() + OTP_VALIDITY_MS).toISOString(),
+          demoOtpCode: data.demoOtpCode ?? "",
         });
         router.push(`/accounts/${accountId}/transfer/otp`);
         return;

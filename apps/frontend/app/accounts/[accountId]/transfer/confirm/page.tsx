@@ -70,6 +70,8 @@ export default function TransferConfirmPage() {
         setPendingOtp({
           transactionId: data.transactionId,
           otpExpiresAt: new Date(Date.now() + OTP_VALIDITY_MS).toISOString(),
+          // 없을 때도 빈 값으로 덮어써 앞선 이체의 번호가 남지 않게 한다.
+          demoOtpCode: data.demoOtpCode ?? "",
         });
         router.push(`/accounts/${accountId}/transfer/otp`);
         return;

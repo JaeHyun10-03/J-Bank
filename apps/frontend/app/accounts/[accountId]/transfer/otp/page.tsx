@@ -34,6 +34,7 @@ export default function TransferOtpPage() {
 
   const transactionId = useTransferWizardStore((s) => s.transactionId);
   const otpExpiresAt = useTransferWizardStore((s) => s.otpExpiresAt);
+  const demoOtpCode = useTransferWizardStore((s) => s.demoOtpCode);
   const toAccountNumber = useTransferWizardStore((s) => s.toAccountNumber);
   const amount = useTransferWizardStore((s) => s.amount);
   const reset = useTransferWizardStore((s) => s.reset);
@@ -135,6 +136,7 @@ export default function TransferOtpPage() {
             value={otpCode}
             onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
             placeholder="인증번호"
+            aria-label="인증번호"
             disabled={expired}
             className="flex-1 bg-transparent text-[18px] font-medium leading-[26px] text-[#191f28] placeholder:text-[#8b95a1] focus:outline-none disabled:opacity-50"
           />
@@ -142,6 +144,14 @@ export default function TransferOtpPage() {
             {formatTimer(remainingSeconds)}
           </p>
         </div>
+        {demoOtpCode && !expired ? (
+          <div role="note" className="mt-[12px] rounded-[14px] bg-[#edf1f7] px-[20px] py-[14px]">
+            <p className="text-[15px] font-semibold text-[#191f28]">데모용 인증번호 {demoOtpCode}</p>
+            <p className="mt-[4px] text-[13px] text-[#4e5968]">
+              실제 문자는 보내지 않습니다. 체험을 위해 화면에 보여드려요.
+            </p>
+          </div>
+        ) : null}
         {expired ? (
           <p className="mt-[12px] text-[14px] text-[#f04452]">
             인증 시간이 만료되어 지급정지가 해제됐습니다. 이체를 다시 시도해주세요.

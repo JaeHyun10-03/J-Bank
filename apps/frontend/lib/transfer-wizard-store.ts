@@ -12,13 +12,19 @@ type TransferWizardState = {
   transactionId: string;
   /** API-008 응답에는 만료 시각이 없다 — 202를 받는 시점에 클라이언트가 3분 뒤로 직접 계산해 넣는다. */
   otpExpiresAt: string;
+  /** 서버가 데모 설정을 켰을 때만 온다. 없으면 빈 문자열이고 화면에 아무것도 보이지 않는다. */
+  demoOtpCode: string;
   setInput: (input: {
     fromAccountNumber: string;
     toAccountNumber: string;
     amount: number;
     memo: string;
   }) => void;
-  setPendingOtp: (otp: { transactionId: string; otpExpiresAt: string }) => void;
+  setPendingOtp: (otp: {
+    transactionId: string;
+    otpExpiresAt: string;
+    demoOtpCode: string;
+  }) => void;
   reset: () => void;
 };
 
@@ -29,6 +35,7 @@ const initialState = {
   memo: "",
   transactionId: "",
   otpExpiresAt: "",
+  demoOtpCode: "",
 };
 
 export const useTransferWizardStore = create<TransferWizardState>()((set) => ({
