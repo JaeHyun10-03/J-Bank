@@ -92,10 +92,9 @@ function ConfirmTrigger({
         계좌해지
       </button>
       {open ? (
-        <BottomSheet onClose={() => setOpen(false)}>
-          <div className="flex flex-col px-[20px]">
-            <p className="text-[19px] font-bold text-[#191f28]">정말 해지하시겠어요?</p>
-            <p className="mt-[8px] text-[14px] text-[#6b7684]">이 작업은 되돌릴 수 없어요.</p>
+        <BottomSheet title="정말 해지하시겠어요?" onClose={() => setOpen(false)}>
+          <div className="flex flex-col">
+            <p className="text-[14px] text-[#6b7684]">이 작업은 되돌릴 수 없어요.</p>
             <div className="h-[24px]" />
             <button
               type="button"

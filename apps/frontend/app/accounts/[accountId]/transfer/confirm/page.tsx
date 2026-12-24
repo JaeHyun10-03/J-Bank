@@ -150,10 +150,8 @@ export default function TransferConfirmPage() {
       </div>
 
       {sheet === "memo" ? (
-        <BottomSheet onClose={() => setSheet("none")}>
-          <div className="flex flex-col px-[20px]">
-            <p className="text-[19px] font-bold text-[#191f28]">받는사람에게 표시할 메모</p>
-            <div className="h-[20px]" />
+        <BottomSheet title="받는사람에게 표시할 메모" onClose={() => setSheet("none")}>
+          <div className="flex flex-col">
             <input
               autoFocus
               value={memoDraft}
@@ -174,10 +172,8 @@ export default function TransferConfirmPage() {
       ) : null}
 
       {sheet === "time" ? (
-        <BottomSheet onClose={() => setSheet("none")}>
-          <div className="flex flex-col px-[20px]">
-            <p className="text-[19px] font-bold text-[#191f28]">언제 보낼까요?</p>
-            <div className="h-[20px]" />
+        <BottomSheet title="언제 보낼까요?" onClose={() => setSheet("none")}>
+          <div className="flex flex-col">
             {/* ponytail: 예약이체 백엔드가 없어 지금 바로 보내는 선택지만 실제로 동작한다 */}
             <div className="flex items-center justify-between rounded-[14px] bg-[#f7f9fd] px-[20px] py-[18px]">
               <p className="text-[16px] font-semibold text-[#191f28]">바로 보낼게요</p>

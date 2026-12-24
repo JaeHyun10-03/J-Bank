@@ -19,12 +19,12 @@ function shuffledDigits(): string[] {
 
 export function PinDots({ value }: { value: string }) {
   return (
-    <div className="flex w-full items-center justify-center gap-[16.6px] pt-[70px]">
+    <div className="flex w-full items-center justify-center gap-[16px] pt-[56px]" role="img" aria-label={`${PIN_LENGTH}자리 중 ${value.length}자리 입력함`}>
       {Array.from({ length: PIN_LENGTH }).map((_, i) =>
         i < value.length ? (
-          <div key={i} className="size-[12px] rounded-full bg-[#0414a7]" />
+          <div key={i} className="size-[12px] rounded-full bg-brand" />
         ) : (
-          <div key={i} className="h-[1.5px] w-[16.6px] rounded-[1px] bg-[#d8d8d8]" />
+          <div key={i} className="h-[2px] w-[16px] rounded-full bg-off" />
         ),
       )}
     </div>
@@ -46,7 +46,7 @@ export function PinKeypad({ onDigit, onBackspace }: { onDigit: (d: string) => vo
   }
 
   return (
-    <div className="flex w-full flex-col items-start bg-[#f7f8fb] pb-[18px] pt-[6px]">
+    <div className="flex w-full flex-col items-start bg-panel pb-[18px] pt-[6px]">
       {[0, 1, 2, 3].map((row) => (
         <div key={row} className="flex w-full items-start">
           {keys.slice(row * 3, row * 3 + 3).map((key, i) => {
@@ -55,6 +55,7 @@ export function PinKeypad({ onDigit, onBackspace }: { onDigit: (d: string) => vo
               <button
                 key={keyId}
                 type="button"
+                aria-label={key === "back" ? "지우기" : undefined}
                 onClick={() => {
                   if (key === "재배열") handleShuffle();
                   else if (key === "back") onBackspace();
@@ -65,16 +66,16 @@ export function PinKeypad({ onDigit, onBackspace }: { onDigit: (d: string) => vo
                 onPointerLeave={onPressEnd}
                 onPointerCancel={onPressEnd}
                 className={cn(
-                  "flex h-[58px] flex-1 items-center justify-center rounded-[12px] transition-colors",
-                  pressed === keyId && "bg-[#f2f4f6]",
+                  "flex min-h-[58px] flex-1 items-center justify-center rounded-[12px] transition-colors",
+                  pressed === keyId && "bg-line",
                 )}
               >
                 {key === "재배열" ? (
-                  <span className="text-[14px] font-medium leading-[20px] text-[#6b7684]">재배열</span>
+                  <span className="text-sm font-medium text-sub">재배열</span>
                 ) : key === "back" ? (
-                  <Delete className="size-[26px] text-[#191f28]" strokeWidth={1.6} />
+                  <Delete className="size-[26px] text-ink" strokeWidth={1.6} aria-hidden />
                 ) : (
-                  <span className="text-[24px] font-medium leading-[32px] text-[#191f28]">{key}</span>
+                  <span className="text-2xl font-medium text-ink">{key}</span>
                 )}
               </button>
             );

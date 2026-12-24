@@ -26,20 +26,21 @@ export function AmountKeypad({
               <button
                 key={keyId}
                 type="button"
+                aria-label={key === "back" ? "지우기" : undefined}
                 onClick={() => (key === "back" ? onBackspace() : onDigit(key))}
                 onPointerDown={() => onPressStart(keyId)}
                 onPointerUp={onPressEnd}
                 onPointerLeave={onPressEnd}
                 onPointerCancel={onPressEnd}
                 className={cn(
-                  "flex h-[58px] flex-1 items-center justify-center rounded-[12px] transition-colors",
-                  pressed === keyId && "bg-[#f2f4f6]",
+                  "flex min-h-[58px] flex-1 items-center justify-center rounded-[12px] transition-colors",
+                  pressed === keyId && "bg-line",
                 )}
               >
                 {key === "back" ? (
-                  <Delete className="size-[24px] text-[#191f28]" strokeWidth={1.6} />
+                  <Delete className="size-[24px] text-ink" strokeWidth={1.6} aria-hidden />
                 ) : (
-                  <span className="text-[26px] font-normal leading-[32px] text-[#191f28]">{key}</span>
+                  <span className="text-2xl text-ink">{key}</span>
                 )}
               </button>
             );

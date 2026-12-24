@@ -246,10 +246,8 @@ export default function PullMoneyPage() {
         </div>
 
         {sheet === "account" ? (
-          <BottomSheet onClose={() => setSheet("none")}>
-            <div className="flex flex-col px-[20px]">
-              <p className="text-[19px] font-bold text-[#191f28]">어디서 돈을 가져올까요?</p>
-              <div className="h-[20px]" />
+          <BottomSheet title="어디서 돈을 가져올까요?" onClose={() => setSheet("none")}>
+            <div className="flex flex-col">
               {others.length === 0 ? (
                 <p className="py-[16px] text-[14px] text-[#8b95a1]">
                   가져올 수 있는 다른 계좌가 없어요.
@@ -287,8 +285,8 @@ export default function PullMoneyPage() {
         ) : null}
 
         {sheet === "amount" ? (
-          <BottomSheet onClose={() => setSheet("none")}>
-            <div className="flex flex-col px-[20px]">
+          <BottomSheet title="가져올 금액" onClose={() => setSheet("none")}>
+            <div className="flex flex-col">
               <div className="flex h-[34px] items-center gap-[6px]">
                 <div className="h-[30px] w-[3px] shrink-0 bg-[#3b5bff]" />
                 {draftValue > 0 ? (
@@ -317,7 +315,7 @@ export default function PullMoneyPage() {
               </p>
             </div>
             <div className="h-[38px]" />
-            <div className="flex gap-[10px] px-[20px]">
+            <div className="flex gap-[8px]">
               {CHIPS.map((chip) => (
                 <button
                   key={chip.label}
@@ -344,7 +342,7 @@ export default function PullMoneyPage() {
               onBackspace={() => setDraftAmount((cur) => removeLastAmountDigit(cur))}
             />
             <div className="h-[7px]" />
-            <div className="px-[20px]">
+            <div>
               <button
                 type="button"
                 disabled={draftValue <= 0 || draftValue > sourceBalance}
