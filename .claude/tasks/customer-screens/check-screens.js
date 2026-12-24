@@ -54,18 +54,18 @@ const SCREENS = [
   { name: "계좌해지", auth: true, path: (f) => `/accounts/${f.id}/close`, controls: ["뒤로가기", "계좌해지"], bottom: "계좌해지", title: "계좌해지", danger: true },
   { name: "송금 받는 계좌", auth: true, path: (f) => `/accounts/${f.id}/transfer`, controls: ["뒤로가기", "취소", "받는 계좌번호", /^최근 /, ACCOUNT_ROW, "다음"], bottom: "다음", title: "어디로 보낼까요?" },
   { name: "송금 금액", auth: true, open: (p, f) => transferTo(p, f, "amount"), controls: ["뒤로가기", "취소", ...CHIPS, ...AMOUNT_KEYS, "다음"], bottom: "다음", title: "얼마를 보낼까요?" },
-  { name: "송금 확인", auth: true, open: (p, f) => transferTo(p, f, "confirm"), controls: ["뒤로가기", "취소", "받는 사람에게 보일 메모", "보내기"], bottom: "보내기", title: "이영희님에게 N원을 보낼까요?" },
+  { name: "송금 확인", auth: true, open: (p, f) => transferTo(p, f, "confirm"), controls: ["뒤로가기", "취소", "받는 사람에게 보일 메모", "보내기"], bottom: "보내기", title: "이서연님에게 N원을 보낼까요?" },
   { name: "송금 인증번호", auth: true, open: (p, f) => transferTo(p, f, "otp"), controls: ["뒤로가기", "취소", "인증번호", "확인"], bottom: "확인", title: "인증번호를 입력해주세요" },
-  { name: "송금 완료", auth: true, open: (p, f) => transferTo(p, f, "done"), controls: ["추가이체", "확인"], bottom: "확인", title: "이영희님에게 N원을 보냈어요" },
+  { name: "송금 완료", auth: true, open: (p, f) => transferTo(p, f, "done"), controls: ["추가이체", "확인"], bottom: "확인", title: "이서연님에게 N원을 보냈어요" },
   { name: "내역 탭", auth: true, path: "/history", controls: ["계좌", "거래 종류", "시작일", "종료일", "?더 보기", ...TABS], title: "내역" },
   { name: "계좌별 내역", auth: true, path: (f) => `/accounts/${f.id}/transactions`, controls: ["뒤로가기", "거래 종류", "시작일", "종료일", "?더 보기"], title: "거래내역" },
-  { name: "예약 목록", auth: true, path: "/scheduled-transfers", controls: ["뒤로가기", /^이영희님에게 /, "예약·자동이체 등록하기"], bottom: "예약·자동이체 등록하기", title: "예약·자동이체" },
-  { name: "예약 상세", auth: true, path: (f) => `/scheduled-transfers/${f.scheduledId}`, controls: ["뒤로가기", "예약 취소하기"], bottom: "예약 취소하기", title: "이영희님에게 N원", danger: true },
+  { name: "예약 목록", auth: true, path: "/scheduled-transfers", controls: ["뒤로가기", /^이서연님에게 /, "예약·자동이체 등록하기"], bottom: "예약·자동이체 등록하기", title: "예약·자동이체" },
+  { name: "예약 상세", auth: true, path: (f) => `/scheduled-transfers/${f.scheduledId}`, controls: ["뒤로가기", "예약 취소하기"], bottom: "예약 취소하기", title: "이서연님에게 N원", danger: true },
   { name: "예약 등록 출금계좌", auth: true, path: "/scheduled-transfers/new", controls: ["뒤로가기", "취소", ACCOUNT_ROW], title: "어느 계좌에서 보낼까요?" },
   { name: "예약 등록 받는 계좌", auth: true, open: (p, f) => scheduleTo(p, f, "recipient"), controls: ["뒤로가기", "취소", "받는 계좌번호", /^최근 /, ACCOUNT_ROW, "다음"], bottom: "다음", title: "어디로 보낼까요?" },
   { name: "예약 등록 금액", auth: true, open: (p, f) => scheduleTo(p, f, "amount"), controls: ["뒤로가기", "취소", ...CHIPS.slice(0, 3), ...AMOUNT_KEYS, "다음"], bottom: "다음", title: "얼마를 보낼까요?" },
   { name: "예약 등록 날짜", auth: true, open: (p, f) => scheduleTo(p, f, "schedule"), controls: ["뒤로가기", "취소", "한 번만", "매달", "시작일", "매달 보낼 날", "종료일(선택)", "다음"], bottom: "다음", title: "언제 보낼까요?" },
-  { name: "예약 등록 확인", auth: true, open: (p, f) => scheduleTo(p, f, "confirm"), controls: ["뒤로가기", "취소", "받는 사람에게 보일 메모", "등록하기"], bottom: "등록하기", title: "이영희님에게 매달 N원을 보낼까요?" },
+  { name: "예약 등록 확인", auth: true, open: (p, f) => scheduleTo(p, f, "confirm"), controls: ["뒤로가기", "취소", "받는 사람에게 보일 메모", "등록하기"], bottom: "등록하기", title: "이서연님에게 매달 N원을 보낼까요?" },
   { name: "전체", auth: true, path: "/menu", controls: ["이체하기", "가져오기", "예약·자동이체", "거래내역", "계좌 개설", "예적금 상품", "내 가입상품", "로그아웃", ...TABS], title: "전체" },
   { name: "상품 목록", auth: true, path: "/products", controls: [/^J키즈 적금/, /^J팜 농장/, "내 가입상품", ...TABS], title: "상품" },
   { name: "상품 상세", auth: true, path: "/products/j-farm", controls: ["뒤로가기", "가입하기"], bottom: "가입하기", title: "J팜 농장" },
@@ -172,7 +172,7 @@ async function transferTo(page, f, step) {
   );
   await page.goto(`/accounts/${f.id}/transfer`);
   await typeInto(page, "받는 계좌번호", f.toAccountNumber.replace(/\D/g, ""));
-  await page.getByText("이영희").first().waitFor();
+  await page.getByText("이서연").first().waitFor();
   await press(page, "다음");
   await page.getByText("얼마를 보낼까요?").waitFor();
   await page.waitForLoadState("networkidle");
@@ -193,7 +193,7 @@ async function scheduleTo(page, f, step) {
   await page.waitForLoadState("networkidle");
   if (step === "recipient") return;
   await typeInto(page, "받는 계좌번호", f.toAccountNumber.replace(/\D/g, ""));
-  await page.getByText("이영희").first().waitFor();
+  await page.getByText("이서연").first().waitFor();
   await press(page, "다음");
   if (step === "amount") return;
   await press(page, "1");
@@ -450,7 +450,7 @@ async function keyboardTransfer(page, f) {
   await page.goto(`/accounts/${f.id}/transfer`);
   await tabTo(page, "받는 계좌번호");
   await page.keyboard.type(f.toAccountNumber.replace(/\D/g, ""));
-  await page.getByText("이영희").first().waitFor();
+  await page.getByText("이서연").first().waitFor();
   await keyPress(page, "다음");
   await page.getByText("얼마를 보낼까요?").waitFor();
   await page.waitForLoadState("networkidle");
