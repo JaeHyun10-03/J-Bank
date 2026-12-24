@@ -19,6 +19,7 @@ import com.jbank.transfer.dto.OtpVerificationRequest;
 import com.jbank.transfer.dto.TransferRequest;
 import com.jbank.transfer.dto.TransferResponse;
 import com.jbank.transfer.service.OtpVerificationService;
+import com.jbank.transfer.service.RecipientService;
 import com.jbank.transfer.service.TransferService;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -42,6 +43,7 @@ class TransferControllerTest {
 
   @MockitoBean private TransferService transferService;
   @MockitoBean private OtpVerificationService otpVerificationService;
+  @MockitoBean private RecipientService recipientService;
 
   @Test
   void 유효한_요청이면_201과_이체결과를_반환한다() throws Exception {

@@ -4,9 +4,12 @@ import com.jbank.auth.config.CurrentCustomerId;
 import com.jbank.global.response.ApiResponse;
 import com.jbank.transfer.domain.TransactionStatus;
 import com.jbank.transfer.dto.OtpVerificationRequest;
+import com.jbank.transfer.dto.RecipientLookupRequest;
+import com.jbank.transfer.dto.RecipientResponse;
 import com.jbank.transfer.dto.TransferRequest;
 import com.jbank.transfer.dto.TransferResponse;
 import com.jbank.transfer.service.OtpVerificationService;
+import com.jbank.transfer.service.RecipientService;
 import com.jbank.transfer.service.TransferService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,11 +32,15 @@ public class TransferController {
 
   private final TransferService transferService;
   private final OtpVerificationService otpVerificationService;
+  private final RecipientService recipientService;
 
   public TransferController(
-      TransferService transferService, OtpVerificationService otpVerificationService) {
+      TransferService transferService,
+      OtpVerificationService otpVerificationService,
+      RecipientService recipientService) {
     this.transferService = transferService;
     this.otpVerificationService = otpVerificationService;
+    this.recipientService = recipientService;
   }
 
   @Operation(
@@ -85,5 +92,20 @@ public class TransferController {
     TransferResponse response =
         otpVerificationService.verify(transactionId, request.otpCode(), customerId);
     return ResponseEntity.ok(ApiResponse.success(response));
+  }
+
+  @Operation(
+      summary = "예금주 조회",
+      description =
+          """
+          받는 계좌의 예금주 이름을 확인합니다. 계좌번호가 주소와 접속 기록에 남지 않도록 POST로 받습니다.
+          없는 계좌면 404(TXN_003), 정지·해지 계좌면 409(TXN_004)이고 이름은 주지 않습니다.
+          실패한 조회와 예약이체 등록까지 합쳐 고객당 10분에 30회를 넘으면 429가 납니다.
+          """)
+  @PostMapping("/recipient-lookups")
+  public ResponseEntity<ApiResponse<RecipientResponse>> lookupRecipient(
+      @Valid @RequestBody RecipientLookupRequest request, @CurrentCustomerId Long customerId) {
+    return ResponseEntity.ok(
+        ApiResponse.success(recipientService.lookup(request.accountNumber(), customerId)));
   }
 }
