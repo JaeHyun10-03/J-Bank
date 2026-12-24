@@ -1,12 +1,15 @@
 package com.jbank.global.exception;
 
 import com.jbank.global.response.ApiResponse;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -30,6 +33,19 @@ public class GlobalExceptionHandler {
     ErrorCode errorCode = ErrorCode.COMMON_001_VALIDATION_FAILED;
     return ResponseEntity.status(errorCode.getHttpStatus())
         .body(ApiResponse.error(errorCode.name(), ex.getHeaderName() + " 헤더는 필수입니다"));
+  }
+
+  // 읽을 수 없는 본문, 타입이 틀린 경로·쿼리 값, 없는 정렬 필드는 클라이언트 오류다. 예외 메시지에는 입력값과 내부 타입
+  // 이름이 들어 있어 응답에 넣지 않는다.
+  @ExceptionHandler({
+    HttpMessageNotReadableException.class,
+    MethodArgumentTypeMismatchException.class,
+    PropertyReferenceException.class
+  })
+  public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(Exception ex) {
+    ErrorCode errorCode = ErrorCode.COMMON_001_VALIDATION_FAILED;
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .body(ApiResponse.error(errorCode.name(), errorCode.getMessage()));
   }
 
   @ExceptionHandler(DomainException.class)
