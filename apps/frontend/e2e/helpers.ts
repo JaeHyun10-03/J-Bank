@@ -5,7 +5,7 @@ import Redis from "ioredis";
 /** SeedDataRunner가 만드는 고정 계정. */
 export const SEED_CUSTOMERS = {
   kim: { loginId: "kim01", password: "seed-password-1234" },
-  lee: { loginId: "lee01", password: "seed-password-1234" },
+  lee: { loginId: "lee01", password: "seed-password-1234", name: "이서연" },
 };
 
 export async function login(page: Page, loginId: string, password: string) {
@@ -37,7 +37,7 @@ export function otpRedisClient(): Redis {
 }
 
 /**
- * 이체 화면에 보이는 데모용 인증번호를 읽는다. 서버는 번호를 로그에 남기지 않으므로 백엔드를
+ * 이체·가입·예약 화면에 보이는 데모용 인증번호를 읽는다. 서버는 번호를 로그에 남기지 않으므로 백엔드를
  * JBANK_TRANSFER_OTP_DEMO_EXPOSE=true로 띄워야 한다.
  */
 export async function shownOtpCode(page: Page): Promise<string> {
@@ -78,7 +78,7 @@ export async function enterPin(page: Page, pin: string) {
 /** 홈의 대표 계좌에 입금하고 계좌 상세로 돌아온다. seed 계좌는 잔액 0원으로 시작한다. */
 export async function depositToPrimary(page: Page, amountDigits: string) {
   await goToPrimaryAccount(page);
-  await page.getByRole("link", { name: "입금" }).click();
+  await page.getByRole("link", { name: "입금", exact: true }).click();
   await page.waitForURL(/\/deposit/);
   await enterAmount(page, amountDigits);
   await page.getByRole("button", { name: "다음" }).click();
@@ -87,45 +87,42 @@ export async function depositToPrimary(page: Page, amountDigits: string) {
   await page.getByRole("button", { name: "확인" }).click();
 }
 
-/** 새 고객으로 가입해 계좌개설 화면까지 간다. 공유 seed 고객의 계좌를 건드리면 안 되는 테스트에 쓴다. */
-export async function signUp(page: Page) {
+/** 이름부터 휴대폰번호까지 넣고 인증번호 화면으로 간다. */
+export async function signUpToOtp(page: Page): Promise<{ name: string; phone: string }> {
   const { front, back } = randomSsn();
   const phone = randomPhone();
   const name = `테스트${Date.now().toString().slice(-6)}`;
 
   await page.goto("/welcome");
   await page.getByRole("link", { name: "제이뱅크 시작하기" }).click();
-  await page.waitForURL(/\/signup\/permissions/);
-
-  await page.getByRole("button", { name: "확인" }).click();
-  await page.waitForURL(/\/signup\/onboard/);
-
-  await page.getByRole("link", { name: "제이뱅크 시작하기" }).click();
-  await page.waitForURL(/\/signup\/name/);
-
-  await page.getByPlaceholder("이름").fill(name);
+  await page.waitForURL("**/signup/name");
+  await page.getByLabel("이름").fill(name);
   await page.getByRole("button", { name: "다음" }).click();
-  await page.waitForURL(/\/signup\/ssn/);
-
-  await page.getByPlaceholder("앞자리").fill(front);
-  await page.getByPlaceholder("뒷자리").pressSequentially(back);
-  await page.getByRole("button", { name: "본인인증 진행하기" }).click();
-  await page.waitForURL(/\/signup\/phone/);
-
-  await page.getByPlaceholder("010-1234-5678").fill(phone);
-  await page.getByRole("button", { name: "본인인증 진행하기" }).click();
-  await page.waitForURL(/\/signup\/otp/);
-
-  await page.getByPlaceholder("인증번호").fill("000000");
+  await page.waitForURL("**/signup/ssn");
+  await page.getByLabel("앞 6자리").fill(front);
+  await page.getByLabel("뒤 7자리").fill(back);
   await page.getByRole("button", { name: "다음" }).click();
-  await page.waitForURL(/\/signup\/device-done/);
+  await page.waitForURL("**/signup/phone");
+  await page.getByLabel("휴대폰번호").fill(phone);
+  await page.getByRole("button", { name: "인증번호 받기" }).click();
+  await page.waitForURL("**/signup/otp");
+  return { name, phone };
+}
 
+/**
+ * 새 고객으로 가입해 계좌개설 화면까지 간다. 공유 seed 고객의 계좌를 건드리면 안 되는 테스트에 쓴다.
+ * 백엔드를 JBANK_SIGNUP_PHONE_DEMO_EXPOSE=true로 띄워야 인증번호가 화면에 보인다.
+ */
+export async function signUp(page: Page): Promise<{ name: string; phone: string }> {
+  const customer = await signUpToOtp(page);
+  await page.getByLabel("인증번호").fill(await shownOtpCode(page));
   await page.getByRole("button", { name: "확인" }).click();
-  await page.waitForURL(/\/signup\/pin/);
-
+  await page.waitForURL("**/signup/pin");
   await enterPin(page, "135790");
+  await expect(page.getByText("다시 한 번 입력해주세요")).toBeVisible();
   await enterPin(page, "135790");
-  await page.waitForURL(/\/accounts\/open/);
+  await page.waitForURL("**/accounts/open");
+  return customer;
 }
 
 /** AmountKeypad(입금/출금/이체/가입금액 공통)로 금액 자릿수를 하나씩 누른다. */
@@ -133,6 +130,14 @@ export async function enterAmount(page: Page, digits: string) {
   for (const digit of digits) {
     await page.getByRole("button", { name: digit, exact: true }).click();
   }
+}
+
+/** 받는 계좌번호를 넣고 예금주 이름이 확인되면 다음 단계로 간다. */
+export async function enterRecipient(page: Page, accountNumber: string, name: string) {
+  await page.getByLabel("받는 계좌번호").fill(accountNumber);
+  await expect(page.getByText(`예금주 ${name}`)).toBeVisible();
+  await page.getByRole("button", { name: "다음" }).click();
+  await expect(page.getByText("얼마를 보낼까요?")).toBeVisible();
 }
 
 /** 계좌개설 화면에서 계좌를 하나 만들고 홈으로 돌아가 계좌번호를 돌려준다. */
@@ -146,12 +151,17 @@ export async function openNewAccount(page: Page): Promise<string> {
   return match[0];
 }
 
+/** 로컬 postgres 컨테이너에 SQL 하나를 실행하고 결과 한 칸을 돌려준다. */
+export function queryLocalDb(sql: string): string {
+  return execSync(`docker exec compose-postgres-1 psql -U jbank -d jbank -tAc "${sql}"`)
+    .toString()
+    .trim();
+}
+
 /** 로그인 화면으로는 다른 고객의 계좌번호를 알 방법이 없어 로컬 postgres 컨테이너를 직접 조회한다. */
 export function accountNumberByLoginId(loginId: string): string {
   const sql = `SELECT a.account_number FROM accounts a JOIN customers c ON c.customer_id = a.customer_id WHERE c.login_id = '${loginId}' LIMIT 1;`;
-  const out = execSync(
-    `docker exec compose-postgres-1 psql -U jbank -d jbank -tAc "${sql}"`,
-  ).toString().trim();
+  const out = queryLocalDb(sql);
   if (!out) throw new Error(`account not found for loginId=${loginId}`);
   return out;
 }
@@ -159,9 +169,7 @@ export function accountNumberByLoginId(loginId: string): string {
 /** 계좌해지 화면은 accountId로만 진입 가능한데 계좌개설 완료 화면은 accountNumber만 보여준다. */
 export function accountIdByAccountNumber(accountNumber: string): string {
   const sql = `SELECT account_id FROM accounts WHERE account_number = '${accountNumber}' LIMIT 1;`;
-  const out = execSync(
-    `docker exec compose-postgres-1 psql -U jbank -d jbank -tAc "${sql}"`,
-  ).toString().trim();
+  const out = queryLocalDb(sql);
   if (!out) throw new Error(`accountId not found for accountNumber=${accountNumber}`);
   return out;
 }

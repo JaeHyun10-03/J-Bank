@@ -20,9 +20,19 @@ test.describe("로그인/로그아웃", () => {
 
   test("로그아웃하면 로그인 화면으로 돌아가고 인증 쿠키가 지워진다", async ({ page }) => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await page.getByRole("link", { name: "전체" }).click();
     await page.getByRole("button", { name: "로그아웃" }).click();
     await page.waitForURL(/\/login/);
     await page.goto("/");
     await page.waitForURL(/\/welcome/);
+  });
+
+  test("로그인한 적이 있는 기기는 간편비밀번호만 묻고, 아이디 로그인으로 바꿀 수 있다", async ({ page }) => {
+    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await page.getByRole("link", { name: "전체" }).click();
+    await page.getByRole("button", { name: "로그아웃" }).click();
+    await expect(page.getByRole("heading", { name: "간편비밀번호" })).toBeVisible();
+    await page.getByRole("link", { name: "다른 방법으로 로그인" }).click();
+    await page.waitForURL("**/login/id");
   });
 });

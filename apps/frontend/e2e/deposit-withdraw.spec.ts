@@ -7,7 +7,7 @@ test.describe("입출금", () => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
     await goToPrimaryAccount(page);
 
-    await page.getByRole("link", { name: "입금" }).click();
+    await page.getByRole("link", { name: "입금", exact: true }).click();
     await page.waitForURL(/\/deposit/);
     await enterAmount(page, "10000");
     await page.getByRole("button", { name: "다음" }).click();
@@ -15,7 +15,7 @@ test.describe("입출금", () => {
     await expect(page.getByText("10,000원이 입금됐어요")).toBeVisible();
     await page.getByRole("button", { name: "확인" }).click();
 
-    await page.getByRole("link", { name: "출금" }).click();
+    await page.getByRole("link", { name: "출금", exact: true }).click();
     await page.waitForURL(/\/withdraw/);
     await enterAmount(page, "10000");
     await page.getByRole("button", { name: "다음" }).click();
@@ -27,7 +27,7 @@ test.describe("입출금", () => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
     await goToPrimaryAccount(page);
 
-    await page.getByRole("link", { name: "출금" }).click();
+    await page.getByRole("link", { name: "출금", exact: true }).click();
     await page.waitForURL(/\/withdraw/);
     await enterAmount(page, "999999999999");
     await expect(page.getByText("출금 가능 금액을 초과했습니다")).toBeVisible();

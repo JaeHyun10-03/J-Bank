@@ -12,18 +12,26 @@ test("상품 목록에서 J팜을 가입하면 계약번호와 만기일이 뜬�
   await page.goto("/products");
   await page.getByRole("link", { name: /J팜 농장/ }).click();
   await page.waitForURL(/\/products\/j-farm$/);
-  await page.getByRole("button", { name: "농장 만들기" }).click();
+  await page.getByRole("link", { name: "가입하기" }).click();
   await page.waitForURL(/\/products\/j-farm\/subscribe/);
 
   await page.getByText("입출금통장").first().click();
   await enterAmount(page, "10000");
   await page.getByRole("button", { name: "가입하기" }).click();
 
-  await expect(page.getByText("가입이")).toBeVisible();
-  const contractText = await page.getByText(/계약번호 \d+/).textContent();
+  await expect(page.getByText("가입이 완료됐어요")).toBeVisible();
+  const contractNumber = await page.locator("dt", { hasText: "계약번호" }).locator("+ dd").textContent();
 
-  await page.getByRole("button", { name: "내 가입상품 보기" }).click();
+  await page.getByRole("link", { name: "내 가입상품 보기" }).click();
   await page.waitForURL(/\/contracts/);
   // 실행할 때마다 계약이 하나씩 늘어 상품코드로는 하나를 특정할 수 없다. 방금 받은 계약번호로 확인한다.
-  await expect(page.getByText(contractText!, { exact: true })).toBeVisible();
+  // 목록은 가입한 순서라 새 계약은 뒤쪽에 있다. 나올 때까지 이어서 불러온다.
+  const contract = page.locator("section", { has: page.getByText(contractNumber!, { exact: true }) });
+  await expect(page.getByText("계약번호").first()).toBeVisible();
+  while ((await contract.count()) === 0) {
+    const loaded = await page.getByText("계약번호").count();
+    await page.getByRole("button", { name: "더 보기" }).click();
+    await expect.poll(() => page.getByText("계약번호").count()).toBeGreaterThan(loaded);
+  }
+  await expect(contract.getByRole("heading", { name: "J팜 농장" })).toBeVisible();
 });

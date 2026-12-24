@@ -4,9 +4,11 @@ import {
   accountNumberByLoginId,
   depositToPrimary,
   enterAmount,
+  enterRecipient,
   expireOtp,
   login,
   otpRedisClient,
+  queryLocalDb,
   shownOtpCode,
   wrongOtpCode,
 } from "./helpers";
@@ -24,25 +26,44 @@ test.describe("계좌이체", () => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
     await depositToPrimary(page, "100000");
 
-    await page.getByRole("link", { name: "이체" }).click();
+    await page.getByRole("link", { name: "이체", exact: true }).click();
     await page.waitForURL(/\/transfer$/);
-    await page.getByPlaceholder("계좌번호 입력").fill(leeAccountNumber);
-    await page.getByRole("button", { name: "다음" }).click();
+    await enterRecipient(page, leeAccountNumber, SEED_CUSTOMERS.lee.name);
     await enterAmount(page, "50000");
     await page.getByRole("button", { name: "다음" }).click();
     await page.waitForURL(/\/transfer\/confirm/);
     await page.getByRole("button", { name: "보내기" }).click();
-    await expect(page.getByText("보냈어요")).toBeVisible();
+    await expect(page.getByText(/이서연님에게\s*50,000원을 보냈어요/)).toBeVisible();
+
+    // 완료 화면의 잔액이 DB와 같고, 내역 맨 위에 방금 보낸 이체가 출금으로 나온다.
+    const from = queryLocalDb(
+      `SELECT a.current_balance_cache::bigint FROM accounts a JOIN customers c USING (customer_id) WHERE c.login_id = 'kim01' AND a.status = 'ACTIVE' ORDER BY a.account_id LIMIT 1`,
+    );
+    const balance = `${Number(from).toLocaleString("ko-KR")}원`;
+    await expect(page.getByText(balance, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "확인" }).click();
+    await page.getByRole("link", { name: "내역" }).click();
+    const latest = page.locator("li").first();
+    await expect(latest).toContainText("이서연");
+    await expect(latest).toContainText("-50,000원");
+    await expect(latest).toContainText(`잔액 ${balance}`);
+  });
+
+  test("없는 계좌번호로는 다음 단계로 갈 수 없다", async ({ page }) => {
+    await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+    await page.getByRole("link", { name: "이체하기" }).click();
+    await page.getByLabel("받는 계좌번호").fill("999-999999-9");
+    await expect(page.getByText("계좌번호를 다시 확인해주세요.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "다음" })).toBeDisabled();
   });
 
   test("임계금액 초과 이체는 OTP 인증 후 완료된다", async ({ page }) => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
     await depositToPrimary(page, "15000000");
 
-    await page.getByRole("link", { name: "이체" }).click();
+    await page.getByRole("link", { name: "이체", exact: true }).click();
     await page.waitForURL(/\/transfer$/);
-    await page.getByPlaceholder("계좌번호 입력").fill(leeAccountNumber);
-    await page.getByRole("button", { name: "다음" }).click();
+    await enterRecipient(page, leeAccountNumber, SEED_CUSTOMERS.lee.name);
     await enterAmount(page, "11000000");
     await page.getByRole("button", { name: "다음" }).click();
     await page.waitForURL(/\/transfer\/confirm/);
@@ -56,7 +77,7 @@ test.describe("계좌이체", () => {
 
     await page.waitForURL(/\/transfer\/otp/);
     await expect(page.getByText(/실제 문자는 보내지 않습니다/)).toBeVisible();
-    await page.getByPlaceholder("인증번호").fill(await shownOtpCode(page));
+    await page.getByLabel("인증번호").fill(await shownOtpCode(page));
     await page.getByRole("button", { name: "확인" }).click();
     await expect(page.getByText("보냈어요")).toBeVisible();
   });
@@ -65,16 +86,15 @@ test.describe("계좌이체", () => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
     await depositToPrimary(page, "11000000");
 
-    await page.getByRole("link", { name: "이체" }).click();
+    await page.getByRole("link", { name: "이체", exact: true }).click();
     await page.waitForURL(/\/transfer$/);
-    await page.getByPlaceholder("계좌번호 입력").fill(leeAccountNumber);
-    await page.getByRole("button", { name: "다음" }).click();
+    await enterRecipient(page, leeAccountNumber, SEED_CUSTOMERS.lee.name);
     await enterAmount(page, "11000000");
     await page.getByRole("button", { name: "다음" }).click();
     await page.getByRole("button", { name: "보내기" }).click();
     await page.waitForURL(/\/transfer\/otp/);
 
-    await page.getByPlaceholder("인증번호").fill(await wrongOtpCode(page));
+    await page.getByLabel("인증번호").fill(await wrongOtpCode(page));
     await page.getByRole("button", { name: "확인" }).click();
     await expect(page.getByText("인증번호가 일치하지 않습니다")).toBeVisible();
   });
@@ -83,10 +103,9 @@ test.describe("계좌이체", () => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
     await depositToPrimary(page, "11000000");
 
-    await page.getByRole("link", { name: "이체" }).click();
+    await page.getByRole("link", { name: "이체", exact: true }).click();
     await page.waitForURL(/\/transfer$/);
-    await page.getByPlaceholder("계좌번호 입력").fill(leeAccountNumber);
-    await page.getByRole("button", { name: "다음" }).click();
+    await enterRecipient(page, leeAccountNumber, SEED_CUSTOMERS.lee.name);
     await enterAmount(page, "11000000");
     await page.getByRole("button", { name: "다음" }).click();
 
@@ -105,12 +124,14 @@ test.describe("계좌이체", () => {
       redis.disconnect();
     }
 
-    await page.getByPlaceholder("인증번호").fill("000000");
+    await page.getByLabel("인증번호").fill("000000");
     await page.getByRole("button", { name: "확인" }).click();
-    // AUTH_005_OTP_EXPIRED 처리는 안내 문구를 띄우자마자 이체입력 화면으로
-    // router.replace하므로(otp/page.tsx backToTransferInput) 메시지 자체보다
-    // 최종적으로 이체입력 화면으로 돌아왔는지를 검증한다.
+    await expect(page.getByText(/이체가 취소됐어요/)).toBeVisible();
+    await page.getByRole("button", { name: "이체 다시 시도하기" }).click();
     await page.waitForURL(/\/transfer$/);
-    await expect(page.getByText("어디로 돈을 보낼까요?")).toBeVisible();
+    await expect(page.getByText("어디로 보낼까요?")).toBeVisible();
+    expect(
+      queryLocalDb(`SELECT status FROM transactions WHERE transaction_id = ${Number(transactionId)}`),
+    ).toBe("CANCELLED");
   });
 });
