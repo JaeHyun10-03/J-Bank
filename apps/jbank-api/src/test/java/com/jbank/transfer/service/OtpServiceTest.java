@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
+import com.jbank.common.otp.OneTimeCodeStore;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -49,7 +50,7 @@ class OtpServiceTest {
     Long transactionId = nextTransactionId();
     String code = otpService.issue(transactionId);
 
-    assertThat(otpService.verify(transactionId, code)).isEqualTo(OtpService.VerifyResult.MATCH);
+    assertThat(otpService.verify(transactionId, code)).isEqualTo(OneTimeCodeStore.Result.MATCH);
   }
 
   @Test
@@ -57,7 +58,7 @@ class OtpServiceTest {
     Long transactionId = nextTransactionId();
 
     assertThat(otpService.verify(transactionId, "000000"))
-        .isEqualTo(OtpService.VerifyResult.EXPIRED);
+        .isEqualTo(OneTimeCodeStore.Result.EXPIRED);
   }
 
   @Test
@@ -66,7 +67,7 @@ class OtpServiceTest {
     String code = otpService.issue(transactionId);
     otpService.verify(transactionId, code);
 
-    assertThat(otpService.verify(transactionId, code)).isEqualTo(OtpService.VerifyResult.EXPIRED);
+    assertThat(otpService.verify(transactionId, code)).isEqualTo(OneTimeCodeStore.Result.EXPIRED);
   }
 
   @Test
@@ -75,9 +76,9 @@ class OtpServiceTest {
     otpService.issue(transactionId);
 
     assertThat(otpService.verify(transactionId, "wrong-1"))
-        .isEqualTo(OtpService.VerifyResult.MISMATCH);
+        .isEqualTo(OneTimeCodeStore.Result.MISMATCH);
     assertThat(otpService.verify(transactionId, "wrong-2"))
-        .isEqualTo(OtpService.VerifyResult.MISMATCH);
+        .isEqualTo(OneTimeCodeStore.Result.MISMATCH);
   }
 
   @Test
@@ -87,9 +88,9 @@ class OtpServiceTest {
 
     otpService.verify(transactionId, "wrong-1");
     otpService.verify(transactionId, "wrong-2");
-    OtpService.VerifyResult third = otpService.verify(transactionId, "wrong-3");
+    OneTimeCodeStore.Result third = otpService.verify(transactionId, "wrong-3");
 
-    assertThat(third).isEqualTo(OtpService.VerifyResult.LIMIT_EXCEEDED);
+    assertThat(third).isEqualTo(OneTimeCodeStore.Result.LIMIT_EXCEEDED);
   }
 
   @Test

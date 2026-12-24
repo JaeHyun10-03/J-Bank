@@ -10,6 +10,7 @@ import com.jbank.account.domain.AccountType;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.common.crypto.HmacKeyHolder;
 import com.jbank.common.crypto.PiiEncryptionKeyHolder;
+import com.jbank.common.otp.OneTimeCodeStore;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.CustomerStatus;
 import com.jbank.customer.domain.IdentityVerificationMethod;
@@ -180,7 +181,7 @@ class TransferServiceIntegrationTest {
     assertThat(ledgerEntryRepository.findByAccountId(to.getAccountId())).isEmpty();
     Long transactionId = Long.valueOf(response.transactionId());
     assertThat(otpService.verify(transactionId, "wrong-code"))
-        .isEqualTo(OtpService.VerifyResult.MISMATCH);
+        .isEqualTo(OneTimeCodeStore.Result.MISMATCH);
   }
 
   @Test

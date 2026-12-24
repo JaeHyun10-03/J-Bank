@@ -3,6 +3,7 @@ package com.jbank.transfer.service;
 import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountException;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.common.otp.OneTimeCodeStore;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionException;
@@ -54,7 +55,7 @@ public class OtpVerificationService {
       throw new AccountException(ErrorCode.COMMON_003_FORBIDDEN);
     }
 
-    OtpService.VerifyResult result = otpService.verify(transactionId, otpCode);
+    OneTimeCodeStore.Result result = otpService.verify(transactionId, otpCode);
     return switch (result) {
       case MATCH -> transferService.completeAfterOtp(transactionId);
       case MISMATCH -> throw new TransactionException(ErrorCode.AUTH_004_OTP_MISMATCH);
