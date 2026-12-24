@@ -37,7 +37,11 @@ import org.testcontainers.containers.PostgreSQLContainer;
 
 /** 고객·운영자 권한 검증의 공통 기반. 인증 객체를 넣지 않고 실제 로그인으로 받은 쿠키와 실제 필터체인만 쓴다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
-@TestPropertySource(properties = "jbank.transfer.credit-worker.enabled=false")
+@TestPropertySource(
+    properties = {
+      "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false"
+    })
 @AutoConfigureMockMvc
 abstract class AbstractRoleIntegrationTest {
 

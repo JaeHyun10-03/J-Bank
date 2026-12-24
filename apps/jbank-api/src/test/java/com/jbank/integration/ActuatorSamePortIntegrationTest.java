@@ -21,7 +21,11 @@ import org.testcontainers.containers.PostgreSQLContainer;
 // 테스트는 기본으로 지표 내보내기를 꺼서 prometheus 엔드포인트가 없다. 운영과 같게 켠다.
 @AutoConfigureObservability
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(properties = "jbank.transfer.credit-worker.enabled=false")
+@TestPropertySource(
+    properties = {
+      "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false"
+    })
 class ActuatorSamePortIntegrationTest {
 
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");

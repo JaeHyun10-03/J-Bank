@@ -51,7 +51,11 @@ import org.testcontainers.containers.PostgreSQLContainer;
  */
 @SpringBootTest
 @TestPropertySource(
-    properties = {"jbank.transfer.credit-worker.enabled=false", PhoneVerifications.DEMO_EXPOSE})
+    properties = {
+      "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false",
+      PhoneVerifications.DEMO_EXPOSE
+    })
 @AutoConfigureMockMvc
 class TokenTypeIntegrationTest {
 

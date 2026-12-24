@@ -51,6 +51,41 @@ public class ScheduledTransferRun {
 
   protected ScheduledTransferRun() {}
 
+  public ScheduledTransferRun(
+      Long scheduledTransferId, LocalDate dueDate, String transactionKey, Instant now) {
+    this.scheduledTransferId = scheduledTransferId;
+    this.dueDate = dueDate;
+    this.transactionKey = transactionKey;
+    this.status = RunStatus.RETRYING;
+    this.firstAttemptedAt = now;
+    this.lastAttemptedAt = now;
+    this.createdAt = now;
+  }
+
+  public void succeed(Long transactionId, Instant now) {
+    this.status = RunStatus.SUCCEEDED;
+    this.transactionId = transactionId;
+    this.failureCode = null;
+    this.lastAttemptedAt = now;
+  }
+
+  public void retryLater(String failureCode, Instant now) {
+    this.status = RunStatus.RETRYING;
+    this.failureCode = failureCode;
+    this.lastAttemptedAt = now;
+  }
+
+  public void fail(String failureCode, Instant now) {
+    this.status = RunStatus.FAILED;
+    this.failureCode = failureCode;
+    this.lastAttemptedAt = now;
+  }
+
+  /** 재시도를 기다리다 날짜가 바뀌었다. 시도하지 않았으므로 시도 시각과 실패 이유는 마지막 시도의 것을 둔다. */
+  public void giveUp() {
+    this.status = RunStatus.FAILED;
+  }
+
   public void cancel() {
     this.status = RunStatus.CANCELLED;
   }
@@ -71,12 +106,20 @@ public class ScheduledTransferRun {
     return status;
   }
 
+  public String getTransactionKey() {
+    return transactionKey;
+  }
+
   public Long getTransactionId() {
     return transactionId;
   }
 
   public String getFailureCode() {
     return failureCode;
+  }
+
+  public Instant getFirstAttemptedAt() {
+    return firstAttemptedAt;
   }
 
   public Instant getLastAttemptedAt() {

@@ -14,6 +14,7 @@ import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionException;
 import com.jbank.transfer.domain.TransactionStatus;
 import com.jbank.transfer.domain.TransactionType;
+import com.jbank.transfer.dto.ScheduledExecution;
 import com.jbank.transfer.dto.TransferResponse;
 import com.jbank.transfer.repository.PendingCreditRepository;
 import com.jbank.transfer.repository.TransactionRepository;
@@ -24,6 +25,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -169,6 +171,41 @@ public class TransferService {
     from.release(transaction.getAmount());
     executeTransfer(transaction, from, accounts.to());
     return toResponse(transaction, from.getCurrentBalanceCache());
+  }
+
+  /**
+   * 예약이체 한 회차를 실행한다. 예약을 잠근 트랜잭션에 반드시 참여해, 회차 결과와 함께 커밋되거나 함께 되돌려진다. 인증은 등록할 때 마쳤으므로 임계금액을 넘어도 인증
+   * 대기로 보내지 않는다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public ScheduledExecution executeScheduled(
+      Long fromAccountId, Long toAccountId, BigDecimal amount, String transactionKey, String memo) {
+    // 멱등 재요청으로 보고 성공을 돌려주면 돈이 빠지지 않은 회차가 완료로 남는다. 키는 로그에 남지 않게 메시지에서 뺀다.
+    if (transactionRepository.findByIdempotencyKey(transactionKey).isPresent()) {
+      throw new IllegalStateException("예약이체 실행용 거래 키의 거래가 이미 있습니다");
+    }
+    LockedAccounts accounts = lockAccounts(fromAccountId, toAccountId);
+    Account from = accounts.from();
+    if (from.getStatus() != AccountStatus.ACTIVE) {
+      return ScheduledExecution.rejected(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
+    }
+    if (accounts.to().getStatus() != AccountStatus.ACTIVE) {
+      return ScheduledExecution.rejected(ErrorCode.TXN_004_COUNTERPARTY_ACCOUNT_INVALID);
+    }
+    if (from.getAvailableBalance().compareTo(amount) < 0) {
+      return ScheduledExecution.rejected(ErrorCode.TXN_001_INSUFFICIENT_BALANCE);
+    }
+    Transaction transaction =
+        transactionRepository.save(
+            new Transaction(
+                TransactionType.TRANSFER,
+                from.getAccountId(),
+                accounts.to().getAccountId(),
+                amount,
+                transactionKey,
+                memo));
+    executeTransfer(transaction, from, accounts.to());
+    return ScheduledExecution.succeeded(transaction.getTransactionId());
   }
 
   private record LockedAccounts(Account from, Account to) {}

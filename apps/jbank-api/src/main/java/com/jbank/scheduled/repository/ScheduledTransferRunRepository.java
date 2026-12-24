@@ -2,6 +2,7 @@ package com.jbank.scheduled.repository;
 
 import com.jbank.scheduled.domain.RunStatus;
 import com.jbank.scheduled.domain.ScheduledTransferRun;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,9 @@ public interface ScheduledTransferRunRepository extends JpaRepository<ScheduledT
 
   Optional<ScheduledTransferRun> findByScheduledTransferIdAndStatus(
       Long scheduledTransferId, RunStatus status);
+
+  Optional<ScheduledTransferRun> findByScheduledTransferIdAndDueDate(
+      Long scheduledTransferId, LocalDate dueDate);
 
   Page<ScheduledTransferRun> findByScheduledTransferId(Long scheduledTransferId, Pageable pageable);
 

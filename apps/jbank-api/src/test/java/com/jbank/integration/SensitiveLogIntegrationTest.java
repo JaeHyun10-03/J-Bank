@@ -36,6 +36,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @TestPropertySource(
     properties = {
       "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false",
       PhoneVerifications.DEMO_EXPOSE,
       "logging.level.org.springframework.web=TRACE"
     })

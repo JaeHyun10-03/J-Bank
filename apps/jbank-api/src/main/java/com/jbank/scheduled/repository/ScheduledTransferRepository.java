@@ -2,10 +2,14 @@ package com.jbank.scheduled.repository;
 
 import com.jbank.scheduled.domain.ScheduledTransfer;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -42,6 +46,34 @@ public interface ScheduledTransferRepository extends JpaRepository<ScheduledTran
           + "(s.status = com.jbank.scheduled.domain.ScheduledTransferStatus.PENDING_OTP "
           + "and s.otpExpiresAt > :now))")
   long countInProgress(@Param("customerId") Long customerId, @Param("now") Instant now);
+
+  // 오래 밀린 회차부터 준다. 예약마다 다음 회차 하나만 들고 있어, 앞 회차가 끝나야 뒤 회차가 여기에 나온다.
+  @Query(
+      "select new com.jbank.scheduled.repository.DueRun(s.scheduledTransferId, s.nextDueDate) "
+          + "from ScheduledTransfer s "
+          + "where s.status = com.jbank.scheduled.domain.ScheduledTransferStatus.ACTIVE "
+          + "and s.nextRunAt <= :now order by s.nextRunAt, s.scheduledTransferId")
+  List<DueRun> findDue(@Param("now") Instant now, Limit limit);
+
+  // 다른 서버가 실행 중이면 건너뛴다. 찾은 뒤 잠그기 전에 다른 서버가 끝냈거나 고객이 취소했으면 조건에 맞지 않아
+  // 아무것도 돌려주지 않는다 — 한 회차가 두 번 실행되지 않는 근거다.
+  @Query(
+      value =
+          "select * from scheduled_transfers where scheduled_transfer_id = :id "
+              + "and status = 'ACTIVE' and next_due_date = :dueDate and next_run_at <= :now "
+              + "for no key update skip locked",
+      nativeQuery = true)
+  Optional<ScheduledTransfer> lockForRun(
+      @Param("id") Long id, @Param("dueDate") LocalDate dueDate, @Param("now") Instant now);
+
+  @Modifying
+  @Query(
+      "update ScheduledTransfer s "
+          + "set s.status = com.jbank.scheduled.domain.ScheduledTransferStatus.CANCELLED, "
+          + "s.nextDueDate = null, s.updatedAt = :now "
+          + "where s.status = com.jbank.scheduled.domain.ScheduledTransferStatus.PENDING_OTP "
+          + "and s.otpExpiresAt <= :now")
+  int cancelExpired(@Param("now") Instant now);
 
   // 시작된 예약과 아직 인증할 수 있는 예약만 보여준다. 인증하지 않고 끝난 것은 등록된 적이 없는 예약이다.
   @Query(

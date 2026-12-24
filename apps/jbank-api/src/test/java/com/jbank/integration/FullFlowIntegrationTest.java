@@ -47,7 +47,11 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 // 입금 반영 워커는 끄고, 반영이 필요하면 테스트가 반영 서비스를 직접 부른다(ADR 0012).
 @TestPropertySource(
-    properties = {"jbank.transfer.credit-worker.enabled=false", PhoneVerifications.DEMO_EXPOSE})
+    properties = {
+      "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false",
+      PhoneVerifications.DEMO_EXPOSE
+    })
 @AutoConfigureMockMvc
 class FullFlowIntegrationTest {
 

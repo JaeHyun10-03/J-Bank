@@ -142,6 +142,28 @@ public class ScheduledTransfer {
     finish(ScheduledTransferStatus.CANCELLED, now);
   }
 
+  /** 이 회차가 끝났다(성공이든 실패든). 다음 회차로 넘어가거나, 더 없으면 완료한다. */
+  public void advance(Instant now) {
+    if (repeatType == RepeatType.ONCE) {
+      finish(ScheduledTransferStatus.COMPLETED, now);
+      return;
+    }
+    LocalDate next = ScheduledTransferDates.nextMonthlyDueDate(nextDueDate, dayOfMonth);
+    if (endDate != null && next.isAfter(endDate)) {
+      finish(ScheduledTransferStatus.COMPLETED, now);
+      return;
+    }
+    this.nextDueDate = next;
+    this.nextRunAt = ScheduledTransferDates.runAt(next);
+    this.updatedAt = now;
+  }
+
+  /** 같은 회차를 나중에 다시 시도한다. */
+  public void retryAt(Instant retryAt, Instant now) {
+    this.nextRunAt = retryAt;
+    this.updatedAt = now;
+  }
+
   private void start(Instant now) {
     this.status = ScheduledTransferStatus.ACTIVE;
     this.nextRunAt = ScheduledTransferDates.runAt(nextDueDate);
