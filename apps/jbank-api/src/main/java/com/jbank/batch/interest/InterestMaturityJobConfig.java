@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 
-/** 만기 도래 계약에 이자를 지급하고 계약을 만기 상태로 전환한다(구현계획 W5). 청크 크기는 W6에서 측정 후 조정. */
+/** 만기 도래 계약에 원금과 이자를 지급하고 계약을 만기 상태로 전환한다(구현계획 W5). 청크 크기는 W6에서 측정 후 조정. */
 @Configuration
 public class InterestMaturityJobConfig {
 

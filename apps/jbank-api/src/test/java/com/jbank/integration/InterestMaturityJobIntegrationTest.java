@@ -99,7 +99,7 @@ class InterestMaturityJobIntegrationTest {
   }
 
   @Test
-  void 만기_도래한_계약에_이자를_지급하고_계약을_만기로_전환한다() throws Exception {
+  void 만기_도래한_계약에_원금과_이자를_지급하고_계약을_만기로_전환한다() throws Exception {
     Long customerId = saveCustomer();
     Account account = saveAccount(customerId);
     Product product = saveProduct("SAV-BATCH-001", new BigDecimal("0.0320"), 12);
@@ -118,7 +118,7 @@ class InterestMaturityJobIntegrationTest {
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
 
     Account updatedAccount = accountRepository.findById(account.getAccountId()).orElseThrow();
-    assertThat(updatedAccount.getCurrentBalanceCache()).isEqualByComparingTo("32000");
+    assertThat(updatedAccount.getCurrentBalanceCache()).isEqualByComparingTo("1032000");
 
     ProductContract updatedContract =
         productContractRepository.findById(contract.getContractId()).orElseThrow();
@@ -210,7 +210,7 @@ class InterestMaturityJobIntegrationTest {
                 .findById(account.getAccountId())
                 .orElseThrow()
                 .getCurrentBalanceCache())
-        .isEqualByComparingTo(new BigDecimal("32000").multiply(new BigDecimal("205")));
+        .isEqualByComparingTo(new BigDecimal("1032000").multiply(new BigDecimal("205")));
     assertThat(
             productContractRepository
                 .findByCustomerId(customerId, PageRequest.of(0, 300))
@@ -270,13 +270,13 @@ class InterestMaturityJobIntegrationTest {
                 .findById(account.getAccountId())
                 .orElseThrow()
                 .getCurrentBalanceCache())
-        .isEqualByComparingTo("32000");
+        .isEqualByComparingTo("1032000");
     assertThat(
             jdbcTemplate.queryForObject(
                 "select count(*) from ledger_entries where account_id = ?",
                 Long.class,
                 account.getAccountId()))
-        .isEqualTo(1L);
+        .isEqualTo(2L);
   }
 
   private Product saveProduct(
