@@ -1,0 +1,21 @@
+# verify-001의 백엔드 테스트 결과 요약(JUnit XML 집계). 적용 코드 00c6249
+ok   TokenTypeIntegrationTest 표시 없는 기존 토큰=false
+ok   TokenTypeIntegrationTest 표시 없는 기존 토큰=true
+ok   TokenTypeIntegrationTest 표시_없는_기존_갱신_토큰으로_재발급하면_표시_있는_토큰을_받는다()
+ok   TokenTypeIntegrationTest 표시 없는 기존 토큰=false
+ok   TokenTypeIntegrationTest 표시 없는 기존 토큰=true
+ok   TokenTypeIntegrationTest 이미_쓴_갱신_토큰을_다시_쓰면_계열_전체가_폐기된다()
+ok   TokenTypeIntegrationTest 표시_없는_기존_인증_토큰은_만료될_때까지_쓸_수_있다()
+ok   TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=false
+ok   TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=true
+ok   TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=false
+ok   TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=true
+ok   TokenTypeIntegrationTest 로그인부터_재발급과_로그아웃까지_그대로_동작한다()
+ok   TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=false
+ok   TokenTypeIntegrationTest token_type=OPERATOR, jti 있음=true
+ok   TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=false
+ok   TokenTypeIntegrationTest token_type=UNKNOWN, jti 있음=true
+tests 312 failed 0 skipped 0
+
+# 단독 실행: gradlew -p apps/jbank-api test --tests '*TokenTypeIntegrationTest' (1회차 결과 리뷰 뒤, 같은 코드)
+tests 16 failed 0 skipped 0

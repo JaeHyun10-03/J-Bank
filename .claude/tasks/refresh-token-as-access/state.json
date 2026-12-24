@@ -1,9 +1,38 @@
 {
   "id": "refresh-token-as-access",
-  "phase": "waiting",
+  "phase": "done",
   "spec_protocol": 1,
   "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
   "base_status": "",
-  "updated_at": "2026-12-24T06:05:47.612507+00:00",
-  "reason": "사용자 결정 대기: Q-01, Q-02, Q-03, 커밋 계획 승인"
+  "updated_at": "2026-12-24T06:44:53.591423+00:00",
+  "verifier_calls": [
+    {
+      "at": "2026-12-24T06:21:36.996067+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "2a8ad7f1dec6a2bcc2909b297701e73fb6c23e005ee59af142fceedd21b11351"
+    },
+    {
+      "at": "2026-12-24T06:23:23.895904+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "6f980bf0125b75d974f60f57dff3fa88fd4312429f83005f5f463d7ef28890d5"
+    },
+    {
+      "at": "2026-12-24T06:42:10.113914+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "e92f6f840d9195f9f7a070e59c42cd63def27d76df71d7943f3c87f22dea8e48",
+      "plan_snapshot": null
+    }
+  ],
+  "approved_plan_snapshot": "6f980bf0125b75d974f60f57dff3fa88fd4312429f83005f5f463d7ef28890d5",
+  "started": true,
+  "verify_attempts": 1,
+  "review_attempts": 1
 }

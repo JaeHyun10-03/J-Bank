@@ -1,0 +1,31 @@
+# 작업 시작 HEAD
+80543b09b1e121c14f075c1fb7506f65a76d00dc
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/JwtAuthenticationFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/jwt/JwtTokenProvider.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/AuthService.java
+M	apps/jbank-api/src/test/java/com/jbank/auth/jwt/JwtTokenProviderTest.java
+M	apps/jbank-api/src/test/java/com/jbank/auth/service/AuthServiceTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/TokenTypeIntegrationTest.java
+M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+A	docs/adr/0017-token-type.md
+A	"docs/devlog/2026-12-24_\355\206\240\355\201\260\354\232\251\353\217\204\352\265\254\353\266\204.md"
+M	docs/devlog/README.md
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ .../jbank/auth/config/JwtAuthenticationFilter.java |   2 +-
+ .../java/com/jbank/auth/jwt/JwtTokenProvider.java  |  38 ++-
+ .../java/com/jbank/auth/service/AuthService.java   |   2 +-
+ .../com/jbank/auth/jwt/JwtTokenProviderTest.java   |  66 ++++-
+ .../com/jbank/auth/service/AuthServiceTest.java    |   2 +-
+ .../integration/TokenTypeIntegrationTest.java      | 292 +++++++++++++++++++++
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |   5 +-
+ docs/adr/0017-token-type.md                        |  51 ++++
+ ...232\251\353\217\204\352\265\254\353\266\204.md" |  35 +++
+ docs/devlog/README.md                              |   1 +
+ 10 files changed, 484 insertions(+), 10 deletions(-)
+
