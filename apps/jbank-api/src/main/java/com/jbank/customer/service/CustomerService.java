@@ -27,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerService {
 
   private static final String ASSESSED_BY_SYSTEM = "SYSTEM";
+  // EDD는 고객 본인이 제출하고 운영자 심사가 없다. 운영자가 심사한 것으로 남기지 않는다.
+  private static final String ASSESSED_BY_CUSTOMER = "CUSTOMER";
 
   private final CustomerRepository customerRepository;
   private final CustomerRiskAssessmentHistoryRepository historyRepository;
@@ -120,7 +122,7 @@ public class CustomerService {
         previousAmlRiskLevel,
         request.transactionPurpose(),
         request.fundSource(),
-        "OPERATOR");
+        ASSESSED_BY_CUSTOMER);
 
     return new EddRegisterResponse(
         String.valueOf(customerId), customer.getAmlRiskLevel(), completedAt);
