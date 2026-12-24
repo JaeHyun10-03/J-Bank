@@ -112,6 +112,7 @@ export default function TransferOtpPage() {
       <MobileNavBar
         onBack={() => router.back()}
         onCancel={() => {
+          leavingRef.current = true;
           reset();
           router.push(`/accounts/${accountId}`);
         }}

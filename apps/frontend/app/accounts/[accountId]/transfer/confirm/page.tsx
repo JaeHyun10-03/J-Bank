@@ -47,8 +47,11 @@ export default function TransferConfirmPage() {
   };
   const { send, hasUnresolved } = useMoneyRequest(request);
 
+  // 스스로 나갈 때 입력을 비우면 아래의 "정보가 없으면 처음으로"가 뒤따라 실행돼 이동을 덮는다.
+  const leavingRef = useRef(false);
+
   useEffect(() => {
-    if (!toAccountNumber && !result) router.replace(`/accounts/${accountId}/transfer`);
+    if (!toAccountNumber && !result && !leavingRef.current) router.replace(`/accounts/${accountId}/transfer`);
   }, [toAccountNumber, result, accountId, router]);
 
   async function handleSend(e: React.FormEvent) {
@@ -115,6 +118,7 @@ export default function TransferConfirmPage() {
           router.back();
         }}
         onCancel={() => {
+          leavingRef.current = true;
           wizard.reset();
           router.push(`/accounts/${accountId}`);
         }}

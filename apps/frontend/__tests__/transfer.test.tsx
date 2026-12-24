@@ -479,3 +479,21 @@ it("가입 중인 상품이 있어 해지가 거절되면 이유를 알리고 �
   expect(await screen.findByText(/가입 중인 상품이 있어 해지할 수 없습니다/)).toBeTruthy();
   expect(screen.queryByText("계좌해지 완료")).toBeNull();
 });
+
+it.each([
+  ["확인", TransferConfirmPage],
+  ["인증번호", TransferOtpPage],
+])("%s 화면에서 취소하면 계좌 화면으로 가고 송금 입력으로 되돌아오지 않는다", async (_, Page) => {
+  fillTransfer();
+  useTransferWizardStore.getState().setPendingOtp({
+    transactionId: "21",
+    otpExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+    demoOtpCode: "",
+    sent: { payload: "", key: "" },
+    sourceAccountId: "1",
+  });
+  show(<Page />);
+  await userEvent.click(screen.getByRole("button", { name: "취소" }));
+  expect(router.push).toHaveBeenCalledWith("/accounts/1");
+  expect(router.replace).not.toHaveBeenCalled();
+});
