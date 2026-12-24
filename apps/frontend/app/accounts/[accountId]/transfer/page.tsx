@@ -11,18 +11,15 @@ import {
   formatWon,
   formatAccountNumber,
 } from "@/lib/format";
-import { useAuthStore } from "@/lib/auth-store";
+import { TRADABLE_STATUSES, useMyAccounts, type MyAccount } from "@/lib/my-accounts";
 import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
 import type { components } from "@/types/api";
 import { MobileScreen } from "@/components/mobile-screen";
 import { MobileNavBar } from "@/components/mobile-nav-bar";
 import { AmountKeypad } from "@/components/amount-keypad";
 
-type ApiResponsePage =
-  components["schemas"]["ApiResponsePageResponseCustomerAccountSummaryResponse"];
 type ApiResponseAccountDetailResponse = components["schemas"]["ApiResponseAccountDetailResponse"];
 type ApiResponseBalanceResponse = components["schemas"]["ApiResponseBalanceResponse"];
-type Account = components["schemas"]["CustomerAccountSummaryResponse"];
 
 const ACCOUNT_NUMBER_PATTERN = /^\d{3}-\d{6}-\d$/;
 const CHIPS = [
@@ -36,7 +33,6 @@ type AccountStep = "account" | "amount";
 export default function TransferInputPage() {
   const { accountId } = useParams<{ accountId: string }>();
   const router = useRouter();
-  const customerId = useAuthStore((state) => state.customerId);
   const setInput = useTransferWizardStore((s) => s.setInput);
 
   const accountQuery = useQuery({
@@ -53,16 +49,7 @@ export default function TransferInputPage() {
       return response.data.data;
     },
   });
-  const accountsQuery = useQuery({
-    queryKey: ["accounts", customerId],
-    queryFn: async () => {
-      const response = await apiClient.get<ApiResponsePage>(`/customers/${customerId}/accounts`, {
-        params: { page: 0, size: 20 },
-      });
-      return response.data.data?.content ?? [];
-    },
-    enabled: !!customerId,
-  });
+  const accountsQuery = useMyAccounts(TRADABLE_STATUSES);
 
   const [accountStep, setAccountStep] = useState<AccountStep>("account");
   const [accountDigits, setAccountDigits] = useState("");
@@ -74,7 +61,7 @@ export default function TransferInputPage() {
   const amountValue = Number(amount);
   const availableBalance = Number(balanceQuery.data?.availableBalance ?? 0);
 
-  function selectMyAccount(account: Account) {
+  function selectMyAccount(account: MyAccount) {
     setAccountDigits((account.accountNumber ?? "").replace(/\D/g, ""));
     setAccountError(null);
     setAccountStep("amount");

@@ -2,21 +2,24 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronDown, ChevronRight, Landmark, Plus, Zap, Check, X } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { getApiError } from "@/lib/api-error";
 import { resolveDomainError } from "@/lib/domain-error-map";
 import { appendAmountDigit, removeLastAmountDigit, formatWon } from "@/lib/format";
 import { useAuthStore } from "@/lib/auth-store";
+import {
+  myAccountsKey,
+  TRADABLE_STATUSES,
+  useMyAccounts,
+  type MyAccount,
+} from "@/lib/my-accounts";
 import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
 import type { components } from "@/types/api";
 import { AmountKeypad } from "@/components/amount-keypad";
 import { BottomSheet } from "@/components/bottom-sheet";
 
-type ApiResponsePage =
-  components["schemas"]["ApiResponsePageResponseCustomerAccountSummaryResponse"];
-type Account = components["schemas"]["CustomerAccountSummaryResponse"];
 type ApiResponseTransferResponse = components["schemas"]["ApiResponseTransferResponse"];
 
 const OTP_VALIDITY_MS = 3 * 60 * 1000;
@@ -36,31 +39,23 @@ export default function PullMoneyPage() {
   const setInput = useTransferWizardStore((s) => s.setInput);
   const setPendingOtp = useTransferWizardStore((s) => s.setPendingOtp);
 
-  const accountsQuery = useQuery({
-    queryKey: ["accounts", customerId],
-    queryFn: async () => {
-      const response = await apiClient.get<ApiResponsePage>(`/customers/${customerId}/accounts`, {
-        params: { page: 0, size: 20 },
-      });
-      return response.data.data?.content ?? [];
-    },
-    enabled: !!customerId,
-  });
+  const accountsQuery = useMyAccounts(TRADABLE_STATUSES);
 
   const [sheet, setSheet] = useState<Sheet>("none");
-  const [source, setSource] = useState<Account | null>(null);
+  const [source, setSource] = useState<MyAccount | null>(null);
   const [amount, setAmount] = useState("0");
   const [draftAmount, setDraftAmount] = useState("0");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [result, setResult] = useState<{ source: Account; amount: number } | null>(null);
+  const [result, setResult] = useState<{ source: MyAccount; amount: number } | null>(null);
 
   const current = accountsQuery.data?.find((a) => a.accountId === accountId);
   const others = (accountsQuery.data ?? []).filter((a) => a.accountId !== accountId);
   const amountValue = Number(amount);
   const draftValue = Number(draftAmount);
   const sourceBalance = Number(source?.balance ?? 0);
-  const canSubmit = !!source && amountValue > 0 && amountValue <= sourceBalance;
+  // 정상 계좌만 조회하므로 목록에 없으면 정지·휴면·해지 계좌 주소로 직접 들어온 것이다.
+  const canSubmit = !!current && !!source && amountValue > 0 && amountValue <= sourceBalance;
 
   function openAmountSheet() {
     setDraftAmount(amount === "0" ? "0" : amount);
@@ -83,7 +78,7 @@ export default function PullMoneyPage() {
         amount: amountValue,
       });
       const data = response.data.data;
-      queryClient.invalidateQueries({ queryKey: ["accounts", customerId] });
+      queryClient.invalidateQueries({ queryKey: myAccountsKey(customerId) });
       queryClient.invalidateQueries({ queryKey: ["account-balance", accountId] });
       if (data?.status === "PENDING_OTP" && data.transactionId) {
         setInput({
@@ -163,7 +158,15 @@ export default function PullMoneyPage() {
             가져오시겠어요?
           </p>
           <div className="h-[18px]" />
-          <p className="text-[15px] text-[#8b95a1]">잔액 {formatWon(current?.balance)}</p>
+          {accountsQuery.isPending ? (
+            <p className="text-[15px] text-[#8b95a1]">불러오는 중...</p>
+          ) : accountsQuery.isError ? (
+            <p className="text-[15px] text-[#f04452]">계좌 목록을 불러오지 못했습니다.</p>
+          ) : current ? (
+            <p className="text-[15px] text-[#8b95a1]">잔액 {formatWon(current.balance)}</p>
+          ) : (
+            <p className="text-[15px] text-[#f04452]">정지 또는 해지된 계좌는 거래할 수 없습니다.</p>
+          )}
           <div className="h-[51px]" />
 
           <p className="text-[15px] font-bold text-[#191f28]">가져올 통장</p>

@@ -2,9 +2,9 @@ import { test, expect } from "@playwright/test";
 import {
   SEED_CUSTOMERS,
   accountNumberByLoginId,
+  depositToPrimary,
   enterAmount,
   expireOtp,
-  goToPrimaryAccount,
   login,
   otpRedisClient,
   shownOtpCode,
@@ -19,17 +19,6 @@ test.describe("계좌이체", () => {
   test.beforeAll(() => {
     leeAccountNumber = accountNumberByLoginId(SEED_CUSTOMERS.lee.loginId);
   });
-
-  async function depositToPrimary(page: import("@playwright/test").Page, amountDigits: string) {
-    await goToPrimaryAccount(page);
-    await page.getByRole("link", { name: "입금" }).click();
-    await page.waitForURL(/\/deposit/);
-    await enterAmount(page, amountDigits);
-    await page.getByRole("button", { name: "다음" }).click();
-    await page.getByRole("button", { name: "입금하기" }).click();
-    await expect(page.getByText("입금됐어요")).toBeVisible();
-    await page.getByRole("button", { name: "확인" }).click();
-  }
 
   test("임계금액 이하 이체는 OTP 없이 바로 완료된다", async ({ page }) => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);

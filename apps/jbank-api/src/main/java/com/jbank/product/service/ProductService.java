@@ -5,6 +5,7 @@ import com.jbank.account.domain.AccountException;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.global.exception.ErrorCode;
+import com.jbank.global.paging.StablePageable;
 import com.jbank.global.response.PageResponse;
 import com.jbank.product.domain.ContractStatus;
 import com.jbank.product.domain.Product;
@@ -45,7 +46,9 @@ public class ProductService {
 
   @Transactional(readOnly = true)
   public PageResponse<ProductSummaryResponse> list(Pageable pageable) {
-    Page<Product> page = productRepository.findByStatus(ProductStatus.ON_SALE, pageable);
+    Page<Product> page =
+        productRepository.findByStatus(
+            ProductStatus.ON_SALE, StablePageable.of(pageable, "productCode"));
     return PageResponse.from(page.map(ProductService::toSummary));
   }
 
@@ -102,7 +105,9 @@ public class ProductService {
 
   @Transactional(readOnly = true)
   public PageResponse<ContractSummaryResponse> listContracts(Long customerId, Pageable pageable) {
-    Page<ProductContract> page = productContractRepository.findByCustomerId(customerId, pageable);
+    Page<ProductContract> page =
+        productContractRepository.findByCustomerId(
+            customerId, StablePageable.of(pageable, "contractId"));
     return PageResponse.from(page.map(ProductService::toContractSummary));
   }
 

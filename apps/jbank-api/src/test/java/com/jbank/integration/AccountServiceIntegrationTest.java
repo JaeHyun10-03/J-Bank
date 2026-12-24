@@ -38,15 +38,18 @@ import com.jbank.transfer.repository.TransactionRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -453,12 +456,145 @@ class AccountServiceIntegrationTest {
 
     // when
     PageResponse<CustomerAccountSummaryResponse> response =
-        accountService.listByCustomer(customerId, AccountStatus.SUSPENDED, PageRequest.of(0, 20));
+        accountService.listByCustomer(
+            customerId, List.of(AccountStatus.SUSPENDED), PageRequest.of(0, 20));
 
     // then
     assertThat(response.totalElements()).isEqualTo(1);
     assertThat(response.content().get(0).accountId()).isEqualTo(String.valueOf(toSuspendId));
     assertThat(response.content().get(0).accountId()).isNotEqualTo(String.valueOf(activeAccountId));
+  }
+
+  @Test
+  void 계좌_행이_갱신돼도_목록_순서는_계좌ID_오름차순이다() {
+    // given
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    List<String> openedOrder = saveAccounts(customerId, 3);
+    forceSequentialScan();
+    assertThat(listedIds(customerId, null, PageRequest.of(0, 20))).isEqualTo(openedOrder);
+
+    // when
+    moveRowToEnd(openedOrder.get(0));
+
+    // then
+    assertThat(physicalOrder(customerId)).isNotEqualTo(openedOrder);
+    assertThat(listedIds(customerId, null, PageRequest.of(0, 20))).isEqualTo(openedOrder);
+    assertThat(listedIds(customerId, List.of(AccountStatus.ACTIVE), PageRequest.of(0, 20)))
+        .isEqualTo(openedOrder);
+  }
+
+  @Test
+  void 페이지를_넘기는_사이_계좌가_갱신돼도_중복과_누락이_없다() {
+    // given
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    List<String> openedOrder = saveAccounts(customerId, 3);
+    forceSequentialScan();
+
+    // when
+    List<String> collected = new ArrayList<>(listedIds(customerId, null, PageRequest.of(0, 2)));
+    moveRowToEnd(collected.get(0));
+    collected.addAll(listedIds(customerId, null, PageRequest.of(1, 2)));
+
+    // then
+    assertThat(collected).containsExactlyElementsOf(openedOrder);
+  }
+
+  @Test
+  void 요청한_정렬의_값이_같으면_계좌ID_오름차순으로_정한다() {
+    // given
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    List<String> openedOrder = saveAccounts(customerId, 4);
+    accountService.changeStatus(
+        Long.valueOf(openedOrder.get(1)),
+        new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"),
+        7L);
+    accountRepository.flush();
+    forceSequentialScan();
+    moveRowToEnd(openedOrder.get(0));
+
+    // when
+    List<String> byStatus =
+        listedIds(customerId, null, PageRequest.of(0, 20, Sort.by("status").descending()));
+    List<String> byIdDescending =
+        listedIds(customerId, null, PageRequest.of(0, 20, Sort.by("accountId").descending()));
+
+    // then
+    assertThat(byStatus)
+        .containsExactly(
+            openedOrder.get(1), openedOrder.get(0), openedOrder.get(2), openedOrder.get(3));
+    assertThat(byIdDescending)
+        .containsExactly(
+            openedOrder.get(3), openedOrder.get(2), openedOrder.get(1), openedOrder.get(0));
+  }
+
+  @Test
+  void 상태를_여러_개_주면_그중_하나인_계좌만_반환하고_빈_목록이면_전체를_반환한다() {
+    // given
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    List<String> ids = saveAccounts(customerId, 4);
+    accountService.close(Long.valueOf(ids.get(0)), customerId);
+    accountService.changeStatus(
+        Long.valueOf(ids.get(1)),
+        new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"),
+        7L);
+    accountService.changeStatus(
+        Long.valueOf(ids.get(2)), new AccountStatusChangeRequest(AccountStatus.DORMANT, "테스트"), 7L);
+
+    // when & then
+    assertThat(
+            listedIds(
+                customerId,
+                List.of(AccountStatus.ACTIVE, AccountStatus.SUSPENDED, AccountStatus.DORMANT),
+                PageRequest.of(0, 20)))
+        .containsExactly(ids.get(1), ids.get(2), ids.get(3));
+    assertThat(listedIds(customerId, List.of(), PageRequest.of(0, 20)))
+        .containsExactlyElementsOf(ids);
+  }
+
+  @Test
+  void 해지_계좌가_한_페이지를_넘어도_정상_계좌가_첫_페이지에_나온다() {
+    // given
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    saveAccounts(customerId, 21).forEach(id -> accountService.close(Long.valueOf(id), customerId));
+    String activeId = saveAccounts(customerId, 1).get(0);
+
+    // when & then
+    assertThat(listedIds(customerId, List.of(AccountStatus.ACTIVE), PageRequest.of(0, 20)))
+        .containsExactly(activeId);
+  }
+
+  private List<String> saveAccounts(Long customerId, int count) {
+    return IntStream.range(0, count)
+        .mapToObj(i -> String.valueOf(saveZeroAccount(customerId).getAccountId()))
+        .toList();
+  }
+
+  private List<String> listedIds(
+      Long customerId, List<AccountStatus> statuses, PageRequest pageRequest) {
+    return accountService.listByCustomer(customerId, statuses, pageRequest).content().stream()
+        .map(CustomerAccountSummaryResponse::accountId)
+        .toList();
+  }
+
+  // ORDER BY가 없으면 행의 물리 순서가 그대로 드러나는 실행계획으로 고정한다. 통계가 없는 작은 테이블은
+  // 비트맵 스캔을 골라 결함이 있어도 순서가 유지돼 보인다. 설정은 테스트 트랜잭션과 함께 사라진다.
+  private void forceSequentialScan() {
+    jdbcTemplate.execute("set local enable_indexscan = off");
+    jdbcTemplate.execute("set local enable_bitmapscan = off");
+    jdbcTemplate.execute("set local enable_indexonlyscan = off");
+  }
+
+  // PostgreSQL의 UPDATE는 새 행 버전을 뒤에 쓴다. 거래로 잔액이 바뀔 때와 같은 이동이다.
+  private void moveRowToEnd(String accountId) {
+    jdbcTemplate.update(
+        "update accounts set updated_at = now() where account_id = ?", Long.valueOf(accountId));
+  }
+
+  private List<String> physicalOrder(Long customerId) {
+    return jdbcTemplate.queryForList(
+        "select account_id::text from accounts where customer_id = ? order by ctid",
+        String.class,
+        customerId);
   }
 
   private Long saveCustomer(KycGrade kycGrade, RiskLevel riskLevel, CustomerStatus status) {

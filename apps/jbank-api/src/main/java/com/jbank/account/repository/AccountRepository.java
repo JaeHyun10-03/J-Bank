@@ -4,6 +4,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountStatus;
 import io.micrometer.core.annotation.Timed;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -21,7 +22,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
   Page<Account> findByCustomerId(Long customerId, Pageable pageable);
 
-  Page<Account> findByCustomerIdAndStatus(Long customerId, AccountStatus status, Pageable pageable);
+  Page<Account> findByCustomerIdAndStatusIn(
+      Long customerId, Collection<AccountStatus> statuses, Pageable pageable);
 
   // 계좌번호로 한 계좌를 잠그고 읽는다. 상품 가입처럼 상태·잔액을 보고 출금까지 이어지는 흐름에서, 계좌를 처음
   // 읽는 쿼리로 써야 한다. 두 계좌를 잠글 때는 계좌번호 오름차순으로 호출해 교착상태를 막는다(FR-TXN-003).
