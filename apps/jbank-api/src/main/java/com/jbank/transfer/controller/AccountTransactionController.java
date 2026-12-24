@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import java.time.OffsetDateTime;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -50,7 +51,9 @@ public class AccountTransactionController {
   @PostMapping("/deposit")
   public ResponseEntity<ApiResponse<AccountTransactionResponse>> deposit(
       @PathVariable Long accountId,
-      @Parameter(description = "클라이언트가 생성한 UUID") @RequestHeader("Idempotency-Key")
+      @Parameter(description = "클라이언트가 생성한 UUID")
+          @RequestHeader("Idempotency-Key")
+          @Pattern(regexp = IdempotencyKeyFormat.PATTERN, message = IdempotencyKeyFormat.MESSAGE)
           String idempotencyKey,
       @Valid @RequestBody DepositRequest request,
       @CurrentCustomerId Long customerId) {
@@ -65,7 +68,9 @@ public class AccountTransactionController {
   @PostMapping("/withdraw")
   public ResponseEntity<ApiResponse<AccountTransactionResponse>> withdraw(
       @PathVariable Long accountId,
-      @Parameter(description = "클라이언트가 생성한 UUID") @RequestHeader("Idempotency-Key")
+      @Parameter(description = "클라이언트가 생성한 UUID")
+          @RequestHeader("Idempotency-Key")
+          @Pattern(regexp = IdempotencyKeyFormat.PATTERN, message = IdempotencyKeyFormat.MESSAGE)
           String idempotencyKey,
       @Valid @RequestBody DepositRequest request,
       @CurrentCustomerId Long customerId) {

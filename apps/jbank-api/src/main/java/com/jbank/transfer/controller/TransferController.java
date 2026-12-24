@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,7 +48,9 @@ public class TransferController {
           """)
   @PostMapping
   public ResponseEntity<ApiResponse<TransferResponse>> transfer(
-      @Parameter(description = "클라이언트가 생성한 UUID") @RequestHeader("Idempotency-Key")
+      @Parameter(description = "클라이언트가 생성한 UUID")
+          @RequestHeader("Idempotency-Key")
+          @Pattern(regexp = IdempotencyKeyFormat.PATTERN, message = IdempotencyKeyFormat.MESSAGE)
           String idempotencyKey,
       @Valid @RequestBody TransferRequest request,
       @CurrentCustomerId Long customerId) {

@@ -1,12 +1,15 @@
 package com.jbank.global.exception;
 
 import com.jbank.global.response.ApiResponse;
+import java.util.Objects;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -20,6 +23,21 @@ public class GlobalExceptionHandler {
         ex.getBindingResult().getFieldErrors().stream()
             .findFirst()
             .map(FieldError::getDefaultMessage)
+            .orElse(errorCode.getMessage());
+    return ResponseEntity.status(errorCode.getHttpStatus())
+        .body(ApiResponse.error(errorCode.name(), message));
+  }
+
+  // 헤더·쿼리 값에 제약이 있는 메서드는 본문 검증 실패도 이 예외로 온다. 둘 다 첫 메시지를 돌려준다.
+  @ExceptionHandler(HandlerMethodValidationException.class)
+  public ResponseEntity<ApiResponse<Void>> handleParameterValidation(
+      HandlerMethodValidationException ex) {
+    ErrorCode errorCode = ErrorCode.COMMON_001_VALIDATION_FAILED;
+    String message =
+        ex.getAllErrors().stream()
+            .map(MessageSourceResolvable::getDefaultMessage)
+            .filter(Objects::nonNull)
+            .findFirst()
             .orElse(errorCode.getMessage());
     return ResponseEntity.status(errorCode.getHttpStatus())
         .body(ApiResponse.error(errorCode.name(), message));

@@ -50,7 +50,7 @@ class AccountTransactionControllerTest {
 
   @Test
   void 유효한_요청이면_201과_입금결과를_반환한다() throws Exception {
-    given(depositService.deposit(eq(1L), any(), eq("idem-key-1"), eq(1L)))
+    given(depositService.deposit(eq(1L), any(), eq("11111111-1111-4111-8111-111111111111"), eq(1L)))
         .willReturn(
             new AccountTransactionResponse(
                 "10",
@@ -63,7 +63,7 @@ class AccountTransactionControllerTest {
     mockMvc
         .perform(
             post("/api/v1/accounts/1/deposit")
-                .header("Idempotency-Key", "idem-key-1")
+                .header("Idempotency-Key", "11111111-1111-4111-8111-111111111111")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -77,7 +77,9 @@ class AccountTransactionControllerTest {
 
   @Test
   void 출금_유효한_요청이면_201과_출금결과를_반환한다() throws Exception {
-    given(withdrawalService.withdraw(eq(1L), any(), eq("idem-key-3"), eq(1L)))
+    given(
+            withdrawalService.withdraw(
+                eq(1L), any(), eq("33333333-3333-4333-8333-333333333333"), eq(1L)))
         .willReturn(
             new AccountTransactionResponse(
                 "11",
@@ -90,7 +92,7 @@ class AccountTransactionControllerTest {
     mockMvc
         .perform(
             post("/api/v1/accounts/1/withdraw")
-                .header("Idempotency-Key", "idem-key-3")
+                .header("Idempotency-Key", "33333333-3333-4333-8333-333333333333")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -147,7 +149,7 @@ class AccountTransactionControllerTest {
     mockMvc
         .perform(
             post("/api/v1/accounts/1/deposit")
-                .header("Idempotency-Key", "idem-key-2")
+                .header("Idempotency-Key", "22222222-2222-4222-8222-222222222222")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
