@@ -82,7 +82,7 @@ public class SecurityConfig {
   // 호출하지만, 프록시가 브라우저의 Origin 헤더를 그대로 넘기므로 여기서 CORS 검사를 받는다. 그래서 두
   // 프론트 출처도 허용한다. api.j-bank.site는 운영 Swagger용이다. Caddy가 TLS를 끝내 앱은 요청을 http로
   // 보므로, 같은 출처인 https Swagger의 POST도 교차 출처로 판정된다. 운영 도메인이 바뀌면 이 값도 바꿔야 한다.
-  private CorsConfigurationSource corsConfigurationSource() {
+  static CorsConfigurationSource corsConfigurationSource() {
     CorsConfiguration configuration = new CorsConfiguration();
     configuration.setAllowedOrigins(
         List.of(

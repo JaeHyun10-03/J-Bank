@@ -25,13 +25,29 @@ public class CsrfDoubleSubmitFilter extends OncePerRequestFilter {
   // 로그인은 문서(API설계 2.8절)가 명시한 예외. 고객 등록은 로그인 이전 익명 사용자가
   // 호출하므로 XSRF-TOKEN 쿠키 자체가 존재할 수 없어 이중제출 검증이 성립하지 않는다.
   private static final Set<String> EXEMPT_PATHS = Set.of("/api/v1/auth/login", "/api/v1/customers");
-  private static final String COOKIE_NAME = "XSRF-TOKEN";
+  private static final String CUSTOMER_COOKIE_NAME = "XSRF-TOKEN";
+  // 고객용과 이름을 나눠, 같은 브라우저에서 한쪽이 로그아웃·만료돼도 다른 쪽의 변경 요청이 막히지 않게 한다.
+  private static final String OPERATOR_COOKIE_NAME = "OPERATOR-XSRF-TOKEN";
   private static final String HEADER_NAME = "X-CSRF-TOKEN";
 
   private final ObjectMapper objectMapper;
+  private final String cookieName;
+  private final Set<String> exemptPaths;
 
   public CsrfDoubleSubmitFilter(ObjectMapper objectMapper) {
+    this(objectMapper, CUSTOMER_COOKIE_NAME, EXEMPT_PATHS);
+  }
+
+  private CsrfDoubleSubmitFilter(
+      ObjectMapper objectMapper, String cookieName, Set<String> exemptPaths) {
     this.objectMapper = objectMapper;
+    this.cookieName = cookieName;
+    this.exemptPaths = exemptPaths;
+  }
+
+  /** 운영자 필터체인용. 로그인 전에는 CSRF 쿠키가 없으므로 로그인 경로만 예외로 둔다. */
+  static CsrfDoubleSubmitFilter forOperator(ObjectMapper objectMapper, String loginPath) {
+    return new CsrfDoubleSubmitFilter(objectMapper, OPERATOR_COOKIE_NAME, Set.of(loginPath));
   }
 
   @Override
@@ -39,7 +55,7 @@ public class CsrfDoubleSubmitFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
     if (SAFE_METHODS.contains(request.getMethod())
-        || EXEMPT_PATHS.contains(request.getRequestURI())) {
+        || exemptPaths.contains(request.getRequestURI())) {
       filterChain.doFilter(request, response);
       return;
     }
@@ -58,7 +74,7 @@ public class CsrfDoubleSubmitFilter extends OncePerRequestFilter {
       return Optional.empty();
     }
     return List.of(request.getCookies()).stream()
-        .filter(cookie -> COOKIE_NAME.equals(cookie.getName()))
+        .filter(cookie -> cookieName.equals(cookie.getName()))
         .map(Cookie::getValue)
         .findFirst();
   }
