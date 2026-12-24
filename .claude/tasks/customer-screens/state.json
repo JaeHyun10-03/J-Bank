@@ -1,10 +1,10 @@
 {
   "id": "customer-screens",
-  "phase": "reviewing",
+  "phase": "waiting",
   "spec_protocol": 1,
   "base_head": "a102858c75bef93cbebecff545ce0e3cb6928968",
   "base_status": "",
-  "updated_at": "2026-12-24T16:34:04.718082+00:00",
+  "updated_at": "2026-12-24T16:36:13.405955+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T07:11:56.578570+00:00",
@@ -53,11 +53,20 @@
       "attempt": 1,
       "snapshot": "b940ba92395d29d0af4da39d063bcdc41ed313d38c1b498bdfc867c440038f89",
       "plan_snapshot": null
+    },
+    {
+      "at": "2026-12-24T16:34:07.039538+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 2,
+      "snapshot": "07cdc5de4d697f17a5205db3c94a9e9536a08afa97d18175508134af74c5ffec",
+      "plan_snapshot": null
     }
   ],
   "approved_plan_snapshot": "12570748b8b8d4abdbf9ef76fb8e28401af125e225ae4bc0e09d889d1d68141a",
   "started": true,
   "verify_attempts": 4,
   "review_attempts": 2,
-  "review_pending": "07cdc5de4d697f17a5205db3c94a9e9536a08afa97d18175508134af74c5ffec"
+  "review_pending": "07cdc5de4d697f17a5205db3c94a9e9536a08afa97d18175508134af74c5ffec",
+  "reason": "재리뷰 2/3회차 응답과 09:00(KST) 이후 예약 실행 e2e 대기, I-4는 사용자 선택 대기. 재개: 지적 반영 후 start·verify, e2e 2회, 재리뷰 3/3"
 }
