@@ -162,22 +162,26 @@ public class TransferService {
 
     // 즉시 이체와 같은 락 모드(송금 NO KEY UPDATE, 수신 KEY SHARE). 수신 계좌 상태는 다시 보지 않는다 —
     // 인증 대기 이체가 들어올 계좌는 해지가 거절되므로(ACC_012) 여기서 해지된 계좌를 만날 수 없다.
-    Mode mode = lockStrategy.mode();
-    boolean forUpdate = mode != Mode.CURRENT;
-    Account from;
-    Account to;
-    if (mode == Mode.UNSORTED_FOR_UPDATE
-        || transaction.getFromAccountId() < transaction.getToAccountId()) {
-      from = lockSender(transaction.getFromAccountId(), forUpdate);
-      to = lockReceiver(transaction.getToAccountId(), forUpdate);
-    } else {
-      to = lockReceiver(transaction.getToAccountId(), forUpdate);
-      from = lockSender(transaction.getFromAccountId(), forUpdate);
-    }
+    LockedAccounts accounts =
+        lockAccounts(transaction.getFromAccountId(), transaction.getToAccountId());
+    Account from = accounts.from();
 
     from.release(transaction.getAmount());
-    executeTransfer(transaction, from, to);
+    executeTransfer(transaction, from, accounts.to());
     return toResponse(transaction, from.getCurrentBalanceCache());
+  }
+
+  private record LockedAccounts(Account from, Account to) {}
+
+  private LockedAccounts lockAccounts(Long fromAccountId, Long toAccountId) {
+    Mode mode = lockStrategy.mode();
+    boolean forUpdate = mode != Mode.CURRENT;
+    if (mode == Mode.UNSORTED_FOR_UPDATE || fromAccountId < toAccountId) {
+      Account from = lockSender(fromAccountId, forUpdate);
+      return new LockedAccounts(from, lockReceiver(toAccountId, forUpdate));
+    }
+    Account to = lockReceiver(toAccountId, forUpdate);
+    return new LockedAccounts(lockSender(fromAccountId, forUpdate), to);
   }
 
   private void executeTransfer(Transaction transaction, Account from, Account to) {
