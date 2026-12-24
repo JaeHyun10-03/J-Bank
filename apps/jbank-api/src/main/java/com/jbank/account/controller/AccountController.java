@@ -9,6 +9,7 @@ import com.jbank.account.dto.AccountStatusChangeResponse;
 import com.jbank.account.dto.BalanceResponse;
 import com.jbank.account.service.AccountService;
 import com.jbank.auth.config.CurrentCustomerId;
+import com.jbank.auth.config.CurrentOperatorId;
 import com.jbank.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -68,8 +69,11 @@ public class AccountController {
           """)
   @PatchMapping("/{accountId}/status")
   public ResponseEntity<ApiResponse<AccountStatusChangeResponse>> changeStatus(
-      @PathVariable Long accountId, @Valid @RequestBody AccountStatusChangeRequest request) {
-    AccountStatusChangeResponse response = accountService.changeStatus(accountId, request);
+      @PathVariable Long accountId,
+      @Valid @RequestBody AccountStatusChangeRequest request,
+      @CurrentOperatorId Long operatorId) {
+    AccountStatusChangeResponse response =
+        accountService.changeStatus(accountId, request, operatorId);
     return ResponseEntity.ok(ApiResponse.success(response));
   }
 

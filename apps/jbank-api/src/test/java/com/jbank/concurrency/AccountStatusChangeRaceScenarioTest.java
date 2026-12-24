@@ -40,7 +40,8 @@ class AccountStatusChangeRaceScenarioTest extends AbstractConcurrencyTest {
         () ->
             accountService.changeStatus(
                 account.getAccountId(),
-                new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트")));
+                new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"),
+                7L));
 
     Account updated = accountRepository.findById(account.getAccountId()).orElseThrow();
     assertThat(updated.getStatus()).isEqualTo(AccountStatus.SUSPENDED);

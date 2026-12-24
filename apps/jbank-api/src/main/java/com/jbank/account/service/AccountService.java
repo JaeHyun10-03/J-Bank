@@ -32,6 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccountService {
 
+  private static final String ACTOR_OPERATOR = "OPERATOR";
+  private static final String ACTOR_CUSTOMER = "CUSTOMER";
+
   private final AccountRepository accountRepository;
   private final CustomerRepository customerRepository;
   private final CustomerRiskAssessmentHistoryRepository historyRepository;
@@ -111,7 +114,7 @@ public class AccountService {
 
   @Transactional
   public AccountStatusChangeResponse changeStatus(
-      Long accountId, AccountStatusChangeRequest request) {
+      Long accountId, AccountStatusChangeRequest request, Long operatorId) {
     Account account =
         accountRepository
             .lockForStatusChange(accountId)
@@ -124,7 +127,12 @@ public class AccountService {
     account.changeStatus(request.targetStatus());
     eventPublisher.publishEvent(
         new AccountStatusChangedEvent(
-            accountId, previousStatus.name(), request.targetStatus().name(), OffsetDateTime.now()));
+            accountId,
+            previousStatus.name(),
+            request.targetStatus().name(),
+            ACTOR_OPERATOR,
+            String.valueOf(operatorId),
+            OffsetDateTime.now()));
 
     return new AccountStatusChangeResponse(
         String.valueOf(accountId), previousStatus, request.targetStatus());
@@ -159,7 +167,12 @@ public class AccountService {
     account.close();
     eventPublisher.publishEvent(
         new AccountStatusChangedEvent(
-            accountId, previousStatus.name(), account.getStatus().name(), OffsetDateTime.now()));
+            accountId,
+            previousStatus.name(),
+            account.getStatus().name(),
+            ACTOR_CUSTOMER,
+            String.valueOf(requestingCustomerId),
+            OffsetDateTime.now()));
     return new AccountCloseResponse(
         String.valueOf(accountId), account.getStatus(), account.getClosedAt());
   }

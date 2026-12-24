@@ -232,7 +232,7 @@ class AccountServiceIntegrationTest {
     // when
     AccountStatusChangeResponse response =
         accountService.changeStatus(
-            accountId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "이상거래 의심"));
+            accountId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "이상거래 의심"), 7L);
 
     // then
     assertThat(response.previousStatus()).isEqualTo(AccountStatus.ACTIVE);
@@ -257,7 +257,9 @@ class AccountServiceIntegrationTest {
     assertThatThrownBy(
             () ->
                 accountService.changeStatus(
-                    accountId, new AccountStatusChangeRequest(AccountStatus.CLOSED, "임의 해지 시도")))
+                    accountId,
+                    new AccountStatusChangeRequest(AccountStatus.CLOSED, "임의 해지 시도"),
+                    7L))
         .isInstanceOf(AccountException.class)
         .satisfies(
             ex ->
@@ -403,7 +405,7 @@ class AccountServiceIntegrationTest {
                 .open(new AccountOpenRequest(AccountType.CHECKING, BigDecimal.ZERO), customerId)
                 .accountId());
     accountService.changeStatus(
-        toSuspendId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"));
+        toSuspendId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"), 7L);
 
     // when
     PageResponse<CustomerAccountSummaryResponse> response =

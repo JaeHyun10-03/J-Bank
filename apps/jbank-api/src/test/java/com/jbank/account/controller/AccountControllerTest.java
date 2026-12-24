@@ -149,7 +149,7 @@ class AccountControllerTest {
   @Test
   void 상태변경에_성공하면_200과_변경결과를_반환한다() throws Exception {
     // given
-    given(accountService.changeStatus(eq(1L), any()))
+    given(accountService.changeStatus(eq(1L), any(), eq(7L)))
         .willReturn(
             new AccountStatusChangeResponse("1", AccountStatus.ACTIVE, AccountStatus.SUSPENDED));
 
@@ -170,7 +170,7 @@ class AccountControllerTest {
   @Test
   void 허용되지_않는_전이면_409를_반환한다() throws Exception {
     // given
-    given(accountService.changeStatus(eq(1L), any()))
+    given(accountService.changeStatus(eq(1L), any(), eq(7L)))
         .willThrow(new AccountException(ErrorCode.ACC_007_INVALID_STATUS_TRANSITION));
 
     // when & then

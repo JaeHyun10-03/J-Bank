@@ -52,8 +52,8 @@ public class AuditLogListener {
       auditLogRepository.save(
           new AuditLog(
               "ACCOUNT_STATUS_CHANGED",
-              ActorType.SYSTEM,
-              null,
+              ActorType.valueOf(event.actorType()),
+              event.actorId(),
               "ACCOUNT",
               String.valueOf(event.accountId()),
               Map.of("previousStatus", event.previousStatus(), "newStatus", event.newStatus()),
