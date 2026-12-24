@@ -16,6 +16,7 @@ import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.dto.EddRegisterRequest;
 import com.jbank.product.dto.ProductSubscribeRequest;
 import com.jbank.transfer.dto.DepositRequest;
+import com.jbank.transfer.dto.OtpVerificationRequest;
 import com.jbank.transfer.dto.TransferRequest;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -148,6 +149,34 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
           .as(entry.getKey())
           .isBetween(200, 299);
     }
+  }
+
+  // 고객도 조건이 맞아야 성공하는 두 경로. 성공은 EDD 시험과 데모 OTP 시험에서 확인한다.
+  @Test
+  void 운영자는_번호가_같은_고객의_EDD와_이체_인증도_할_수_없다() throws Exception {
+    Cookie csrf = customerSession.csrf();
+    List<Supplier<MockHttpServletRequestBuilder>> requests =
+        List.of(
+            () -> edd(customer.getCustomerId()),
+            () ->
+                body(
+                    post("/api/v1/transfers/1/otp-verifications"),
+                    new OtpVerificationRequest("123456")));
+    Map<String, String> before = snapshot();
+
+    for (Supplier<MockHttpServletRequestBuilder> request : requests) {
+      for (String cookieName : List.of("operator_token", "access_token")) {
+        expectError(
+            mockMvc.perform(
+                request
+                    .get()
+                    .cookie(new Cookie(cookieName, operatorSession.token().getValue()), csrf)
+                    .header("X-CSRF-TOKEN", csrf.getValue())),
+            401,
+            "COMMON_002_UNAUTHORIZED");
+      }
+    }
+    assertThat(snapshot()).isEqualTo(before);
   }
 
   @Test
@@ -362,7 +391,14 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
     requests.put("거래내역", () -> get(accountUrl + "/transactions"));
     requests.put("계좌 목록", () -> get(customerUrl + "/accounts"));
     requests.put("계약 목록", () -> get(customerUrl + "/contracts"));
+    Account closing = saveAccount(customer.getCustomerId(), "0.00");
+    requests.put("해지", () -> delete("/api/v1/accounts/" + closing.getAccountId()));
     requests.put("입금", this::deposit);
+    requests.put(
+        "출금",
+        () ->
+            body(post(accountUrl + "/withdraw"), new DepositRequest(new BigDecimal("1000"), "ATM"))
+                .header("Idempotency-Key", UUID.randomUUID().toString()));
     requests.put(
         "이체",
         () ->

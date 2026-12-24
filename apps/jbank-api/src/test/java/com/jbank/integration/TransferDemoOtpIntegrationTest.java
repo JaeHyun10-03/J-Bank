@@ -77,6 +77,20 @@ class TransferDemoOtpIntegrationTest extends AbstractRoleIntegrationTest {
   }
 
   @Test
+  void 운영자_로그인_비밀번호와_위조방지_토큰은_본문_로그에_남지_않는다(CapturedOutput output) throws Exception {
+    Session operator = loginOperator(9_999L, saveOperator(9_999L));
+
+    // 본문 로그가 실제로 찍혔는지 먼저 확인해야 아래 '없음'이 의미가 있다.
+    assertThat(output.getAll())
+        .contains("OperatorLoginRequest[loginId=")
+        .contains("OperatorLoginResponse[operatorId=9999");
+    assertThat(output.getAll().lines().filter(line -> line.contains("OperatorLogin")))
+        .isNotEmpty()
+        .noneMatch(line -> line.contains(PASSWORD))
+        .noneMatch(line -> line.contains(operator.csrf().getValue()));
+  }
+
+  @Test
   void 즉시_완료되는_이체에는_번호가_없다() throws Exception {
     JsonNode completed = send(transfer("10000000", UUID.randomUUID().toString()), 201);
 
