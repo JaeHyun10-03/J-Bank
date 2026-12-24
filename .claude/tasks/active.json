@@ -4,7 +4,7 @@
   "spec_protocol": 1,
   "base_head": "a102858c75bef93cbebecff545ce0e3cb6928968",
   "base_status": "",
-  "updated_at": "2026-12-24T15:53:25.024025+00:00",
+  "updated_at": "2026-12-24T16:00:01.845407+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T07:11:56.578570+00:00",
@@ -45,9 +45,19 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "12570748b8b8d4abdbf9ef76fb8e28401af125e225ae4bc0e09d889d1d68141a"
+    },
+    {
+      "at": "2026-12-24T16:00:01.845384+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "b940ba92395d29d0af4da39d063bcdc41ed313d38c1b498bdfc867c440038f89",
+      "plan_snapshot": null
     }
   ],
   "approved_plan_snapshot": "12570748b8b8d4abdbf9ef76fb8e28401af125e225ae4bc0e09d889d1d68141a",
   "started": true,
-  "verify_attempts": 2
+  "verify_attempts": 2,
+  "review_attempts": 1,
+  "review_pending": "b940ba92395d29d0af4da39d063bcdc41ed313d38c1b498bdfc867c440038f89"
 }
