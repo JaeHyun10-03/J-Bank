@@ -1,10 +1,10 @@
 {
   "id": "customer-screens",
-  "phase": "waiting",
+  "phase": "reviewing",
   "spec_protocol": 1,
   "base_head": "a102858c75bef93cbebecff545ce0e3cb6928968",
   "base_status": "",
-  "updated_at": "2026-12-24T16:44:56.686542+00:00",
+  "updated_at": "2026-12-25T00:11:42.800907+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-24T07:11:56.578570+00:00",
@@ -65,7 +65,6 @@
   ],
   "approved_plan_snapshot": "12570748b8b8d4abdbf9ef76fb8e28401af125e225ae4bc0e09d889d1d68141a",
   "started": true,
-  "verify_attempts": 5,
-  "review_attempts": 2,
-  "reason": "09:00(KST) 이후 예약 실행 e2e 대기, I-4는 사용자 선택 대기. 재개: start 후 e2e 2회, verify, 재리뷰 3/3"
+  "verify_attempts": 6,
+  "review_attempts": 2
 }
