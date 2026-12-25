@@ -6,6 +6,8 @@
 
 ## 독립 검증 결과
 
+최종 대상 snapshot: `0907b8a4682a9570c95b8966cce49caa518053e83337f25481f559977d2740f8` (verify-006). 3회차가 이 snapshot을 검토했다.
+
 ### 1회차: 수정 필요
 
 verifier의 실제 응답이다(저장소 절대 경로만 상대 경로로 바꿨다).
@@ -312,3 +314,173 @@ BE-06, FE-07, SEC-06·07, OPS-01·02·04·05·06·08, 부하 테스트, AI 제�
 1. N-1, N-2, N-3 수정과 시험 추가. 새 시험이 수정 전 코드에서 실패하는지도 기록한다.
 2. `verify` 재실행과 화면 확인 재실행(출력 보존).
 3. 09:00(KST) 이후 전체 e2e 2회.
+
+### 3회차: 통과 권고
+
+#### customer-screens 결과 리뷰 3/3회차 (마지막 재리뷰)
+
+##### 판정: 통과 권고
+
+- 2회차의 막는 지적 N-1, N-2, N-3, F-6은 해결됐다. 남은 차단·중요 지적은 없다.
+- 새 개선 지적은 4건(I-14~I-17)이고 완료를 막지 않는다. I-14와 I-15는 좁은 조건에서 돈이 두 번 나갈 수 있으므로 후속 작업으로 먼저 고치기를 권한다.
+- 명령을 실행하지 않았다. 코드와 저장된 기록만 읽었다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 모드 / 작업 | 결과 리뷰 3/3 / customer-screens |
+| snapshot | `0907b8a4…40f8` (verify-006, HEAD `1f3e33d`, dirty 아님, 검사 중 변경 없음). state.json의 `review_pending`과 같다 |
+| 적용 기준 | FE-01~06, BE-01~05·07·08, OPS-03, OPS-07(일부), SEC-01~05·08, E2E-01~06 |
+| 읽은 자료 | task·progress·review·state, testing-policy, 상세 기준 중 frontend.md와 e2e.md, 이번에 바뀐 프론트 화면과 시험, `TransactionHistoryService`, 로그 6종, verify-006 로그, 시험 XML 요약 |
+
+##### 1. 2회차 지적별 확인
+
+| 지적 | 결과 | 근거 |
+| --- | --- | --- |
+| N-1 떠난 뒤 온 성공이 키를 지움 | 해결. 좁은 틈은 I-14 | `apps/frontend/lib/money-request.ts` 79~83행: 화면에 있을 때만 키를 지운다. 20~22행: 키까지 같아야 지운다. 이체 인증은 `otp/page.tsx` 88행, 예약 인증은 `scheduled-transfers/new/page.tsx` 177행. 시험은 송금·출금·가져오기·예약·이체 인증에 있다 |
+| N-2 늦은 응답이 바뀐 입력에 섞임 | 해결 | 송금은 떠났으면 저장소와 화면을 바꾸지 않는다(`confirm/page.tsx` 69, 119, 124행). 입출금과 예약은 보내는 동안 뒤로가기를 막고, 가져오기는 고르는 칸을 막는다. 새 입력 보호와 로그아웃 뒤 응답 시험이 있다 |
+| N-3 메모가 있으면 새 키 | 해결 | `confirm/page.tsx` 62행이 보낼 때 메모를 저장하고 `transfer/page.tsx` 106행이 되살린다. Jest는 메모 있음·없음 둘 다, e2e 24번은 메모 "점심"으로 DB 건수까지 본다 |
+| F-6 예약 실행 e2e 미실행 | 해결 | `logs/e2e.md`: 09:05와 09:07(KST)에 각각 25건 통과, 건너뜀 0. 12번 시험은 실행 1건, 잔액 23,000원, 내역, 취소를 DB와 대조한다 |
+| I-9 500을 거절로 봄 | 해결 | `isOutcomeUnknown`이 5xx를 "모름"으로 본다. 시험 2건 |
+| I-10 이어 간 결과 구분 | 해결 | 송금·입출금·가져오기·예약의 완료 화면에 안내가 있다 |
+| I-11 데모 번호 | 해결 | `docs/11` 23번 |
+| I-12 화면 확인 기록 | 해결 | `logs/screens-after.md`에 커밋 `5719e82`, 시각, 전체 출력(통과 51, 실패 0) |
+| I-13 가져오기 시험 | 해결 | 취소, 인증 이동, 키 유지 3건 |
+| I-4 받는 쪽 내역 | 사용자 답 대기 | 아래 3절 |
+
+새 시험의 효과도 기록돼 있다. 수정 전 화면 코드에서는 169건 중 11건이 실패했다(`logs/mutation-frontend.md`).
+
+##### 2. 이번 수정의 회귀 확인
+
+| 걱정한 결함 | 결과 |
+| --- | --- |
+| 돈이 두 번 나감 | 일반 경로에서는 찾지 못했다. 좁은 조건 두 가지는 I-14, I-15 |
+| 보내지 않은 돈을 보냈다고 함 | 찾지 못했다. `CANCELLED`는 완료로 가지 않는다. 남겨 둔 키로 처음 결과를 받으면 누르기 전과 완료 화면 모두에 안내가 나온다 |
+| 다른 거래의 정보가 섞임 | 늦은 응답 경로는 막혔다. 가져오기 인증에서 뒤로 간 경우는 I-16 |
+| 화면에서 나갈 수 없음 | 찾지 못했다. 뒤로가기는 요청을 보내는 동안만 막히고, 입출금과 예약에는 그때도 취소 버튼이 있다 |
+
+##### 3. 남은 지적 (모두 개선, 완료를 막지 않음)
+
+###### I-14 입출금·가져오기는 버튼으로 나가는 순간을 "떠남"으로 치지 않는다
+- 기준: FE-03, E2E-03
+- 위치: `apps/frontend/components/cash-page.tsx` 123·134행, `apps/frontend/app/accounts/[accountId]/pull/page.tsx` 166행
+- 근거: 송금·인증·예약은 누르는 즉시 `onScreen.current = false`로 바꾼다. 이 두 화면은 사라질 때만 바뀐다. 출금 중 "취소"를 누르고 이동이 끝나기 전에 성공이 오면, 완료 화면이 잠깐 보인 뒤 계좌 화면으로 가고 키는 지워진다.
+- 영향: 취소됐다고 생각한 고객이 같은 출금을 안내 없이 새 키로 다시 할 수 있다.
+- 개선으로 본 이유: 응답이 이동 중의 짧은 시간에 와야 한다. 완료 화면이 잠깐이라도 나오고, 잔액도 새로 조회된다. 두 번째 출금은 고객이 금액부터 다시 입력해야 한다.
+- 수정·시험: 두 화면의 나가는 버튼에서도 `onScreen.current = false`로 바꾼다. "취소를 누른 뒤, 화면이 사라지기 전에 성공 도착" 시험을 더한다. 지금 출금·가져오기 시험은 화면이 완전히 사라진 경우만 본다.
+- progress.md의 "모두 적용"과 `money-request.ts` 38행의 주석은 이 두 화면에서는 아직 맞지 않는다.
+
+###### I-15 인증이 아직 처리 중일 때 이어 가면 "결과 모름"이 풀린다
+- 기준: FE-03, E2E-03
+- 위치: `confirm/page.tsx` 70~81행, `otp/page.tsx` 50행, `scheduled-transfers/new/page.tsx` 123행
+- 근거
+  1. 인증 요청이 서버에서 오래 걸리는 동안 고객이 나갔다가 같은 이체를 다시 보낸다.
+  2. 서버가 아직 `PENDING_OTP`라고 답하면 키가 지워지고, 새 인증 화면은 `uncertain=false`로 시작한다.
+  3. 그 뒤 첫 인증이 완료됐는데 번호를 넣지 않고 시간이 다 되면 "돈은 빠져나가지 않았어요"가 나온다.
+- 영향: 고액 이체를 한 번 더 보낼 수 있다. 서버 처리가 고객이 다시 보내는 데 걸리는 시간보다 길어야 하므로 드물다. 번호를 다시 넣으면 `TXN_005`로 거래내역 안내가 나온다.
+- 수정·시험: `resumed`를 인증 화면에 넘겨, 이어 간 이체면 처음부터 `uncertain`으로 둔다. "이어 간 `PENDING_OTP` 뒤 시간 만료" 시험을 더한다.
+
+###### I-16 가져오기 인증에서 뒤로 가면 송금 입력에 내 계좌가 받는 사람으로 채워진다
+- 기준: FE-02
+- 위치: `pull/page.tsx` 90~97행, `otp/page.tsx` 124~127행, `transfer/page.tsx` 24~27행
+- 근거: 저장소의 `accountId`가 현재 계좌이고 받는 계좌도 현재 계좌다. 뒤로 간 뒤 그 계좌에서 "이체"를 열면 이 값이 되살아나 금액 단계부터 시작한다.
+- 영향: 같은 계좌로 보내는 요청이라 서버가 거절해야 하고 돈은 나가지 않는다. 고객은 헷갈린다. 이번 회차에 생긴 문제인지는 확인하지 못했다.
+- 수정: 가져오기에서 온 인증이면 뒤로 갈 때 저장소를 비운다.
+
+###### I-17 `money-request.ts` 64행의 주석 위치
+- `left` 설명이 함수와 떨어져 있다. 반환값 옆으로 옮기면 된다.
+
+###### I-4 (사용자 결정 대기)
+- 명세가 정하지 않았고 REQ-11·12의 문구를 어기지 않으므로 완료를 막지 않는다.
+- 다만 "시작 커밋에도 있던 동작"은 절반만 맞다. 거래가 보이는 것은 전부터지만, **보낸 사람의 이름과 계좌번호가 함께 보이는 것은 이번 작업(REQ-11)으로 생겼다**(`TransactionHistoryService.java` 161~175행). 사용자에게 이 차이를 알려야 한다.
+- 완료 보고에 미결정으로 남기고, 답을 받으면 받는 쪽 시험을 함께 둔다.
+
+##### 4. 완료 기준 판정
+
+| 기준 | 증거 | 판정 |
+| --- | --- | --- |
+| 1 멱등키 선점 차단 | `IdempotencyKeyFormatIntegrationTest` 22건, `logs/idempotency-before.md` | 충족 |
+| 2 인증·조회·권한·로그 | `PhoneVerification…` 24건, `RecipientLookup…` 7건, `TransactionHistoryService…` 11건, `RoleAccess…` 16건, `CustomerScreensLog…` 1건, `DemoCodeHidden…` 2건, `RedisOutage…` 1건 | 충족 |
+| 3 예약 정합성 | `ScheduledTransferRace…` 10건, `Worker…` 13건, `Api…` 12건, `Service…` 7건, 잠금 제거 때 5건 실패 기록 | 충족 |
+| 4 화면 | Jest 169건, e2e 25건 2회 연속, 화면 확인 51/0(수정 전 2/49, 통과/실패) | 충족 |
+| 5 마이그레이션 | `CustomerScreensMigrationIntegrationTest` 3건 | 충족 |
+| 6 verify와 계약 | 6개 명령 종료 코드 0, `logs/openapi-check.md` 차이 없음 | 충족 |
+
+##### 5. REQ별 최종 판정
+
+"유지"는 2회차 뒤 구현이 바뀌지 않아 이번에 코드를 다시 정독하지 않았다는 뜻이다. 앞 회차의 확인과 현재 시험 통과 기록에 근거한다.
+
+| REQ | 구현 위치 | 시험·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| 01 | `IdempotencyKeyFormat`, `WithdrawalService.withdrawOnce`, `ProductService.subscribe` | 멱등키 시험 22건 | 충족(유지) |
+| 02 | `PhoneVerificationService`, `FixedWindowRateLimiter` | 휴대폰 인증 24건, 데모 끔, Redis 장애 | 충족(유지) |
+| 03 | `OneTimeCodeStore` | 휴대폰 인증 시험의 동시 오입력 | 충족(유지) |
+| 04 | `SignupService`, `CustomerService` | 휴대폰 인증 시험, `SignupServiceTest` 3건 | 충족(유지) |
+| 05 | `app/signup/*`, `accounts/open` | `signup.test.tsx`, e2e 15~18번 | 충족(유지) |
+| 06 | 공통 컴포넌트, 색 토큰 | 화면 확인 51/0(커밋 `5719e82`) | 충족 |
+| 07 | `app/login/*` | `menu-products.test.tsx`, e2e 5~8번 | 충족(유지) |
+| 08 | `RecipientService`, `RecipientLookupLimit` | 예금주 조회 7건 | 충족(유지) |
+| 09 | `accounts/[accountId]/transfer/*`, `lib/money-request.ts` | `transfer.test.tsx`, e2e 19~25번 | 충족(I-15 개선) |
+| 10 | `TransactionRepository.findRecentRecipients` | 예금주 조회 7건, 실행 계획 3건 | 충족(유지) |
+| 11 | `TransactionHistoryService` | 거래내역 11건 | 충족(I-4 결정 대기) |
+| 12 | `app/history`, 계좌별 내역 | `history.test.tsx`, e2e 19번 | 충족(유지) |
+| 13 | `app/menu`, 탭, `lib/use-logout.ts` | 화면 확인의 주소 이동, 로그아웃 뒤 늦은 응답 시험 | 충족 |
+| 14 | `app/products/*`, `contracts` | `menu-products.test.tsx`, 화면 확인 | 충족(유지) |
+| 15 | `ScheduledTransferService`, `ScheduledTransferOtp` | 예약 API 12건, 서비스 7건, e2e 13번 | 충족(유지) |
+| 16 | `ScheduledTransferExecutor`, `Runner`, `Worker` | 워커 13건, 경합 10건, 설정 3건, e2e 12번 | 충족 |
+| 17 | 같은 곳(재시도·실패 확정) | 워커 13건 | 충족(유지) |
+| 18 | 같은 곳(밀린 회차) | 워커 13건, 어제 예정분을 실행한 e2e 12번 | 충족 |
+| 19 | `ScheduledTransferService` 조회·취소, 목록·상세 화면 | 경합 10건, `scheduled-transfer.test.tsx`, e2e 12번 | 충족 |
+| 20 | `AccountService.close` | 경합 10건, e2e 14번 | 충족(유지) |
+| 21 | `app/scheduled-transfers/new` | `scheduled-transfer.test.tsx`, e2e 12~14번 | 충족(I-15 개선) |
+
+##### 6. 적용 제외
+
+BE-06, FE-07, SEC-06·07, OPS-01·02·04·05·06·08, 부하 테스트, AI의 제외는 여전히 타당하다. 이번 변경은 프론트 화면·시험·문서뿐이고 외부 호출, 의존성, 배포 설정을 바꾸지 않았다.
+
+##### 7. 확인하지 못한 범위와 증거의 한계
+
+- **백엔드 시험은 verify-006에서 새로 돌지 않았다.** `check-5.log`는 `test UP-TO-DATE`다. 확인한 XML의 실행 시각은 2026-12-24 16:30(UTC)이고 마지막 백엔드 커밋(16:26) 뒤다. 그 뒤 백엔드 변경이 없어 유효하다고 봤다. XML에는 실패·오류·건너뜀이 0건이다.
+- e2e는 `e34ad88`, 화면 확인은 `5719e82`에서 돌았다. 그 뒤 HEAD까지의 커밋은 제목으로 보아 모두 하네스 기록이다. 커밋별 diff를 직접 보지는 못했다.
+- I-14~I-16은 코드를 읽어 도출했고 화면에서 재현하지 않았다.
+- 로그 해시와 snapshot을 다시 계산하지 않았다. 실패 실험(mutation)과 OpenAPI 비교는 기록으로만 봤다.
+- 운영 환경과 배포 후 점검 항목은 범위 밖이다.
+
+##### 8. 완료 전에 메인이 할 일
+
+1. 이 보고서를 `review.md`에 3회차로 보존한다.
+2. 완료 보고에 I-4의 미결정과 "보낸 사람 이름·계좌번호 노출은 이번에 생김"을 적는다.
+3. I-14와 I-15를 후속 작업으로 남긴다. 완료 전에 코드를 고치면 snapshot이 바뀌어 verify와 추가 리뷰가 필요하고, 한도를 다 썼으므로 사용자 허락(review-extend)이 있어야 한다.
+
+## 요구사항별 검증
+
+verifier 3회차의 최종 판정표다. "충족"을 "통과"로 옮기고, 덧붙은 설명은 증거 칸 괄호에 두었다.
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `IdempotencyKeyFormat`, `WithdrawalService.withdrawOnce`, `ProductService.subscribe` | 멱등키 시험 22건 (유지) | 통과 |
+| REQ-02 | `PhoneVerificationService`, `FixedWindowRateLimiter` | 휴대폰 인증 24건, 데모 끔, Redis 장애 (유지) | 통과 |
+| REQ-03 | `OneTimeCodeStore` | 휴대폰 인증 시험의 동시 오입력 (유지) | 통과 |
+| REQ-04 | `SignupService`, `CustomerService` | 휴대폰 인증 시험, `SignupServiceTest` 3건 (유지) | 통과 |
+| REQ-05 | `app/signup/*`, `accounts/open` | `signup.test.tsx`, e2e 15~18번 (유지) | 통과 |
+| REQ-06 | 공통 컴포넌트, 색 토큰 | 화면 확인 51/0(커밋 `5719e82`) | 통과 |
+| REQ-07 | `app/login/*` | `menu-products.test.tsx`, e2e 5~8번 (유지) | 통과 |
+| REQ-08 | `RecipientService`, `RecipientLookupLimit` | 예금주 조회 7건 (유지) | 통과 |
+| REQ-09 | `accounts/[accountId]/transfer/*`, `lib/money-request.ts` | `transfer.test.tsx`, e2e 19~25번 (I-15 개선) | 통과 |
+| REQ-10 | `TransactionRepository.findRecentRecipients` | 예금주 조회 7건, 실행 계획 3건 (유지) | 통과 |
+| REQ-11 | `TransactionHistoryService` | 거래내역 11건 (I-4 결정 대기) | 통과 |
+| REQ-12 | `app/history`, 계좌별 내역 | `history.test.tsx`, e2e 19번 (유지) | 통과 |
+| REQ-13 | `app/menu`, 탭, `lib/use-logout.ts` | 화면 확인의 주소 이동, 로그아웃 뒤 늦은 응답 시험 | 통과 |
+| REQ-14 | `app/products/*`, `contracts` | `menu-products.test.tsx`, 화면 확인 (유지) | 통과 |
+| REQ-15 | `ScheduledTransferService`, `ScheduledTransferOtp` | 예약 API 12건, 서비스 7건, e2e 13번 (유지) | 통과 |
+| REQ-16 | `ScheduledTransferExecutor`, `Runner`, `Worker` | 워커 13건, 경합 10건, 설정 3건, e2e 12번 | 통과 |
+| REQ-17 | 같은 곳(재시도·실패 확정) | 워커 13건 (유지) | 통과 |
+| REQ-18 | 같은 곳(밀린 회차) | 워커 13건, 어제 예정분을 실행한 e2e 12번 | 통과 |
+| REQ-19 | `ScheduledTransferService` 조회·취소, 목록·상세 화면 | 경합 10건, `scheduled-transfer.test.tsx`, e2e 12번 | 통과 |
+| REQ-20 | `AccountService.close` | 경합 10건, e2e 14번 (유지) | 통과 |
+| REQ-21 | `app/scheduled-transfers/new` | `scheduled-transfer.test.tsx`, e2e 12~14번 (I-15 개선) | 통과 |
+
+## 남은 위험
+
+- I-14, I-15는 응답이 좁은 시간에 와야 하지만 같은 돈을 두 번 보낼 수 있는 경우라 후속 작업에서 가장 먼저 고친다. I-16, I-17도 함께 고친다.
+- I-4는 사용자 결정 대기다. 거래가 보이는 것은 전부터였고, 보낸 사람 이름·계좌번호가 함께 보이는 것은 이번 작업에서 생겼다.
+- verify-006의 백엔드 시험은 코드가 그대로라 Gradle이 앞선 결과(verify-004)를 재사용했다.
