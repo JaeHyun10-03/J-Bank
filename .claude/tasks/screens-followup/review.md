@@ -6,6 +6,8 @@
 
 ## 독립 검증 결과
 
+최종 대상 snapshot: `7d6f95cab91a32efec82eb37e2f0b59ed85d96b7a94b13444a756b2ce837f6e1` (verify-002). 2회차가 이 snapshot을 검토했다.
+
 ### 1회차: 수정 필요
 
 verifier의 실제 응답이다(저장소 절대 경로만 상대 경로로 바꿨다).
@@ -106,3 +108,111 @@ R-1을 고치면 코드가 바뀌므로 verify와 e2e 2회 증거를 다시 만�
 - snapshot·로그 해시와 커밋별 diff는 계산하거나 대조하지 않았다
 
 **최종: 수정 필요.** R-1을 고치고 시험을 더한 뒤 재검증이 필요하다. R-2는 함께 고치면 좋지만 완료를 막지 않는다.
+
+### 2회차: 통과 권고
+
+##### 결과 재리뷰 2/3회차: screens-followup
+
+###### 판정: 통과 권고 (차단 0, 중요 0, 개선 1)
+
+R-1과 R-2는 해결됐다. 한도를 푼 수정에서 두 번 나가거나 거짓으로 안내하는 경로는 찾지 못했다. 화면을 나갔다가 금액부터 다시 넣을 때는 비슷한 막힘이 남아 있지만, 완료를 막지 않는다.
+
+- 대상: snapshot `7d6f95ca…f6e1`, 검사 HEAD `70b885b`. 이후 커밋 2건은 제목상 하네스 기록이다.
+- 읽은 자료: task·progress·review, testing-policy와 상세 기준 4종(프론트·백엔드·보안·e2e), 돈 보내는 화면과 시험, 서버의 이체·출금·내역 코드, 내역·실행 계획 통합 시험, verify-002 로그 5종(출력이 없는 타입 검사는 `checks.json`의 종료 코드로 확인), logs 4종, `docs/04`, 개발일지
+- 명령과 시험은 실행하지 않았다. 코드와 기록을 읽은 판단이다.
+
+###### 1. 이전 지적
+
+경로 약칭: `FE/` = `apps/frontend/`, `API/` = `apps/jbank-api/src/main/java/com/jbank/`, `IT/` = `apps/jbank-api/src/test/java/com/jbank/integration/`.
+
+| 지적 | 상태 | 근거 |
+| --- | --- | --- |
+| R-1 | 해결 | `FE/app/accounts/[accountId]/pull/page.tsx` 73~78행. 결과를 모르는 같은 요청이면 한도를 적용하지 않아 버튼과 안내가 함께 풀린다 |
+| R-1 시험 | 해결 | `FE/__tests__/transfer.test.tsx` 628~668행이 전액을 가져온 뒤 잔액을 0원으로 바꾸고, 같은 키로 완료되는지 본다(늦은 성공, 끊긴 응답). 670~691행은 모르는 요청이 없으면 한도가 그대로 막는지 본다. `before-fix.md`에 수정 전 2건 실패가 있다 |
+| R-2 | 해결 | `docs/04_J-Bank_화면플로우차트.md` 302행이 구현과 맞는다 |
+
+###### 2. 한도를 풀어 생기는 문제
+
+| 확인한 경우 | 결과 |
+| --- | --- |
+| 이미 처리된 요청을 잔액 0원에서 다시 보냄 | 서버가 잔액보다 멱등키를 먼저 찾아 처음 결과를 돌려준다(`API/transfer/service/TransferService.java` 77~80행) |
+| 처리되지 않았고 잔액도 부족함 | 서버가 `TXN_001`로 거절한다(110~112행). 화면은 그 이유를 보이고 키를 남긴다 |
+| 통장이나 금액을 바꿈 | 다른 요청이 되므로 한도가 다시 적용된다 |
+| 첫 요청이 거절됨 | 키를 잊어 한도가 다시 적용된다 |
+
+###### 3. 다른 돈 보내는 화면
+
+| 화면 | 화면에 남아 다시 누름 | 나갔다가 금액부터 다시 넣음 |
+| --- | --- | --- |
+| 가져오기 | 됨 | 새 잔액을 넘으면 막힘(F-1) |
+| 출금 | 됨. 확인 단계에 한도가 없다 | 막힘(F-1) |
+| 송금 | 됨. 확인 화면에 한도가 없다 | 막힘(F-1) |
+| 입금·예약 등록 | 됨 | 됨. 금액 한도가 없다 |
+| 상품 가입 | 멱등키가 없다. `docs/11` 17번으로 이미 범위에서 뺐다 | 같음 |
+
+###### 4. 지적
+
+####### F-1 (개선, 완료를 막지 않음) 나갔다 오면 줄어든 잔액 때문에 같은 금액을 다시 넣을 수 없다
+- 기준: FE-03, E2E-03
+- 위치
+  - `FE/components/cash-page.tsx` 179행
+  - `FE/app/accounts/[accountId]/transfer/page.tsx` 98행
+  - `FE/app/accounts/[accountId]/pull/page.tsx` 162행
+  - 판정하는 곳은 `FE/components/amount-form.tsx` 46~47행
+- 근거: 금액 단계는 새로 받은 출금 가능 금액만 본다. 보낸 금액이 남은 금액보다 크면 "다음"이나 "확인"이 잠겨 확인 단계까지 갈 수 없다. 고액 이체는 인증 대기 중 지급정지로도 가능 금액이 줄어 같은 일이 생긴다.
+- 영향: 같은 키로 결과를 확인하지 못하고 거래내역을 봐야 한다. 요청이 나가지 않으므로 두 번 처리되지 않고, 화면의 가능 금액도 사실이다.
+- 막지 않는 이유: REQ-03은 "화면이 남으면 버튼을 다시 누를 수 있다"와 "다시 보내면 같은 키"를 요구한다. 앞은 지켜지고, 뒤는 보낼 수 있을 때 항상 같은 키다. R-1은 앞의 조건을 어겨 중요였다.
+- 수정: 금액 단계에서도 결과를 모르는 같은 요청이면 한도를 적용하지 않는다. 지금 고치지 않으면 `docs/11` 22번에 한계로 적는다.
+- 시험: 전액 출금과 전액 송금의 응답이 끊긴 뒤 나갔다 와 같은 금액을 넣으면, 같은 키로 완료되는지 본다.
+
+###### 5. 요구사항 최종 판정
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `API/transfer/service/TransactionHistoryService.java` 104~110, 128~138행 | `IT/TransactionHistoryServiceIntegrationTest.java` 353~406행, `FE/e2e/transfer.spec.ts` 139~160행, `before-fix.md`의 실패 2건 | 통과 |
+| REQ-02 | 같은 파일 107행 | 같은 통합 시험 234~350, 370~375행, e2e 152~154행 | 통과 |
+| REQ-03 | `FE/lib/money-request.ts` 41~102행, `FE/components/cash-page.tsx` 87, 123~126행, `pull/page.tsx` 73~84, 96~97, 178~181행, `transfer/confirm/page.tsx` 60~64, 80, 131~140행 | `transfer.test.tsx` 453~511, 628~691행, `scheduled-transfer.test.tsx` 259~274행, e2e 163~211행 | 통과 |
+| REQ-04 | `transfer/otp/page.tsx` 76~112, 147~153행, `transfer/confirm/page.tsx` 82~92행, `pull/page.tsx` 105~117행, `FE/lib/transfer-wizard-store.ts` 63~64행 | `transfer.test.tsx` 716~732, 805~896행, e2e 239~265행 | 통과 |
+| REQ-05 | `FE/app/scheduled-transfers/new/page.tsx` 117~131, 198~229, 363~377행 | `scheduled-transfer.test.tsx` 189~205, 276~298행 | 통과 |
+| REQ-06 | `transfer-wizard-store.ts` 40~43행, `transfer/page.tsx` 23~28행, `transfer/otp/page.tsx` 61~74행 | `transfer.test.tsx` 693~714, 734~745행 | 통과 |
+| REQ-07 | `transfer/confirm/page.tsx` 51~53, 73, 160행, `scheduled-transfers/new/page.tsx` 105~107, 145, 436행 | `transfer.test.tsx` 514~563행, `scheduled-transfer.test.tsx` 300~321행 | 통과 |
+
+###### 6. 완료 기준
+
+| 기준 | 근거 | 판정 |
+| --- | --- | --- |
+| 1 | 결과 XML에 내역 시험 13건과 실행 계획 시험 4건이 실패·건너뜀 0. 바뀐 목록·건수 SQL에 거래 테이블 전체 스캔 없음 | 통과 |
+| 2 | 화면 시험 198건 통과. 수정 전 코드에서 19건, R-1 수정 전에서 2건 실패 기록 | 통과 |
+| 3 | 수정 뒤 커밋 `4ed2341`에서 27건씩 2회 통과, 목록에 건너뜀 없음 | 통과 |
+| 4 | 검사 6종 종료 코드 0, 모두 실제 검사 명령이다. OpenAPI 차이 없음 기록이 있고 그 뒤 백엔드 변경 커밋이 없다 | 통과 |
+
+verify-002의 백엔드 시험은 Gradle이 입력이 같다고 보고 다시 돌리지 않았다(`UP-TO-DATE`, 1초). 실제 실행은 verify-001이다(2분 44초). 백엔드가 바뀌지 않았으므로 유효하다고 봤다.
+
+적용 제외 항목의 이유는 1회차와 같이 타당하다. 이번 수정으로 새로 적용할 영역은 없다.
+
+###### 7. 확인하지 못한 범위
+
+- 실제 브라우저에서의 R-1 해결. e2e에는 가져오기 시험이 없어 화면 시험과 코드로만 확인했다.
+- F-1의 실제 재현. 코드로만 도출했다.
+- 수정 전 실패, e2e 2회, OpenAPI 비교는 메인의 기록만 읽었다.
+- snapshot과 로그 해시는 계산하지 않았고, 커밋별 diff도 대조하지 않았다.
+
+**최종: 통과 권고.** F-1은 이번에 고치거나 한계로 적으면 되고, 완료를 막지 않는다. 지금 코드를 고치면 검사 증거를 다시 만들어야 한다.
+
+## 요구사항별 검증
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `API/transfer/service/TransactionHistoryService.java` 104~110, 128~138행 | `IT/TransactionHistoryServiceIntegrationTest.java` 353~406행, `FE/e2e/transfer.spec.ts` 139~160행, `before-fix.md`의 실패 2건 | 통과 |
+| REQ-02 | 같은 파일 107행 | 같은 통합 시험 234~350, 370~375행, e2e 152~154행 | 통과 |
+| REQ-03 | `FE/lib/money-request.ts` 41~102행, `FE/components/cash-page.tsx` 87, 123~126행, `pull/page.tsx` 73~84, 96~97, 178~181행, `transfer/confirm/page.tsx` 60~64, 80, 131~140행 | `transfer.test.tsx` 453~511, 628~691행, `scheduled-transfer.test.tsx` 259~274행, e2e 163~211행 | 통과 |
+| REQ-04 | `transfer/otp/page.tsx` 76~112, 147~153행, `transfer/confirm/page.tsx` 82~92행, `pull/page.tsx` 105~117행, `FE/lib/transfer-wizard-store.ts` 63~64행 | `transfer.test.tsx` 716~732, 805~896행, e2e 239~265행 | 통과 |
+| REQ-05 | `FE/app/scheduled-transfers/new/page.tsx` 117~131, 198~229, 363~377행 | `scheduled-transfer.test.tsx` 189~205, 276~298행 | 통과 |
+| REQ-06 | `transfer-wizard-store.ts` 40~43행, `transfer/page.tsx` 23~28행, `transfer/otp/page.tsx` 61~74행 | `transfer.test.tsx` 693~714, 734~745행 | 통과 |
+| REQ-07 | `transfer/confirm/page.tsx` 51~53, 73, 160행, `scheduled-transfers/new/page.tsx` 105~107, 145, 436행 | `transfer.test.tsx` 514~563행, `scheduled-transfer.test.tsx` 300~321행 | 통과 |
+
+## 남은 위험
+
+- F-1: 나갔다 와서 금액부터 다시 넣으면 줄어든 잔액 때문에 같은 금액을 넣지 못한다. 두 번 나가지 않고 거래내역에서 확인할 수 있어 `docs/11` 22번에 한계로 적는다.
+- verify-002의 백엔드 시험은 코드가 그대로라 Gradle이 verify-001의 결과(550건)를 재사용했다.
+
