@@ -17,4 +17,9 @@
 | N-6 | 수정 전 실패해야 하는 것은 결함을 재현하는 시험이다. 이름을 `logs/before-fix.md`에 남긴다 |
 | N-7 | 결과 모름 값을 생략하면 false로 저장한다 |
 
-다음 행동: 구현.
+## 구현
+
+- 커밋 계획 1~9를 순서대로 마쳤다. 화면 시험 195건, e2e 27건(2회)이 통과했다.
+- 증거: `logs/before-fix.md`, `logs/query-plan.md`, `logs/openapi-check.md`, `logs/e2e.md`.
+
+다음 행동: verify → 결과 검증 → 완료.
