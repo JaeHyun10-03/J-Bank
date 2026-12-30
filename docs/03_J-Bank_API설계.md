@@ -678,6 +678,8 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 | `counterpartyName`, `counterpartyAccountNumber` | 이체의 상대방. 입금·출금·이자·만기 원금이면 null |
 | `balanceAfter` | 이 계좌의 거래 뒤 잔액. 원장이 없는 거래(인증 대기·취소)면 null |
 
+받는 쪽에는 완료되어 반영된 이체만 준다. 인증 대기·취소된 이체는 보낸 계좌에서만 보인다. 받는 사람에게 오지 않은 돈과 보낸 사람의 이름·계좌번호를 알리지 않기 위해서다.
+
 이체 입금은 비동기로 반영되지만(ADR 0012) 원래 거래 위치에 나온다. 그래서 위아래 줄의 `balanceAfter`가 이어지지 않을 수 있다. 상대방과 잔액은 한 페이지를 묶어서 조회하므로 SQL 수가 건수와 상관없이 같다.
 
 ### API-027 POST /transfers/recipient-lookups
