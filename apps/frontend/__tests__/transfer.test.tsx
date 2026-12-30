@@ -625,6 +625,71 @@ describe("가져오기", () => {
     return show(<TransferOtpPage />);
   }
 
+  it.each([
+    ["떠나려던 순간 성공이 온", "late"],
+    ["응답이 끊긴", "lost"],
+  ])("전액을 가져오다 %s 뒤 잔액이 줄어도 같은 키로 결과를 확인한다", async (_, how) => {
+    const all = (balance: string) =>
+      get.mockResolvedValue(ok({ content: [fakeAccount(1), fakeAccount(2, "ACTIVE", balance)] }));
+    all("5.00");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PullMoneyPage />
+      </QueryClientProvider>,
+    );
+    const press = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
+    await userEvent.click(await screen.findByRole("button", { name: /^가져올 통장/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /110-000002-1/ }));
+    await press(/^가져올 금액/);
+    await press("5");
+    await press("확인");
+
+    const late = lateResponse();
+    post.mockImplementationOnce(() => (how === "late" ? late.promise : Promise.reject(networkError())));
+    await press("가져오기");
+    all("0.00");
+    if (how === "late") {
+      await press("뒤로가기");
+      await act(async () => late.answer(ok({ status: "COMPLETED" })));
+      expect(await screen.findByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeTruthy();
+    } else {
+      await screen.findByText(/처리 결과를 확인하지 못했습니다/);
+      // 창으로 돌아오면 목록을 다시 받는다.
+      await act(async () => void (await client.refetchQueries()));
+    }
+    await screen.findByText(/110-000002-1 · 0원/);
+    expect(screen.queryByText(/초과했습니다/)).toBeNull();
+    post.mockResolvedValueOnce(ok({ status: "COMPLETED" }));
+    await press("가져오기");
+    await screen.findByText("가져오기 완료");
+    expect(sentKeys()).toHaveLength(2);
+    expect(new Set(sentKeys()).size).toBe(1);
+  });
+
+  it("결과를 모르는 요청이 없으면 고른 뒤 줄어든 잔액을 넘을 수 없다", async () => {
+    post.mockRejectedValueOnce(apiError(409, "TXN_001_INSUFFICIENT_BALANCE"));
+    get.mockResolvedValue(ok({ content: [fakeAccount(1), fakeAccount(2)] }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PullMoneyPage />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /^가져올 통장/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /110-000002-1/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^가져올 금액/ }));
+    await userEvent.click(screen.getByRole("button", { name: "5" }));
+    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+    await userEvent.click(screen.getByRole("button", { name: "가져오기" }));
+    await screen.findByText(/출금 가능 금액을 초과/);
+    get.mockResolvedValue(ok({ content: [fakeAccount(1), fakeAccount(2, "ACTIVE", "0.00")] }));
+    await act(async () => void (await client.refetchQueries()));
+    expect(await screen.findByText(/가져올 수 있는 금액을 초과했습니다/)).toBeTruthy();
+    const button = screen.getByRole("button", { name: "가져오기" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
+
   it.each(["1", "2"])("인증 화면에서 나온 뒤 계좌 %s의 송금은 받는 사람부터 고른다", async (id) => {
     const otp = await pullPending();
     await userEvent.click(screen.getByRole("button", { name: "뒤로가기" }));
