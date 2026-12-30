@@ -74,6 +74,7 @@ export default function TransferOtpPage() {
 
   async function handleVerify(otpCode: string) {
     const wasUncertain = uncertain;
+    onScreen.current = true;
     setErrorMessage(null);
     // 응답을 기다리는 동안 시간이 다 되거나 화면을 떠나도 결과를 모르는 이체로 다룬다.
     setUncertain(true);

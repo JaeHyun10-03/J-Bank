@@ -47,7 +47,7 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
   } | null>(null);
   const amountValue = Number(amount);
   const request = { amount: amountValue, channel: "INTERNET_BANKING" };
-  const { send, hasUnresolved } = useMoneyRequest({ kind, accountId, ...request });
+  const { send, onScreen, hasUnresolved } = useMoneyRequest({ kind, accountId, ...request });
 
   const accountQuery = useQuery({
     queryKey: ["account", accountId],
@@ -120,7 +120,10 @@ export function CashPage({ kind }: { kind: keyof typeof TEXT }) {
     );
   }
 
-  const cancel = () => router.push(`/accounts/${accountId}`);
+  const cancel = () => {
+    onScreen.current = false;
+    router.push(`/accounts/${accountId}`);
+  };
 
   if (step === "confirm") {
     return (

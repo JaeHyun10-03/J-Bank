@@ -35,13 +35,21 @@ export const RESUMED_NOTE = "앞서 결과를 확인하지 못했던 요청이�
 
 /**
  * 사용자가 아직 이 화면에 있는지. 떠난 뒤 늦게 온 응답은 보여줄 곳이 없으므로 저장소를 바꾸거나 화면을
- * 옮기지 않는다. 버튼으로 나갈 때는 이동이 끝나기를 기다리지 않고 바로 false로 바꾼다.
+ * 옮기지 않는다. 버튼으로 나갈 때는 이동이 끝나기를 기다리지 않고 바로 false로 바꾼다. 나가지 못하고
+ * 화면이 남을 수도 있으므로(돌아갈 기록이 없을 때) 요청을 보낼 때는 다시 true로 바꾼다.
  */
 export function useOnScreen() {
   const ref = useRef(true);
   useEffect(() => {
     ref.current = true;
+    // 브라우저 뒤로가기는 주소가 먼저 바뀌고 화면은 나중에 사라진다. 바로 돌아오면 화면이 그대로 남는다.
+    const { pathname } = window.location;
+    const onPopState = () => {
+      ref.current = window.location.pathname === pathname;
+    };
+    window.addEventListener("popstate", onPopState);
     return () => {
+      window.removeEventListener("popstate", onPopState);
       ref.current = false;
     };
   }, []);
@@ -61,8 +69,6 @@ export function useMoneyRequest(payload: unknown) {
   const ref = useRef<SentRequest>({ payload: "", key: "" });
   const onScreen = useOnScreen();
 
-  /** left가 참이면 응답이 오기 전에 사용자가 떠난 것이다. 결과를 못 봤으므로 키를 남겨 둔다. */
-
   async function send<T>(post: (config: AxiosRequestConfig) => Promise<T>) {
     if (!ref.current.key || ref.current.payload !== serialized) {
       ref.current = {
@@ -71,11 +77,13 @@ export function useMoneyRequest(payload: unknown) {
       };
     }
     const sent = ref.current;
+    onScreen.current = true;
     const wasUnresolved = unresolved.has(serialized);
     // 응답을 기다리는 동안 화면을 떠나도 키가 남도록 보내기 전에 기억한다.
     rememberUnresolved(sent);
     try {
       const response = await post({ headers: { "Idempotency-Key": sent.key } });
+      // 응답이 오기 전에 사용자가 떠났으면 결과를 못 봤으므로 키를 남겨 둔다.
       const left = !onScreen.current;
       if (!left) {
         forgetUnresolved(sent);

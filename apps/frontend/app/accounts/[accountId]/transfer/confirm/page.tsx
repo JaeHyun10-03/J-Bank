@@ -52,6 +52,12 @@ export default function TransferConfirmPage() {
     if (!toAccountNumber && !result && onScreen.current) router.replace(`/accounts/${accountId}/transfer`);
   }, [toAccountNumber, result, accountId, router, onScreen]);
 
+  // 떠나려 했지만 화면이 남았으면 다시 누를 수 있어야 한다.
+  function release() {
+    submittingRef.current = false;
+    setSubmitting(false);
+  }
+
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
     if (submittingRef.current) return;
@@ -66,7 +72,7 @@ export default function TransferConfirmPage() {
       );
       const data = response.data.data;
       refreshAfterTransfer(accountId);
-      if (left) return;
+      if (left) return release();
       if (data?.status === "PENDING_OTP" && data.transactionId) {
         wizard.setPendingOtp({
           transactionId: data.transactionId,
@@ -96,8 +102,7 @@ export default function TransferConfirmPage() {
     } catch (error) {
       setErrorMessage(moneyErrorMessage(error));
     }
-    submittingRef.current = false;
-    setSubmitting(false);
+    release();
   }
 
   if (result) {

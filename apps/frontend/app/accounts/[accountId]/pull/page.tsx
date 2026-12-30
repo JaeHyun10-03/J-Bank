@@ -72,7 +72,13 @@ export default function PullMoneyPage() {
     toAccountNumber: current?.accountNumber,
     amount: amountValue,
   };
-  const { send, hasUnresolved } = useMoneyRequest(request);
+  const { send, onScreen, hasUnresolved } = useMoneyRequest(request);
+
+  // 떠나려 했지만 화면이 남았으면 다시 누를 수 있어야 한다.
+  function release() {
+    submittingRef.current = false;
+    setSubmitting(false);
+  }
 
   async function submit() {
     if (!source || !current || !canSubmit || submittingRef.current) return;
@@ -85,7 +91,7 @@ export default function PullMoneyPage() {
       );
       const data = response.data.data;
       refreshAfterTransfer(accountId);
-      if (left) return;
+      if (left) return release();
       if (data?.status === "PENDING_OTP" && data.transactionId) {
         setInput({
           accountId,
@@ -111,8 +117,7 @@ export default function PullMoneyPage() {
     } catch (error) {
       setErrorMessage(moneyErrorMessage(error));
     }
-    submittingRef.current = false;
-    setSubmitting(false);
+    release();
   }
 
   if (result) {
@@ -163,7 +168,12 @@ export default function PullMoneyPage() {
 
   return (
     <MobileScreen>
-      <MobileNavBar onBack={() => router.back()} />
+      <MobileNavBar
+        onBack={() => {
+          onScreen.current = false;
+          router.back();
+        }}
+      />
       <ScreenTitle description={current ? `이 계좌 잔액 ${formatWon(current.balance)}` : undefined}>
         얼마를 가져올까요?
       </ScreenTitle>
