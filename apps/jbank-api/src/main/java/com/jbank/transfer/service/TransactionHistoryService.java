@@ -10,6 +10,7 @@ import com.jbank.ledger.domain.LedgerEntry;
 import com.jbank.ledger.repository.LedgerEntryRepository;
 import com.jbank.transfer.domain.PendingCredit;
 import com.jbank.transfer.domain.Transaction;
+import com.jbank.transfer.domain.TransactionStatus;
 import com.jbank.transfer.domain.TransactionType;
 import com.jbank.transfer.dto.TransactionDirection;
 import com.jbank.transfer.dto.TransactionHistoryFilter;
@@ -100,10 +101,13 @@ public class TransactionHistoryService {
       Long accountId, TransactionHistoryFilter filter, OffsetDateTime from, OffsetDateTime to) {
     return (root, query, cb) -> {
       List<Predicate> predicates = new ArrayList<>();
+      // 인증 대기와 취소도 거래 행으로 남는다. 받는 쪽에 보이면 오지 않은 돈과 보낸 사람의 이름·계좌번호가 드러난다.
       predicates.add(
           cb.or(
               cb.equal(root.get("fromAccountId"), accountId),
-              cb.equal(root.get("toAccountId"), accountId)));
+              cb.and(
+                  cb.equal(root.get("toAccountId"), accountId),
+                  cb.equal(root.get("status"), TransactionStatus.COMPLETED))));
 
       if (filter != null) {
         switch (filter) {
