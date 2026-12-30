@@ -68,6 +68,12 @@ export function lateResponse() {
   return { promise, answer };
 }
 
+/** 브라우저 뒤로·앞으로가기. 주소가 먼저 바뀌고 화면은 아직 남아 있는 순간을 만든다. */
+export function browserMoveTo(path: string) {
+  window.history.replaceState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
 export function ok(data: unknown) {
   return { data: { success: true, data } };
 }

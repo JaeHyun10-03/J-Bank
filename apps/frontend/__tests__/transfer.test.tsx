@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
+import DepositPage from "@/app/accounts/[accountId]/deposit/page";
 import CashPage from "@/app/accounts/[accountId]/withdraw/page";
 import PullMoneyPage from "@/app/accounts/[accountId]/pull/page";
 import AccountClosePage from "@/app/accounts/[accountId]/close/page";
@@ -13,13 +14,21 @@ import MenuPage from "@/app/menu/page";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
 import { clearUnresolved } from "@/lib/money-request";
-import { apiError, fakeAccount, lateResponse, networkError, ok } from "@/lib/test-support";
+import {
+  apiError,
+  browserMoveTo,
+  fakeAccount,
+  lateResponse,
+  networkError,
+  ok,
+} from "@/lib/test-support";
 import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
 
 const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockParams = { accountId: "1" };
 jest.mock("next/navigation", () => ({
   useRouter: () => router,
-  useParams: () => ({ accountId: "1" }),
+  useParams: () => mockParams,
 }));
 // next/jest는 import만 별칭을 풀어 주므로 jest.mock에는 상대 경로를 쓴다.
 jest.mock("../lib/api-client", () => ({
@@ -53,6 +62,8 @@ const sentKeys = () =>
 
 beforeEach(() => {
   jest.resetAllMocks();
+  mockParams.accountId = "1";
+  window.history.replaceState(null, "", "/here");
   clearUnresolved();
   useTransferWizardStore.getState().reset();
   useAuthStore.setState({ customerId: "1" });
@@ -410,6 +421,168 @@ describe("송금 확인", () => {
   });
 });
 
+describe("나가는 순간 온 성공", () => {
+  const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+  const appBack = () => press("뒤로가기");
+  const cancel = () => press("취소");
+  const browserBack = async () => act(async () => browserMoveTo("/before"));
+
+  async function cash(Page: typeof CashPage, verb: string) {
+    show(<Page />);
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    await press("5");
+    await press("다음");
+    return `${verb}하기`;
+  }
+  async function pull() {
+    get.mockResolvedValue(ok({ content: [fakeAccount(1), fakeAccount(2)] }));
+    show(<PullMoneyPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /^가져올 통장/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /110-000002-1/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^가져올 금액/ }));
+    await press("5");
+    await press("확인");
+    return "가져오기";
+  }
+  async function confirm() {
+    fillTransfer();
+    show(<TransferConfirmPage />);
+    return "보내기";
+  }
+
+  it.each([
+    ["입금 취소", () => cash(DepositPage, "입금"), cancel, /입금됐어요/],
+    ["입금 브라우저 뒤로가기", () => cash(DepositPage, "입금"), browserBack, /입금됐어요/],
+    ["출금 취소", () => cash(CashPage, "출금"), cancel, /출금됐어요/],
+    ["출금 브라우저 뒤로가기", () => cash(CashPage, "출금"), browserBack, /출금됐어요/],
+    ["가져오기 뒤로가기", pull, appBack, "가져오기 완료"],
+    ["가져오기 브라우저 뒤로가기", pull, browserBack, "가져오기 완료"],
+    ["송금 뒤로가기", confirm, appBack, /보냈어요/],
+    ["송금 브라우저 뒤로가기", confirm, browserBack, /보냈어요/],
+  ])("%s: 완료로 보이지 않고, 화면이 남아 다시 보내면 같은 멱등키로 끝난다", async (_, open, leave, done) => {
+    const button = await open();
+    const late = lateResponse();
+    post.mockReturnValueOnce(late.promise);
+    await press(button);
+    await leave();
+    await act(async () => late.answer(ok({ status: "COMPLETED", balanceAfter: "5" })));
+    expect(screen.queryByText(done)).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+
+    // 돌아갈 기록이 없어 화면이 그대로 남은 경우다. 버튼이 잠기지 않고 이번 결과는 보인다.
+    expect(await screen.findByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeTruthy();
+    post.mockResolvedValueOnce(ok({ status: "COMPLETED", balanceAfter: "5" }));
+    await press(button);
+    expect(await screen.findByText(done)).toBeTruthy();
+    expect(screen.getByText(/한 번만 처리했어요/)).toBeTruthy();
+    expect(sentKeys()).toHaveLength(2);
+    expect(new Set(sentKeys()).size).toBe(1);
+  });
+
+  it("뒤로 갔다 바로 앞으로 오면 결과를 그대로 보인다", async () => {
+    await confirm();
+    const late = lateResponse();
+    post.mockReturnValueOnce(late.promise);
+    await press("보내기");
+    await browserBack();
+    await act(async () => browserMoveTo("/here"));
+    await act(async () => late.answer(ok({ status: "COMPLETED" })));
+    expect(await screen.findByText(/보냈어요/)).toBeTruthy();
+  });
+
+  it("인증 화면의 브라우저 뒤로가기도 완료로 보이지 않고 키를 남긴다", async () => {
+    fillTransfer();
+    const first = show(<TransferConfirmPage />);
+    post.mockResolvedValueOnce(ok({ status: "PENDING_OTP", transactionId: "21" }));
+    await press("보내기");
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    first.unmount();
+    show(<TransferOtpPage />);
+    const late = lateResponse();
+    post.mockReturnValueOnce(late.promise);
+    await userEvent.type(await screen.findByLabelText("인증번호"), "482910");
+    await press("확인");
+    await browserBack();
+    await act(async () => late.answer(ok({ status: "COMPLETED" })));
+    expect(screen.queryByText(/보냈어요/)).toBeNull();
+    cleanup();
+    show(<TransferConfirmPage />);
+    expect(screen.getByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeTruthy();
+  });
+});
+
+describe("메모", () => {
+  const memo = () => screen.getByLabelText("받는 사람에게 보일 메모") as HTMLInputElement;
+  const send = () => userEvent.click(screen.getByRole("button", { name: "보내기" }));
+
+  it("보내는 중과 결과를 모르는 동안 고칠 수 없다", async () => {
+    fillTransfer();
+    show(<TransferConfirmPage />);
+    await userEvent.type(memo(), "점심");
+    let fail: (error: unknown) => void = () => {};
+    post.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    await send();
+    expect(memo().disabled).toBe(true);
+    await act(async () => fail(networkError()));
+    await screen.findByText(/처리 결과를 확인하지 못했습니다/);
+    expect(memo().disabled).toBe(true);
+
+    // 429는 앞 요청의 결과를 알려주지 않으므로 계속 잠근다.
+    post.mockRejectedValueOnce(apiError(429, "COMMON_008_TOO_MANY_REQUESTS"));
+    await send();
+    await screen.findByText(/요청이 많습니다/);
+    expect(memo().disabled).toBe(true);
+    post.mockResolvedValueOnce(ok({ status: "COMPLETED" }));
+    await send();
+    await screen.findByText(/보냈어요/);
+    expect(sentKeys()).toHaveLength(3);
+    expect(new Set(sentKeys()).size).toBe(1);
+  });
+
+  it("서버가 이유를 알려 준 거절 뒤에는 고칠 수 있다", async () => {
+    fillTransfer();
+    show(<TransferConfirmPage />);
+    post.mockRejectedValueOnce(apiError(409, "TXN_001_INSUFFICIENT_BALANCE"));
+    await send();
+    await screen.findByText(/출금 가능 금액을 초과/);
+    expect(memo().disabled).toBe(false);
+  });
+
+  it("입력하는 도중에 앞 요청의 메모와 같아져도 잠기지 않는다", async () => {
+    fillTransfer();
+    const first = show(<TransferConfirmPage />);
+    await userEvent.type(memo(), "점심");
+    post.mockRejectedValueOnce(networkError());
+    await send();
+    await screen.findByText(/처리 결과를 확인하지 못했습니다/);
+    first.unmount();
+    fillTransfer();
+    show(<TransferConfirmPage />);
+    await userEvent.type(memo(), "점심값");
+    expect(memo().value).toBe("점심값");
+  });
+
+  it("인증 전에 뒤로 가면 받는 사람·금액·메모를 되살린다", async () => {
+    get.mockImplementation(async (url: string) =>
+      url.endsWith("/balance")
+        ? ok({ availableBalance: "50000000" })
+        : ok({ accountId: "1", accountNumber: "110-000001-4" }),
+    );
+    fillTransfer();
+    const first = show(<TransferConfirmPage />);
+    await userEvent.type(memo(), "점심");
+    await userEvent.click(screen.getByRole("button", { name: "뒤로가기" }));
+    first.unmount();
+    show(<TransferInputPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "다음" }));
+    expect(useTransferWizardStore.getState()).toMatchObject({
+      toAccountNumber: "110-000002-1",
+      amount: 11_000_000,
+      memo: "점심",
+    });
+  });
+});
+
 describe("가져오기", () => {
   async function pull() {
     get.mockResolvedValue(ok({ content: [fakeAccount(1), fakeAccount(2)] }));
@@ -441,6 +614,56 @@ describe("가져오기", () => {
     await pull();
     expect(await screen.findByText(/앞서 요청한 이체는 취소됐어요/)).toBeTruthy();
     expect(screen.queryByText("가져오기 완료")).toBeNull();
+  });
+
+  async function pullPending() {
+    post.mockResolvedValueOnce(ok({ status: "PENDING_OTP", transactionId: "21" }));
+    const form = await pull();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/accounts/1/transfer/otp"));
+    form.unmount();
+    router.replace.mockClear();
+    return show(<TransferOtpPage />);
+  }
+
+  it.each(["1", "2"])("인증 화면에서 나온 뒤 계좌 %s의 송금은 받는 사람부터 고른다", async (id) => {
+    const otp = await pullPending();
+    await userEvent.click(screen.getByRole("button", { name: "뒤로가기" }));
+    otp.unmount();
+    mockParams.accountId = id;
+    get.mockImplementation(async (url: string) =>
+      url.endsWith("/balance")
+        ? ok({ availableBalance: "50000000" })
+        : ok({ accountId: id, accountNumber: `110-00000${id}-1` }),
+    );
+    show(<TransferInputPage />);
+    expect(((await screen.findByLabelText("받는 계좌번호")) as HTMLInputElement).value).toBe("");
+  });
+
+  it("인증이 만료되면 가져오기로 돌아가고 송금 화면을 거치지 않는다", async () => {
+    await pullPending();
+    post.mockRejectedValueOnce(apiError(410, "AUTH_005_OTP_EXPIRED"));
+    await userEvent.type(await screen.findByLabelText("인증번호"), "482910");
+    await userEvent.click(screen.getByRole("button", { name: "확인" }));
+    await userEvent.click(await screen.findByRole("button", { name: "이체 다시 시도하기" }));
+    expect(router.replace.mock.calls).toEqual([["/accounts/1/pull"]]);
+  });
+
+  it("이어 간 가져오기가 인증 대기면 취소라 단정하지 않고 같은 키를 지킨다", async () => {
+    post.mockRejectedValueOnce(networkError());
+    const lost = await pull();
+    await screen.findByText(/처리 결과를 확인하지 못했습니다/);
+    lost.unmount();
+    const otp = await pullPending();
+    act(() =>
+      useTransferWizardStore.setState({ otpExpiresAt: new Date(Date.now() - 1).toISOString() }),
+    );
+    expect(await screen.findByText(/이미 보내졌거나 취소됐어요/)).toBeTruthy();
+    otp.unmount();
+    post.mockResolvedValueOnce(ok({ status: "COMPLETED" }));
+    await pull();
+    await screen.findByText("가져오기 완료");
+    expect(sentKeys()).toHaveLength(3);
+    expect(new Set(sentKeys()).size).toBe(1);
   });
 
   it("고액이면 인증 화면으로 가고, 결과를 모를 때는 돈이 나간 계좌의 내역을 보인다", async () => {
@@ -549,6 +772,62 @@ describe("고액 이체 인증번호", () => {
     );
     expect(await screen.findByText(/이미 보내졌거나 취소됐어요/)).toBeTruthy();
     expect(screen.queryByText(/빠져나가지 않았어요/)).toBeNull();
+  });
+
+  const expireNow = () =>
+    act(() =>
+      useTransferWizardStore.setState({ otpExpiresAt: new Date(Date.now() - 1).toISOString() }),
+    );
+
+  it("인증을 기다리다 나갔다 와서 시간이 다 돼도 취소라 단정하지 않는다", async () => {
+    await sendPending({});
+    post.mockReturnValueOnce(new Promise(() => {}));
+    await verify();
+    cleanup();
+    show(<TransferOtpPage />);
+    expireNow();
+    expect(await screen.findByText(/이미 보내졌거나 취소됐어요/)).toBeTruthy();
+    expect(screen.queryByText(/빠져나가지 않았어요/)).toBeNull();
+  });
+
+  it.each([
+    ["시간이 다 되면", null],
+    ["만료 응답이면", apiError(410, "AUTH_005_OTP_EXPIRED")],
+    ["이미 끝난 이체면", apiError(409, "TXN_005_TRANSACTION_NOT_PENDING")],
+  ])("인증 중 나갔다 같은 이체를 이어 가 다시 인증 대기를 받은 뒤 %s 내역을 보게 한다", async (_, error) => {
+    await sendPending({});
+    post.mockReturnValueOnce(new Promise(() => {}));
+    await verify();
+    cleanup();
+    await sendPending({});
+    if (error) {
+      post.mockRejectedValueOnce(error);
+      await verify();
+    } else {
+      expireNow();
+    }
+    expect(await screen.findByText(/이미 보내졌거나 취소됐어요/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "거래내역 확인하기" })).toBeTruthy();
+
+    // 여기서 다시 나와 보내도 새 이체가 되지 않는다.
+    cleanup();
+    show(<TransferConfirmPage />);
+    post.mockResolvedValueOnce(ok({ status: "COMPLETED" }));
+    await userEvent.click(screen.getByRole("button", { name: "보내기" }));
+    await screen.findByText(/보냈어요/);
+    expect(sentKeys()).toHaveLength(3);
+    expect(new Set(sentKeys()).size).toBe(1);
+  });
+
+  it("앞 이체의 결과를 몰라도 다음에 보낸 다른 이체의 만료 안내는 그대로다", async () => {
+    await sendPending({}, "점심");
+    post.mockRejectedValueOnce(networkError());
+    await verify();
+    await screen.findByText(/처리 결과를 확인하지 못했습니다/);
+    cleanup();
+    await sendPending({});
+    expireNow();
+    expect(await screen.findByText(/돈은 빠져나가지 않았어요/)).toBeTruthy();
   });
 
   it("인증하던 화면을 떠난 뒤 온 완료가 새로 입력한 이체를 비우지 않고 키도 남긴다", async () => {

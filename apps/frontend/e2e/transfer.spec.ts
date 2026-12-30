@@ -101,7 +101,7 @@ test.describe("계좌이체", () => {
     await expect(page.getByText("인증번호가 일치하지 않습니다")).toBeVisible();
   });
 
-  test("OTP가 만료되면 지급정지가 풀리고 이체입력 화면으로 돌아간다", async ({ page }) => {
+  test("OTP가 만료되면 지급정지가 풀리고 이체입력 화면으로 돌아간다", async ({ page, browser }) => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
     await depositToPrimary(page, "11000000");
 
@@ -135,7 +135,80 @@ test.describe("계좌이체", () => {
     expect(
       queryLocalDb(`SELECT status FROM transactions WHERE transaction_id = ${Number(transactionId)}`),
     ).toBe("CANCELLED");
+
+    // 보낸 사람 내역에는 취소로 남고, 받는 사람 내역에는 보내지 않은 이체가 없다.
+    const historyIn = async (viewer: Page, accountNumber: string) => {
+      const id = queryLocalDb(
+        `SELECT account_id FROM accounts WHERE account_number = '${accountNumber}'`,
+      );
+      const listed = viewer.waitForResponse((r) => r.url().includes(`/api/v1/accounts/${id}/transactions`));
+      await viewer.goto(`/accounts/${id}/transactions`);
+      const { data } = await (await listed).json();
+      return data.content as { transactionId: string; status: string; direction: string }[];
+    };
+    const kimAccountNumber = queryLocalDb(
+      `SELECT a.account_number FROM transactions t JOIN accounts a ON a.account_id = t.from_account_id WHERE t.transaction_id = ${Number(transactionId)}`,
+    );
+    expect(await historyIn(page, kimAccountNumber)).toContainEqual(
+      expect.objectContaining({ transactionId, status: "CANCELLED", direction: "OUT" }),
+    );
+    const lee = await browser.newPage();
+    await login(lee, SEED_CUSTOMERS.lee.loginId, SEED_CUSTOMERS.lee.password);
+    const received = await historyIn(lee, leeAccountNumber);
+    await lee.close();
+    expect(received.map((t) => t.transactionId)).not.toContain(transactionId);
+    expect(received.filter((t) => t.direction === "IN" && t.status !== "COMPLETED")).toEqual([]);
   });
+
+  for (const leave of ["취소", "브라우저 뒤로가기"]) {
+    test(`늦는 출금 중 ${leave}를 눌러도 같은 출금은 한 번만 처리된다`, async ({ page }) => {
+      await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);
+      await depositToPrimary(page, "10000");
+      const withdraw = async () => {
+        await page.getByRole("link", { name: "출금", exact: true }).click();
+        await page.waitForURL(/\/withdraw$/);
+        await enterAmount(page, "1234");
+        await page.getByRole("button", { name: "다음" }).click();
+      };
+      const count = () =>
+        Number(queryLocalDb("SELECT count(*) FROM transactions WHERE transaction_type = 'WITHDRAWAL'"));
+      const before = count();
+      await withdraw();
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      let processed = () => {};
+      const done = new Promise<void>((resolve) => (processed = resolve));
+      // 서버는 바로 처리하고 응답만 붙잡아 둔다.
+      await page.route(
+        "**/withdraw",
+        async (route) => {
+          if (route.request().method() !== "POST") return route.fallback();
+          const response = await route.fetch();
+          processed();
+          await held;
+          await route.fulfill({ response }).catch(() => {});
+        },
+      );
+      await page.getByRole("button", { name: "출금하기" }).click();
+      await done;
+      expect(count()).toBe(before + 1);
+      const arrived = page.waitForResponse((r) => /\/withdraw$/.test(r.url()) && r.request().method() === "POST");
+      // 누른 직후, 화면이 넘어가기 전에 응답이 오게 한다.
+      if (leave === "취소") await page.getByRole("button", { name: "취소" }).click({ noWaitAfter: true });
+      else await page.evaluate(() => window.history.back());
+      answer();
+      await arrived;
+      await page.waitForURL(/\/accounts\/\d+$/);
+      await expect(page.getByText("출금됐어요")).toHaveCount(0);
+      await page.unroute("**/withdraw");
+
+      await withdraw();
+      await expect(page.getByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeVisible();
+      await page.getByRole("button", { name: "출금하기" }).click();
+      await expect(page.getByText(/한 번만 처리했어요/)).toBeVisible();
+      expect(count()).toBe(before + 1);
+    });
+  }
 
   test("이체는 됐는데 응답이 끊기면, 뒤로 갔다 다시 보내도 한 번만 나간다", async ({ page }) => {
     await login(page, SEED_CUSTOMERS.kim.loginId, SEED_CUSTOMERS.kim.password);

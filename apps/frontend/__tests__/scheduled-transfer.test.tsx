@@ -9,6 +9,7 @@ import { clearUnresolved } from "@/lib/money-request";
 import { firstDueDate, startDateRange, todayInSeoul } from "@/lib/scheduled-transfers";
 import {
   apiError,
+  browserMoveTo,
   fakeAccount,
   lateResponse,
   networkError,
@@ -253,6 +254,70 @@ describe("등록", () => {
     const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("보내다 브라우저 뒤로가기를 누르면 등록됐다고 하지 않고, 다시 보내면 같은 멱등키다", async () => {
+    window.history.replaceState(null, "", "/here");
+    await toConfirm();
+    const late = lateResponse();
+    post.mockReturnValueOnce(late.promise);
+    await register();
+    await act(async () => browserMoveTo("/before"));
+    await act(async () => late.answer(ok({ ...item })));
+    expect(screen.queryByText(/등록했어요/)).toBeNull();
+    post.mockResolvedValueOnce(ok({ ...item }));
+    await register();
+    await screen.findByText(/등록했어요/);
+    const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("이어 간 등록이 인증 대기면 만료돼도 등록되지 않았다고 단정하지 않고 같은 키를 지킨다", async () => {
+    await toConfirm({ amount: "11000000" });
+    post.mockRejectedValueOnce(networkError());
+    await register();
+    await screen.findByText(/등록 결과를 확인하지 못했습니다/);
+    post.mockResolvedValueOnce(ok({ ...item, status: "PENDING_OTP" }));
+    // 인증 제한 시간이 이미 지난 것으로 만든다.
+    const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() - 10 * 60_000);
+    await register();
+    now.mockRestore();
+    expect(await screen.findByText(/등록됐는지 확인하지 못했어요/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "예약 목록 보기" }));
+    expect(router.push).toHaveBeenCalledWith("/scheduled-transfers");
+
+    cleanup();
+    await toConfirm({ amount: "11000000" });
+    post.mockResolvedValueOnce(ok({ ...item, status: "ACTIVE" }));
+    await register();
+    await screen.findByText(/등록했어요/);
+    const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("보내는 중과 결과를 모르는 동안 메모를 고칠 수 없고, 거절 뒤에는 고칠 수 있다", async () => {
+    const memo = () => screen.getByLabelText("받는 사람에게 보일 메모") as HTMLInputElement;
+    await toConfirm();
+    await userEvent.type(memo(), "월세");
+    post.mockRejectedValueOnce(apiError(409, "ACC_009_ACCOUNT_STATUS_INVALID"));
+    await register();
+    await screen.findByText(/정지 또는 해지된 계좌/);
+    expect(memo().disabled).toBe(false);
+
+    let fail: (error: unknown) => void = () => {};
+    post.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    await register();
+    expect(memo().disabled).toBe(true);
+    await act(async () => fail(networkError()));
+    await screen.findByText(/등록 결과를 확인하지 못했습니다/);
+    expect(memo().disabled).toBe(true);
+    post.mockResolvedValueOnce(ok({ ...item }));
+    await register();
+    await screen.findByText(/등록했어요/);
+    const keys = sent().map(([, , config]) => config.headers["Idempotency-Key"]);
+    expect(keys[2]).toBe(keys[1]);
   });
 
   it("20건을 넘으면 이유를 보인다", async () => {
