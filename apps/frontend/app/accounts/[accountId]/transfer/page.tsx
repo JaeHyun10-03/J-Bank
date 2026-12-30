@@ -10,7 +10,7 @@ import { RecipientForm } from "@/components/recipient-form";
 import { ErrorText, StateText } from "@/components/screen-parts";
 import { apiClient } from "@/lib/api-client";
 import { formatWon } from "@/lib/format";
-import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
+import { isPull, useTransferWizardStore } from "@/lib/transfer-wizard-store";
 import type { components } from "@/types/api";
 
 type ApiResponseAccountDetailResponse = components["schemas"]["ApiResponseAccountDetailResponse"];
@@ -20,10 +20,11 @@ export default function TransferInputPage() {
   const { accountId } = useParams<{ accountId: string }>();
   const router = useRouter();
   const { setInput, reset } = useTransferWizardStore((s) => s);
-  // 확인 화면에서 뒤로 왔을 때만 앞 입력을 되살린다.
+  // 확인 화면에서 뒤로 왔을 때만 앞 입력을 되살린다. 가져오기의 값은 받는 사람이 이 계좌라 쓰지 않는다.
   const [saved] = useState(() => {
     const state = useTransferWizardStore.getState();
-    return state.accountId === accountId && state.toAccountNumber ? state : null;
+    const mine = state.accountId === accountId && !isPull(state, accountId);
+    return mine && state.toAccountNumber ? state : null;
   });
 
   const accountQuery = useQuery({

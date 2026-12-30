@@ -19,7 +19,7 @@ import {
   useOnScreen,
 } from "@/lib/money-request";
 import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
-import { useTransferWizardStore } from "@/lib/transfer-wizard-store";
+import { isPull, useTransferWizardStore } from "@/lib/transfer-wizard-store";
 import type { components } from "@/types/api";
 
 type ApiResponseTransferResponse = components["schemas"]["ApiResponseTransferResponse"];
@@ -60,8 +60,10 @@ export default function TransferOtpPage() {
 
   function startOver() {
     refreshAfterTransfer(accountId);
+    onScreen.current = false;
     reset();
-    router.replace(`/accounts/${accountId}/transfer`);
+    const from = isPull({ sourceAccountId }, accountId) ? "pull" : "transfer";
+    router.replace(`/accounts/${accountId}/${from}`);
   }
 
   function checkHistory() {

@@ -37,6 +37,11 @@ type TransferWizardState = TransferInput & {
   reset: () => void;
 };
 
+/** 가져오기에서 온 인증인지. 돈이 나가는 계좌가 화면의 계좌와 다르다. 일반 송금은 인증 전까지 비어 있다. */
+export function isPull(state: { sourceAccountId: string }, accountId: string) {
+  return !!state.sourceAccountId && state.sourceAccountId !== accountId;
+}
+
 const initialState = {
   accountId: "",
   fromAccountNumber: "",
