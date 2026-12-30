@@ -65,15 +65,17 @@ export default function PullMoneyPage() {
   const source = others.find((a) => a.accountId === sourceId);
   const available = Number(source?.availableBalance ?? 0);
   const amountValue = Number(amount);
-  // 정상 계좌만 조회하므로 목록에 없으면 정지·휴면·해지 계좌 주소로 직접 들어온 것이다.
-  const canSubmit = !!current && !!source && amountValue > 0 && amountValue <= available;
-
   const request = {
     fromAccountNumber: source?.accountNumber,
     toAccountNumber: current?.accountNumber,
     amount: amountValue,
   };
   const { send, onScreen, hasUnresolved } = useMoneyRequest(request);
+  // 결과를 모르는 요청이 이미 처리됐다면 잔액에서 그만큼 빠져 있다. 한도로 막으면 결과를 확인할 수 없다.
+  // 처리되지 않았는데 잔액이 부족하면 서버가 거절한다.
+  const overLimit = !!source && amountValue > available && !hasUnresolved;
+  // 정상 계좌만 조회하므로 목록에 없으면 정지·휴면·해지 계좌 주소로 직접 들어온 것이다.
+  const canSubmit = !!current && !!source && amountValue > 0 && !overLimit;
 
   // 떠나려 했지만 화면이 남았으면 다시 누를 수 있어야 한다.
   function release() {
@@ -207,7 +209,7 @@ export default function PullMoneyPage() {
           }}
         />
         <ErrorText>
-          {source && amountValue > available
+          {overLimit
             ? "가져올 수 있는 금액을 초과했습니다"
             : (errorMessage ?? (hasUnresolved && !submitting ? UNRESOLVED_NOTICE : null))}
         </ErrorText>
