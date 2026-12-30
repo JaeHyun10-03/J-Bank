@@ -110,7 +110,7 @@ export default function NewScheduledTransferPage() {
     queryClient.invalidateQueries({ queryKey: scheduledTransfersKey(customerId) });
   }
 
-  function finish(saved: ScheduledTransfer | undefined, sent: SentRequest) {
+  function finish(saved: ScheduledTransfer | undefined, sent: SentRequest, wasResumed = false) {
     refreshList();
     if (saved?.status === "PENDING_OTP" && saved.scheduledTransferId) {
       setPending({
@@ -120,7 +120,9 @@ export default function NewScheduledTransferPage() {
         sent,
       });
       setEnded(false);
-      setUncertain(false);
+      // 이어 간 등록이면 앞서 보낸 인증이 아직 처리 중일 수 있다. 키를 잊으면 다시 등록할 때 새 예약이 된다.
+      setUncertain(wasResumed);
+      if (wasResumed) rememberUnresolved(sent);
       setErrorMessage(null);
       setStep("otp");
     } else if (saved?.status === "CANCELLED") {
@@ -138,15 +140,15 @@ export default function NewScheduledTransferPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const { response, sent, left, ...rest } = await send((config) =>
+      const { response, sent, left, resumed: wasResumed } = await send((config) =>
         apiClient.post<ApiResponseScheduled>("/scheduled-transfers", request, config),
       );
       if (left) {
         refreshList();
         return;
       }
-      setResumed(rest.resumed);
-      finish(response.data.data, sent);
+      setResumed(wasResumed);
+      finish(response.data.data, sent, wasResumed);
     } catch (error) {
       const apiError = getApiError(error);
       setErrorMessage(

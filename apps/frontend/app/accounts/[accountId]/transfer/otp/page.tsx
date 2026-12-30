@@ -41,13 +41,12 @@ export default function TransferOtpPage() {
     amount,
     sent,
     sourceAccountId,
+    uncertain,
     reset,
   } = useTransferWizardStore((s) => s);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
-  // 인증 요청의 응답을 받지 못했으면 이미 보내졌을 수 있다. 그 뒤에는 취소됐다고 단정하지 않는다.
-  const [uncertain, setUncertain] = useState(false);
   const [result, setResult] = useState<TransferResult | null>(null);
 
   const onScreen = useOnScreen();
@@ -71,6 +70,9 @@ export default function TransferOtpPage() {
     reset();
     router.replace(`/accounts/${sourceAccountId}/transactions`);
   }
+
+  // 인증 요청의 응답을 받지 못했으면 이미 보내졌을 수 있다. 그 뒤에는 취소됐다고 단정하지 않는다.
+  const setUncertain = (value: boolean) => useTransferWizardStore.setState({ uncertain: value });
 
   async function handleVerify(otpCode: string) {
     const wasUncertain = uncertain;

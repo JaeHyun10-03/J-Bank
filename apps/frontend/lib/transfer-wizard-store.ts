@@ -23,6 +23,8 @@ type TransferWizardState = TransferInput & {
   sent: SentRequest;
   /** 돈이 나가는 계좌. 결과를 모를 때 이 계좌의 내역을 보여준다. */
   sourceAccountId: string;
+  /** 인증 요청의 결과를 모르는지. 화면을 나갔다 와도 취소됐다고 단정하지 않게 여기에 둔다. */
+  uncertain: boolean;
   setInput: (input: TransferInput) => void;
   setPendingOtp: (otp: {
     transactionId: string;
@@ -30,6 +32,7 @@ type TransferWizardState = TransferInput & {
     demoOtpCode: string;
     sent: SentRequest;
     sourceAccountId: string;
+    uncertain?: boolean;
   }) => void;
   reset: () => void;
 };
@@ -46,11 +49,13 @@ const initialState = {
   demoOtpCode: "",
   sent: { payload: "", key: "" },
   sourceAccountId: "",
+  uncertain: false,
 };
 
 export const useTransferWizardStore = create<TransferWizardState>()((set) => ({
   ...initialState,
-  setInput: (input) => set(input),
-  setPendingOtp: (otp) => set(otp),
+  // 새로 입력한 이체에 앞 이체의 인증 정보가 남지 않게 함께 비운다.
+  setInput: (input) => set({ ...initialState, ...input }),
+  setPendingOtp: ({ uncertain = false, ...otp }) => set({ ...otp, uncertain }),
   reset: () => set(initialState),
 }));

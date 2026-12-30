@@ -23,6 +23,7 @@ import { formatWon } from "@/lib/format";
 import {
   CANCELLED_TRANSFER_MESSAGE,
   moneyErrorMessage,
+  rememberUnresolved,
   RESUMED_NOTE,
   UNRESOLVED_NOTICE,
   useMoneyRequest,
@@ -108,7 +109,10 @@ export default function PullMoneyPage() {
           sent,
           // 돈이 나가는 쪽은 가져올 통장이다. 결과는 그 계좌의 내역에서 바로 보인다.
           sourceAccountId: source.accountId ?? accountId,
+          uncertain: resumed,
         });
+        // 앞서 보낸 인증이 아직 처리 중일 수 있다. 여기서 키를 잊으면 다시 보낼 때 새 이체가 된다.
+        if (resumed) rememberUnresolved(sent);
         router.replace(`/accounts/${accountId}/transfer/otp`);
         return;
       }

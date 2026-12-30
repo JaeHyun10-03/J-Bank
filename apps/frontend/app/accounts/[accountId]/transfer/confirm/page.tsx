@@ -14,6 +14,7 @@ import { formatWon } from "@/lib/format";
 import {
   CANCELLED_TRANSFER_MESSAGE,
   moneyErrorMessage,
+  rememberUnresolved,
   UNRESOLVED_NOTICE,
   useMoneyRequest,
 } from "@/lib/money-request";
@@ -81,7 +82,10 @@ export default function TransferConfirmPage() {
           demoOtpCode: data.demoOtpCode ?? "",
           sent,
           sourceAccountId: accountId,
+          uncertain: resumed,
         });
+        // 앞서 보낸 인증이 아직 처리 중일 수 있다. 여기서 키를 잊으면 다시 보낼 때 새 이체가 된다.
+        if (resumed) rememberUnresolved(sent);
         // 뒤로 가서 같은 이체를 다시 보내지 않게 확인 화면을 기록에서 뺀다.
         router.replace(`/accounts/${accountId}/transfer/otp`);
         return;
