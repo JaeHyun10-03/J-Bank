@@ -76,6 +76,7 @@ export default function NewScheduledTransferPage() {
   const [amount, setAmount] = useState("0");
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [memo, setMemo] = useState("");
+  const [sentMemo, setSentMemo] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -101,6 +102,9 @@ export default function NewScheduledTransferPage() {
   };
   const { send, onScreen, hasUnresolved } = useMoneyRequest(request);
   const [resumed, setResumed] = useState(false);
+  // 메모가 바뀌면 새 예약이 된다. 결과를 모르는 등록의 메모는 그 결과를 받을 때까지 바꾸지 못하게 한다.
+  // 입력하는 도중에 앞 등록의 메모와 같아졌다고 잠그지 않게, 처음이나 보낸 때 그대로인지도 본다.
+  const memoLocked = submitting || (hasUnresolved && memo === sentMemo);
   const exit = () => {
     onScreen.current = false;
     router.push("/scheduled-transfers");
@@ -138,6 +142,7 @@ export default function NewScheduledTransferPage() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
+    setSentMemo(memo);
     setErrorMessage(null);
     try {
       const { response, sent, left, resumed: wasResumed } = await send((config) =>
@@ -428,6 +433,7 @@ export default function NewScheduledTransferPage() {
             placeholder="선택 입력"
             maxLength={200}
             value={memo}
+            disabled={memoLocked}
             onChange={(e) => setMemo(e.target.value)}
           />
           <ErrorText>

@@ -48,6 +48,10 @@ export default function TransferConfirmPage() {
   };
   const { send, onScreen, hasUnresolved } = useMoneyRequest(request);
 
+  // 메모가 바뀌면 새 이체가 된다. 결과를 모르는 요청의 메모는 그 결과를 받을 때까지 바꾸지 못하게 한다.
+  // 입력하는 도중에 앞 요청의 메모와 같아졌다고 잠그지 않게, 들어온 때나 보낸 때 그대로인지도 본다.
+  const memoLocked = submitting || (hasUnresolved && memo === wizard.memo);
+
   useEffect(() => {
     // 스스로 나가며 입력을 비웠을 때는 그 이동을 덮지 않는다.
     if (!toAccountNumber && !result && onScreen.current) router.replace(`/accounts/${accountId}/transfer`);
@@ -153,6 +157,7 @@ export default function TransferConfirmPage() {
             placeholder="선택 입력"
             maxLength={MEMO_LENGTH}
             value={memo}
+            disabled={memoLocked}
             onChange={(e) => setMemo(e.target.value)}
           />
           <ErrorText>
