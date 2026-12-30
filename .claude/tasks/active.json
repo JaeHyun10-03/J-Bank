@@ -1,10 +1,10 @@
 {
   "id": "screens-followup",
-  "phase": "implementing",
+  "phase": "reviewing",
   "spec_protocol": 1,
   "base_head": "f24cae119657f878277010a0b42a2ecd515e6009",
   "base_status": "",
-  "updated_at": "2026-12-30T05:30:39.170088+00:00",
+  "updated_at": "2026-12-30T05:45:57.668270+00:00",
   "verifier_calls": [
     {
       "at": "2026-12-30T05:23:51.112884+00:00",
@@ -24,5 +24,6 @@
     }
   ],
   "approved_plan_snapshot": "0d6a078f253a8d1dc45a308cea9550d254cede1d658da1bff6f00e6180c91ac1",
-  "started": true
+  "started": true,
+  "verify_attempts": 1
 }
