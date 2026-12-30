@@ -28,26 +28,26 @@ A	"docs/devlog/2026-12-30_\353\202\250\354\235\200\354\235\264\354\244\221\354\2
 M	docs/devlog/README.md
 
 # 작업 시작 HEAD부터 현재 파일까지의 통계
- .../frontend/__tests__/scheduled-transfer.test.tsx |  65 +++++
- apps/frontend/__tests__/transfer.test.tsx          | 283 ++++++++++++++++++++-
- .../app/accounts/[accountId]/pull/page.tsx         |  24 +-
+ .../frontend/__tests__/scheduled-transfer.test.tsx |  65 ++++
+ apps/frontend/__tests__/transfer.test.tsx          | 348 ++++++++++++++++++++-
+ .../app/accounts/[accountId]/pull/page.tsx         |  34 +-
  .../accounts/[accountId]/transfer/confirm/page.tsx |  20 +-
  .../app/accounts/[accountId]/transfer/otp/page.tsx |  13 +-
  .../app/accounts/[accountId]/transfer/page.tsx     |   7 +-
  apps/frontend/app/scheduled-transfers/new/page.tsx |  19 +-
  apps/frontend/components/cash-page.tsx             |   7 +-
- apps/frontend/e2e/transfer.spec.ts                 |  75 +++++-
+ apps/frontend/e2e/transfer.spec.ts                 |  75 ++++-
  apps/frontend/lib/money-request.ts                 |  14 +-
  apps/frontend/lib/test-support.tsx                 |   6 +
  apps/frontend/lib/transfer-wizard-store.ts         |  14 +-
  .../service/TransactionHistoryService.java         |   6 +-
  .../RecipientQueryPlanIntegrationTest.java         |  17 +-
- .../TransactionHistoryServiceIntegrationTest.java  |  96 ++++++-
+ .../TransactionHistoryServiceIntegrationTest.java  |  96 +++++-
  ...225\255\353\252\205\354\204\270\354\204\234.md" |   2 +-
  "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |   2 +
- ...241\234\354\232\260\354\260\250\355\212\270.md" |   4 +-
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |   6 +-
  ...260\234\354\204\240\352\263\274\354\240\234.md" |   2 +-
- ...206\241\352\270\210\352\262\275\353\241\234.md" |  29 +++
+ ...206\241\352\270\210\352\262\275\353\241\234.md" |  30 ++
  docs/devlog/README.md                              |   1 +
- 21 files changed, 659 insertions(+), 47 deletions(-)
+ 21 files changed, 732 insertions(+), 52 deletions(-)
 
