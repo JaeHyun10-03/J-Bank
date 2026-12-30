@@ -235,14 +235,11 @@ class TransactionHistoryServiceIntegrationTest {
     Account a = saveAccount(new BigDecimal("100000.00"));
     Account b = saveAccount(new BigDecimal("100000.00"));
     Transaction transfer =
-        transactionRepository.saveAndFlush(
-            new Transaction(
-                TransactionType.TRANSFER,
-                a.getAccountId(),
-                b.getAccountId(),
-                new BigDecimal("3000.00"),
-                UUID.randomUUID().toString(),
-                null));
+        saveCompleted(
+            TransactionType.TRANSFER,
+            a.getAccountId(),
+            b.getAccountId(),
+            new BigDecimal("3000.00"));
     PendingCredit credit =
         pendingCreditRepository.saveAndFlush(
             new PendingCredit(
@@ -316,8 +313,7 @@ class TransactionHistoryServiceIntegrationTest {
     Account a = saveAccount(new BigDecimal("0.00"));
     for (TransactionType type :
         List.of(TransactionType.INTEREST, TransactionType.MATURITY_PRINCIPAL)) {
-      transactionRepository.saveAndFlush(
-          new Transaction(type, null, a.getAccountId(), new BigDecimal("10.00"), key(), null));
+      saveCompleted(type, null, a.getAccountId(), new BigDecimal("10.00"));
     }
 
     assertThat(historyOf(a).content())
@@ -431,6 +427,13 @@ class TransactionHistoryServiceIntegrationTest {
           .forEach(summary -> ids.add(summary.transactionId()));
     }
     return ids;
+  }
+
+  /** 실제 처리처럼 완료까지 마친 거래. 완료하지 않은 채로 저장되는 입금은 없다. */
+  private Transaction saveCompleted(TransactionType type, Long from, Long to, BigDecimal amount) {
+    Transaction transaction = new Transaction(type, from, to, amount, key(), null);
+    transaction.complete(OffsetDateTime.now());
+    return transactionRepository.saveAndFlush(transaction);
   }
 
   private static String key() {
