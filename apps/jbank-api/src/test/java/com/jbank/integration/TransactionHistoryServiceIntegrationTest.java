@@ -350,6 +350,62 @@ class TransactionHistoryServiceIntegrationTest {
   }
 
   @Test
+  void 보내지_않은_이체는_받는_쪽_내역에_없고_완료되어_반영되면_보인다() {
+    Account a = saveAccount(new BigDecimal("50000000.00"));
+    Account b = saveAccount(BigDecimal.ZERO);
+    Account mine = saveAccount(a.getCustomerId(), BigDecimal.ZERO);
+    Transaction waiting = pendingOtp(a, b);
+    cancel(pendingOtp(a, b));
+    cancel(pendingOtp(a, mine));
+
+    // 내 계좌끼리여도 돈이 오지 않은 계좌에는 보이지 않는다.
+    for (Account receiver : List.of(b, mine)) {
+      for (TransactionHistoryFilter filter :
+          new TransactionHistoryFilter[] {null, TransactionHistoryFilter.TRANSFER_IN}) {
+        PageResponse<TransactionSummaryResponse> history = historyOf(receiver, filter);
+        assertThat(history.content()).isEmpty();
+        assertThat(history.totalElements()).isZero();
+      }
+    }
+    assertThat(historyOf(a).content())
+        .extracting(TransactionSummaryResponse::status)
+        .containsExactly(
+            TransactionStatus.CANCELLED,
+            TransactionStatus.CANCELLED,
+            TransactionStatus.PENDING_OTP);
+
+    waiting.complete(OffsetDateTime.now());
+    transactionRepository.saveAndFlush(waiting);
+    PendingCredit credit =
+        pendingCreditRepository.saveAndFlush(
+            new PendingCredit(
+                waiting.getTransactionId(), b.getAccountId(), new BigDecimal("15000000.00")));
+    assertThat(historyOf(b).totalElements()).isZero();
+    pendingCreditRepository.markApplied(List.of(credit.getPendingCreditId()));
+    assertThat(historyOf(b).content())
+        .extracting(TransactionSummaryResponse::transactionId, TransactionSummaryResponse::status)
+        .containsExactly(
+            tuple(String.valueOf(waiting.getTransactionId()), TransactionStatus.COMPLETED));
+  }
+
+  @Test
+  void 보내지_않은_이체가_섞여도_받는_쪽_페이지에_빠짐과_중복이_없다() {
+    Account a = saveAccount(new BigDecimal("100000000.00"));
+    Account b = saveAccount(BigDecimal.ZERO);
+    List<String> received = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      if (i % 5 == 0) {
+        cancel(pendingOtp(a, b));
+      }
+      received.add(0, transfer(a, b, "100.00").transactionId());
+    }
+    creditApplier.applyForAccount(b.getAccountId());
+
+    assertThat(allPages(b, Sort.unsorted())).containsExactlyElementsOf(received);
+    assertThat(historyOf(b).totalElements()).isEqualTo(20);
+  }
+
+  @Test
   void 남의_계좌는_403이다() {
     Account a = saveAccount(BigDecimal.ZERO);
     Account b = saveAccount(BigDecimal.ZERO);
@@ -436,6 +492,17 @@ class TransactionHistoryServiceIntegrationTest {
     return transactionRepository.saveAndFlush(transaction);
   }
 
+  private Transaction pendingOtp(Account from, Account to) {
+    return transactionRepository
+        .findById(Long.valueOf(transfer(from, to, "15000000.00").transactionId()))
+        .orElseThrow();
+  }
+
+  private void cancel(Transaction transaction) {
+    transaction.cancel();
+    transactionRepository.saveAndFlush(transaction);
+  }
+
   private static String key() {
     return UUID.randomUUID().toString();
   }
@@ -457,6 +524,12 @@ class TransactionHistoryServiceIntegrationTest {
 
   private PageResponse<TransactionSummaryResponse> historyOf(Account account) {
     return historyOf(account, 20);
+  }
+
+  private PageResponse<TransactionSummaryResponse> historyOf(
+      Account account, TransactionHistoryFilter filter) {
+    return transactionHistoryService.getHistory(
+        account.getAccountId(), filter, null, null, PageRequest.of(0, 20), account.getCustomerId());
   }
 
   private PageResponse<TransactionSummaryResponse> historyOf(Account account, int size) {

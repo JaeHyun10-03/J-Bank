@@ -41,7 +41,8 @@ class RecipientQueryPlanIntegrationTest extends AbstractRoleIntegrationTest {
         insert into transactions (transaction_id, transaction_type, from_account_id, to_account_id,
             amount, idempotency_key, status, processed_at, created_at)
         select n, 'TRANSFER', 1 + n %% %1$d, 1 + (n + 1 + n / %1$d) %% %1$d, 1, 'k' || n,
-            'COMPLETED', now(), now()
+            case when n %% 50 = 0 then 'CANCELLED' when n %% 50 = 1 then 'PENDING_OTP'
+              else 'COMPLETED' end, now(), now()
         from generate_series(1, %2$d) n
         where 1 + n %% %1$d <> 1 + (n + 1 + n / %1$d) %% %1$d;
         insert into ledger_entries (account_id, transaction_id, entry_type, amount,
@@ -59,10 +60,22 @@ class RecipientQueryPlanIntegrationTest extends AbstractRoleIntegrationTest {
     assertIndexed(
         """
         select t.* from transactions t
-        where (t.from_account_id = 7 or t.to_account_id = 7)
+        where (t.from_account_id = 7 or (t.to_account_id = 7 and t.status = 'COMPLETED'))
           and not exists (select 1 from pending_credits p
             where p.transaction_id = t.transaction_id and p.account_id = 7 and p.applied_at is null)
         order by t.transaction_id desc offset 0 rows fetch first 20 rows only
+        """,
+        "transactions");
+  }
+
+  @Test
+  void 거래내역의_전체_건수도_거래를_전체로_훑지_않는다() throws Exception {
+    assertIndexed(
+        """
+        select count(t.transaction_id) from transactions t
+        where (t.from_account_id = 7 or (t.to_account_id = 7 and t.status = 'COMPLETED'))
+          and not exists (select 1 from pending_credits p
+            where p.transaction_id = t.transaction_id and p.account_id = 7 and p.applied_at is null)
         """,
         "transactions");
   }
