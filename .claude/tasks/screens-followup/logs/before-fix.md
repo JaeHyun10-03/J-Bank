@@ -32,3 +32,7 @@
 TransactionHistoryServiceIntegrationTest > 보내지_않은_이체는_받는_쪽_내역에_없고_완료되어_반영되면_보인다() FAILED
 TransactionHistoryServiceIntegrationTest > 보내지_않은_이체가_섞여도_받는_쪽_페이지에_빠짐과_중복이_없다() FAILED
 ```
+
+## 결과 검증 1회차 지적(R-1)
+
+가져오기 화면만 수정 전으로 되돌려 새 시험을 돌렸다. `transfer.test.tsx` 69건 중 "전액을 가져오다 … 잔액이 줄어도 같은 키로 결과를 확인한다" 2건이 실패하고, 수정한 코드에서는 모두 통과한다.
