@@ -61,13 +61,13 @@ class LedgerReconciliationTaskletTest {
         .anyMatch(
             e ->
                 e.getLevel() == Level.WARN
-                    && e.getFormattedMessage().contains("전체 차변/대변 합 불일치")
+                    && e.getFormattedMessage().contains("이체 차변/대변 합 불일치")
                     && e.getFormattedMessage().contains("미반영입금=0.00"));
   }
 
   private void givenTotals(String debit, String credit, String unapplied) {
-    when(ledger.sumAmountByEntryType(EntryType.DEBIT)).thenReturn(new BigDecimal(debit));
-    when(ledger.sumAmountByEntryType(EntryType.CREDIT)).thenReturn(new BigDecimal(credit));
+    when(ledger.sumTransferAmountByEntryType(EntryType.DEBIT)).thenReturn(new BigDecimal(debit));
+    when(ledger.sumTransferAmountByEntryType(EntryType.CREDIT)).thenReturn(new BigDecimal(credit));
     when(pending.sumUnapplied()).thenReturn(new BigDecimal(unapplied));
   }
 }

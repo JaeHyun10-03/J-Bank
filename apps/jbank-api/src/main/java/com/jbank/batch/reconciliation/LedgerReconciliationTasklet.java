@@ -17,10 +17,11 @@ import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.repeat.RepeatStatus;
 
 /**
- * 전 계좌의 원장 합산 값과 캐시 잔액을 비교하고, 전체 차변/대변 합이 일치하는지 검증한다(구현계획 W5). 이체 입금은 수신 계좌에 비동기로 반영되므로(ADR 0012)
- * 차변은 이미 기록됐는데 대변은 아직인 금액(미반영 입금 대기)을 더해 비교하고, 1분 넘게 반영되지 않은 입금은 경고한다. 쿼리 사이에 반영이 끼어 오탐이 나지 않게 스텝은
- * REPEATABLE READ 한 트랜잭션에서 돈다(LedgerReconciliationJobConfig). 불일치는 자동 보정하지 않고 로그로만 남긴다 — 금융 시스템에서
- * 정합성 불일치를 자동 보정하는 것은 원인을 은폐하는 행위이기 때문이다.
+ * 전 계좌의 원장 합산 값과 캐시 잔액을 비교하고, 이체의 차변/대변 합이 일치하는지 검증한다(구현계획 W5). 입금·출금·이자는 현금의 상대 계정이 아직 없어 한쪽만
+ * 기록하므로 차변/대변 비교에서 뺀다. 이체 입금은 수신 계좌에 비동기로 반영되므로(ADR 0012) 차변은 이미 기록됐는데 대변은 아직인 금액(미반영 입금 대기)을 더해
+ * 비교하고, 1분 넘게 반영되지 않은 입금은 경고한다. 쿼리 사이에 반영이 끼어 오탐이 나지 않게 스텝은 REPEATABLE READ 한 트랜잭션에서
+ * 돈다(LedgerReconciliationJobConfig). 불일치는 자동 보정하지 않고 로그로만 남긴다 — 금융 시스템에서 정합성 불일치를 자동 보정하는 것은 원인을
+ * 은폐하는 행위이기 때문이다.
  */
 public class LedgerReconciliationTasklet implements Tasklet {
 
@@ -44,10 +45,10 @@ public class LedgerReconciliationTasklet implements Tasklet {
   @Override
   public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) {
     int mismatchCount = reconcileAccountBalances();
-    boolean globalMismatch = reconcileGlobalDebitCredit();
+    boolean transferMismatch = reconcileTransferDebitCredit();
 
     log.info(
-        "원장 정합성 대사 완료: 계좌 불일치 {}건, 전체 차변/대변 불일치 {}", mismatchCount, globalMismatch ? "있음" : "없음");
+        "원장 정합성 대사 완료: 계좌 불일치 {}건, 이체 차변/대변 불일치 {}", mismatchCount, transferMismatch ? "있음" : "없음");
     return RepeatStatus.FINISHED;
   }
 
@@ -74,14 +75,14 @@ public class LedgerReconciliationTasklet implements Tasklet {
     return mismatchCount;
   }
 
-  private boolean reconcileGlobalDebitCredit() {
-    BigDecimal totalDebit = ledgerEntryRepository.sumAmountByEntryType(EntryType.DEBIT);
-    BigDecimal totalCredit = ledgerEntryRepository.sumAmountByEntryType(EntryType.CREDIT);
+  private boolean reconcileTransferDebitCredit() {
+    BigDecimal totalDebit = ledgerEntryRepository.sumTransferAmountByEntryType(EntryType.DEBIT);
+    BigDecimal totalCredit = ledgerEntryRepository.sumTransferAmountByEntryType(EntryType.CREDIT);
     BigDecimal unappliedCredit = pendingCreditRepository.sumUnapplied();
     boolean mismatch = totalDebit.compareTo(totalCredit.add(unappliedCredit)) != 0;
     if (mismatch) {
       log.warn(
-          "전체 차변/대변 합 불일치: 차변합={}, 대변합={}, 미반영입금={}", totalDebit, totalCredit, unappliedCredit);
+          "이체 차변/대변 합 불일치: 차변합={}, 대변합={}, 미반영입금={}", totalDebit, totalCredit, unappliedCredit);
     }
     long stale = pendingCreditRepository.countUnappliedOlderThan(STALE_PENDING_SECONDS);
     if (stale > 0) {

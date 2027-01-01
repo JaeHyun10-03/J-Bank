@@ -27,7 +27,10 @@ public interface LedgerEntryRepository extends Repository<LedgerEntry, Long> {
           + "from LedgerEntry le group by le.accountId")
   List<AccountLedgerBalance> sumBalanceByAccount();
 
-  // 전체 차변/대변 합 일치 검증(구현계획 W5)에 쓴다.
-  @Query("select coalesce(sum(le.amount), 0) from LedgerEntry le where le.entryType = :entryType")
-  BigDecimal sumAmountByEntryType(@Param("entryType") EntryType entryType);
+  // 차변/대변 합 일치 검증(구현계획 W5)에 쓴다. 입금·출금·이자는 상대 계정이 없어 한쪽만 기록하므로 이체만 더한다.
+  @Query(
+      "select coalesce(sum(le.amount), 0) from LedgerEntry le, Transaction t "
+          + "where t.transactionId = le.transactionId and le.entryType = :entryType "
+          + "and t.transactionType = com.jbank.transfer.domain.TransactionType.TRANSFER")
+  BigDecimal sumTransferAmountByEntryType(@Param("entryType") EntryType entryType);
 }
