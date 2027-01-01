@@ -181,7 +181,13 @@ export function DataTable<T>({
                 <span aria-hidden className="shrink-0 text-sm text-sub lg:hidden">
                   {column.title}
                 </span>
-                <span className="min-w-0 text-right [overflow-wrap:anywhere] lg:text-inherit">
+                <span
+                  className={cn(
+                    "min-w-0 text-right [overflow-wrap:anywhere]",
+                    // 표에서는 한 칸에 여러 줄이 들어가도 제목과 같은 쪽에 맞춘다.
+                    !column.number && "lg:block lg:text-left",
+                  )}
+                >
                   {column.cell(row)}
                 </span>
               </td>

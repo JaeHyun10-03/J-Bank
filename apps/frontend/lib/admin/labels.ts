@@ -103,6 +103,69 @@ export const AUDIT_EVENT: Record<string, string> = {
   CUSTOMER_GRADE_CHANGED: "고객 등급 변경",
 };
 
+const AUDIT_DETAIL: Record<string, string> = {
+  amount: "금액",
+  accountId: "계좌",
+  fromAccountId: "보낸 계좌",
+  toAccountId: "받은 계좌",
+  previousStatus: "바꾸기 전",
+  newStatus: "바꾼 뒤",
+  reason: "사유",
+  releaseRequestId: "해제 요청 번호",
+  requestedBy: "요청한 운영자",
+  change: "바꾼 것",
+  previousRole: "바꾸기 전 역할",
+  newRole: "새 역할",
+  failureCount: "실패 횟수",
+  screen: "화면",
+  count: "건수",
+  previousKycGrade: "바꾸기 전 등급",
+  newKycGrade: "새 등급",
+  previousAmlRiskLevel: "바꾸기 전 위험",
+  newAmlRiskLevel: "새 위험",
+};
+
+const VIEWED_SCREEN: Record<string, string> = {
+  CUSTOMER_SEARCH: "고객 검색",
+  CUSTOMER_DETAIL: "고객 상세",
+  ACCOUNT_DETAIL: "계좌 상세",
+  ACCOUNT_TRANSACTIONS: "계좌 거래내역",
+  SUSPICIOUS_TRANSACTIONS: "이상거래",
+  RELEASE_REQUESTS: "해제 요청",
+};
+
+const OPERATOR_CHANGE: Record<string, string> = {
+  CREATED: "추가",
+  ROLE: "역할",
+  ENABLED: "다시 사용",
+  DISABLED: "중지",
+  PASSWORD_RESET: "비밀번호 초기화",
+  PASSWORD_CHANGED: "비밀번호 변경",
+};
+
+/** 감사로그 상세 한 줄의 이름과 값. 상태 이름은 이상거래와 계좌가 서로 다른 목록이라 사건을 함께 본다. */
+export function auditDetail(
+  eventType: string | undefined,
+  name: string,
+  value: unknown,
+): [string, string] {
+  const status = eventType === "SUSPICIOUS_CASE_CHANGED" ? CASE_STATUS : ACCOUNT_STATUS;
+  const values: Record<string, Record<string, string>> = {
+    previousStatus: status,
+    newStatus: status,
+    previousRole: ROLE,
+    newRole: ROLE,
+    change: OPERATOR_CHANGE,
+    screen: VIEWED_SCREEN,
+    previousKycGrade: KYC_GRADE,
+    newKycGrade: KYC_GRADE,
+    previousAmlRiskLevel: RISK_LEVEL,
+    newAmlRiskLevel: RISK_LEVEL,
+  };
+  const text = value === null || value === undefined ? "-" : String(value);
+  return [label(AUDIT_DETAIL, name), values[name]?.[text] ?? text];
+}
+
 /** 서버에 새 값이 생겨도 빈칸 대신 그 값을 보인다. */
 export function label(labels: Record<string, string>, value: string | null | undefined): string {
   return value ? labels[value] ?? value : "-";

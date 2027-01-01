@@ -11,8 +11,8 @@ import {
 } from "@/components/admin/parts";
 import { PeriodFields } from "@/components/admin/period-fields";
 import { SelectField, TextField } from "@/components/text-field";
-import { daysBetween, endOfDay, kst, kstDate, startOfDay } from "@/lib/admin/format";
-import { ACTOR, AUDIT_EVENT, AUDIT_TARGET, label } from "@/lib/admin/labels";
+import { daysBetween, endOfDay, kst, kstDate, startOfDay, won } from "@/lib/admin/format";
+import { ACTOR, AUDIT_EVENT, AUDIT_TARGET, auditDetail, label } from "@/lib/admin/labels";
 import { useOperator } from "@/lib/admin/operator";
 import { getData, useCursorList } from "@/lib/admin/queries";
 import { useFilters } from "@/lib/admin/use-filters";
@@ -172,7 +172,7 @@ export default function AdminAuditLogsPage() {
                   ...(isDemo
                     ? []
                     : [
-                        { title: "상세", cell: (row: Log) => <LogDetail detail={row.detail} /> },
+                        { title: "상세", cell: (row: Log) => <LogDetail log={row} /> },
                         {
                           title: "요청 번호",
                           cell: (row: Log) => (
@@ -190,17 +190,20 @@ export default function AdminAuditLogsPage() {
   );
 }
 
-/** 사건마다 담는 값이 달라 이름과 값을 그대로 보인다. */
-function LogDetail({ detail }: { detail: Log["detail"] }) {
-  const entries = Object.entries(detail ?? {});
+/** 사건마다 담는 값이 다르다. 이름을 모르는 값도 그대로 보인다. */
+function LogDetail({ log }: { log: Log }) {
+  const entries = Object.entries(log.detail ?? {});
   if (entries.length === 0) return <>-</>;
   return (
     <ul className="text-sm">
-      {entries.map(([name, value]) => (
-        <li key={name} className="[overflow-wrap:anywhere]">
-          <span className="text-sub">{name}</span> {String(value)}
-        </li>
-      ))}
+      {entries.map(([name, raw]) => {
+        const [title, value] = auditDetail(log.eventType, name, raw);
+        return (
+          <li key={name} className="[overflow-wrap:anywhere]">
+            <span className="text-sub">{title}</span> {name === "amount" ? won(value) : value}
+          </li>
+        );
+      })}
     </ul>
   );
 }

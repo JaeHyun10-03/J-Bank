@@ -69,7 +69,7 @@ export default function AdminOperatorsPage() {
               columns={[
                 { title: "번호", cell: (row) => row.operatorId },
                 { title: "아이디", cell: (row) => row.loginId },
-                { title: "역할", cell: (row) => ROLE[row.role] },
+                { title: "역할", cell: (row) => <span className="whitespace-nowrap">{ROLE[row.role]}</span> },
                 {
                   title: "상태",
                   cell: (row) => (
