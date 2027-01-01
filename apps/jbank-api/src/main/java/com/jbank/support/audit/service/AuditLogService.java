@@ -40,9 +40,10 @@ public class AuditLogService {
   /** 거래마다 쌓이는 표라 기간을 반드시 좁힌다. 시작을 생략하면 끝(생략하면 지금)에서 7일 전부터다. */
   @Transactional(readOnly = true)
   public CursorPage<AuditLogResponse> search(AuditLogSearch search, String cursor, int size) {
-    KeysetPredicates.requireOrdered(search.from(), search.to());
     OffsetDateTime end = search.to() == null ? OffsetDateTime.now(clock) : search.to();
     OffsetDateTime start = search.from() == null ? end.minus(DEFAULT_PERIOD) : search.from();
+    // 생략한 끝을 채운 다음 비교한다. 시작만 미래로 주면 빈 목록이 아니라 400이다.
+    KeysetPredicates.requireOrdered(start, end);
     if (Duration.between(start, end).compareTo(MAX_PERIOD) > 0) {
       throw new DomainException(
           ErrorCode.COMMON_001_VALIDATION_FAILED,
