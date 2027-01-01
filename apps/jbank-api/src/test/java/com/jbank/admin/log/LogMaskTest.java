@@ -34,6 +34,9 @@ class LogMaskTest {
         "DETAIL:  Token \"홍\"길동\" is invalid. | DETAIL:  Token \"***\" is invalid.",
         "DETAIL:  Expected \":\", but found \"홍길동\". | DETAIL:  Expected \":\", but found \"***\".",
         "CONTEXT:  JSON data, line 1: {name: 홍길동... | CONTEXT:  JSON data, line 1: ***",
+        "DETAIL:  Key (reason)=(홍길동 JSON data, line 1: x) already exists. | DETAIL:  Key (reason)=(******",
+        "DETAIL:  parameters: $1 = 'kim01', $2 = 'JSON data, line 1: x' | DETAIL:  parameters: $1 = '***', $2 = '******",
+        "LOG:  110-000001-3 JSON data, line 1: x | LOG:  *** JSON data, line 1: ***",
         "STATEMENT:  select * from customers where login_id = 'kim01' and n = 'a''b' and id = 42 | STATEMENT:  select * from customers where login_id = '***' and n = '***' and id = 42",
         "STATEMENT:  select 'kim'' and | STATEMENT:  select '***",
         "ERROR:  duplicate key value violates unique constraint \"uk_login_id\" | ERROR:  duplicate key value violates unique constraint \"uk_login_id\"",
@@ -91,6 +94,21 @@ class LogMaskTest {
   void 토큰_앞에_무엇이_붙어도_가린다(String before) {
     assertThat(LogMask.text(before + "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc"))
         .isEqualTo(before + "***");
+  }
+
+  @Test
+  void JSON_오류의_앞에_든_값도_가리고_다음_줄의_스택은_남긴다() {
+    assertThat(
+            LogMask.text(
+                """
+                name='kim01' JSON data, line 1: {"name":"홍길동
+                서울"}
+                \tat com.jbank.Foo.bar(Foo.java:1)"""))
+        .isEqualTo(
+            """
+            name='***' JSON data, line 1: ***
+            ***
+            \tat com.jbank.Foo.bar(Foo.java:1)""");
   }
 
   @Test
