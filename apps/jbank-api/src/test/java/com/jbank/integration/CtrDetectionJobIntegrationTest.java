@@ -22,8 +22,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.TimeZone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
@@ -190,6 +193,43 @@ class CtrDetectionJobIntegrationTest {
                         && report.getTransactionDate().equals(LocalDate.of(2026, 8, 14)))
             .count();
     assertThat(count).isEqualTo(1);
+  }
+
+  // 운영 컨테이너의 시간대는 UTC다. 어느 시간대에서 돌아도 기준일은 한국 시각의 하루여야 한다.
+  @ParameterizedTest
+  @CsvSource({"UTC, 2026-09-10", "Asia/Seoul, 2026-09-20"})
+  void 기준일은_서버_시간대와_관계없이_한국_시각의_하루다(String zone, LocalDate day) throws Exception {
+    Account account = saveAccount(saveCustomer());
+    LocalDate next = day.plusDays(1);
+    // 넣을 거래: 첫 순간과 마지막 순간. 뺄 거래: 전날의 마지막, 다음 날의 첫 순간과 08:59.
+    deposit(account, "700", day + "T00:00:00+09:00");
+    deposit(account, "800", day + "T23:59:59.999999+09:00");
+    deposit(account, "10000", day.minusDays(1) + "T23:59:59.999999+09:00");
+    deposit(account, "20000", next + "T00:00:00+09:00");
+    deposit(account, "40000", next + "T08:59:00+09:00");
+
+    TimeZone original = TimeZone.getDefault();
+    TimeZone.setDefault(TimeZone.getTimeZone(zone));
+    try {
+      jobLauncherTestUtils.launchJob(
+          new JobParametersBuilder().addString("runDate", day.toString()).toJobParameters());
+    } finally {
+      TimeZone.setDefault(original);
+    }
+
+    assertThat(ctrReportQueueRepository.findAll())
+        .filteredOn(report -> report.getAccountId().equals(account.getAccountId()))
+        .singleElement()
+        .satisfies(
+            report -> {
+              assertThat(report.getTransactionDate()).isEqualTo(day);
+              assertThat(report.getTotalCashAmount()).isEqualByComparingTo("1500");
+            });
+  }
+
+  private void deposit(Account account, String amount, String processedAt) {
+    saveCompletedCashTransaction(
+        TransactionType.DEPOSIT, null, account, new BigDecimal(amount), processedAt);
   }
 
   private void saveCompletedCashTransaction(
