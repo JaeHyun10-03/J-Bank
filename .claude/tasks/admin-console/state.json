@@ -4,7 +4,7 @@
   "spec_protocol": 1,
   "base_head": "2d15f1bcd2567a3e14984ca35e02fd69abaf61a8",
   "base_status": "",
-  "updated_at": "2027-01-01T06:51:52.054397+00:00",
+  "updated_at": "2027-01-01T08:37:37.042897+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T06:49:46.001520+00:00",
@@ -13,6 +13,14 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "da359f3ffbb9eef8ed3749185ab486f715720ca9dcca982523b6e0a81dee7c88"
+    },
+    {
+      "at": "2027-01-01T08:37:37.039243+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "05e9de00c9ba93df4c523871c0bd0edca22020a19e33e83afec265c8512985d5"
     }
   ],
   "reason": "계획 검증 결과 대기, 이후 사용자 승인 필요"
