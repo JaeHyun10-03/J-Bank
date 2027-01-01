@@ -32,6 +32,7 @@ public class OperatorAuthService {
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenProvider jwtTokenProvider;
   private final LoginAttemptService loginAttemptService;
+  private final LoginAuditor loginAuditor;
   // 없는 로그인ID에도 같은 비용의 비교를 하려고 쓰는 값. 응답 시간으로 ID 존재를 알 수 없게 한다.
   private final String unknownOperatorHash;
 
@@ -39,11 +40,13 @@ public class OperatorAuthService {
       OperatorRepository operatorRepository,
       PasswordEncoder passwordEncoder,
       JwtTokenProvider jwtTokenProvider,
-      LoginAttemptService loginAttemptService) {
+      LoginAttemptService loginAttemptService,
+      LoginAuditor loginAuditor) {
     this.operatorRepository = operatorRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtTokenProvider = jwtTokenProvider;
     this.loginAttemptService = loginAttemptService;
+    this.loginAuditor = loginAuditor;
     this.unknownOperatorHash = passwordEncoder.encode(UUID.randomUUID().toString());
   }
 
@@ -63,7 +66,12 @@ public class OperatorAuthService {
             request.password(), found.map(Operator::getPasswordHash).orElse(unknownOperatorHash));
     // 없는 ID·틀린 비밀번호·비활성 계정을 응답으로도 잠금 횟수로도 구분할 수 없게 똑같이 처리한다.
     if (found.isEmpty() || !passwordMatches || found.get().getStatus() != OperatorStatus.ACTIVE) {
-      loginAttemptService.recordFailure(LoginAttemptService.Subject.OPERATOR, loginId);
+      long failures =
+          loginAttemptService.recordFailure(LoginAttemptService.Subject.OPERATOR, loginId);
+      found.ifPresent(
+          operator ->
+              loginAuditor.failed(
+                  LoginAttemptService.Subject.OPERATOR, operator.getOperatorId(), failures));
       throw new AuthException(ErrorCode.AUTH_001_INVALID_CREDENTIALS);
     }
     loginAttemptService.reset(LoginAttemptService.Subject.OPERATOR, loginId);
@@ -76,6 +84,7 @@ public class OperatorAuthService {
             .plus(jwtTokenProvider.getOperatorTokenTtl())
             .atZone(ZoneId.systemDefault())
             .toOffsetDateTime();
+    loginAuditor.succeeded(LoginAttemptService.Subject.OPERATOR, operator.getOperatorId());
     return new OperatorAuthResult(
         new OperatorLoginResponse(
             String.valueOf(operator.getOperatorId()),
