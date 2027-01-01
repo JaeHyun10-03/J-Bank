@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import { readCookie } from "./cookie";
 import { mayBeOffline, useServerStatus } from "./server-status";
 
 /**
@@ -11,12 +12,6 @@ export const apiClient = axios.create({
 });
 
 const MUTATING_METHODS = new Set(["post", "put", "patch", "delete"]);
-
-function readCookie(name: string): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
-  return match ? decodeURIComponent(match[1]) : undefined;
-}
 
 apiClient.interceptors.request.use((config) => {
   const method = config.method?.toLowerCase();

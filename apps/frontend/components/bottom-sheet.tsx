@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,41 +21,12 @@ export function BottomSheet({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const id = requestAnimationFrame(() => setShown(true));
-    // 안에서 이미 초점을 가져간 입력칸(autoFocus)이 있으면 그대로 둔다.
-    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus();
-    return () => {
-      cancelAnimationFrame(id);
-      opener?.focus?.();
-    };
-  }, []);
+  const handleKeyDown = useDialogFocus(panelRef, onClose);
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") {
-      onClose();
-      return;
-    }
-    if (e.key !== "Tab" || !panelRef.current) return;
-    const items = panelRef.current.querySelectorAll<HTMLElement>(
-      "button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]",
-    );
-    if (items.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    const first = items[0];
-    const last = items[items.length - 1];
-    const now = document.activeElement;
-    if (e.shiftKey && (now === first || now === panelRef.current)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && now === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center">

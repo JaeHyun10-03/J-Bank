@@ -70,6 +70,7 @@ export function SelectField({
   label,
   error,
   hint,
+  className,
   children,
   ...props
 }: FieldProps & React.SelectHTMLAttributes<HTMLSelectElement>) {
@@ -80,7 +81,7 @@ export function SelectField({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? `${id}-note` : undefined}
-        className={CONTROL}
+        className={cn(CONTROL, className)}
         {...props}
       >
         {children}
