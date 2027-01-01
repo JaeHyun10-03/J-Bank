@@ -165,9 +165,12 @@ export async function openNewAccount(page: Page): Promise<string> {
   return match[0];
 }
 
+/** 백엔드가 기본 DB가 아닌 곳에 붙어 있으면 E2E_DB_NAME으로 맞춘다. */
+const DB_NAME = process.env.E2E_DB_NAME ?? "jbank";
+
 /** 로컬 postgres 컨테이너에 SQL 하나를 실행하고 결과 한 칸을 돌려준다. */
 export function queryLocalDb(sql: string): string {
-  return execSync(`docker exec compose-postgres-1 psql -U jbank -d jbank -tAc "${sql}"`)
+  return execSync(`docker exec compose-postgres-1 psql -U jbank -d ${DB_NAME} -tAc "${sql}"`)
     .toString()
     .trim();
 }
@@ -186,4 +189,21 @@ export function accountIdByAccountNumber(accountNumber: string): string {
   const out = queryLocalDb(sql);
   if (!out) throw new Error(`accountId not found for accountNumber=${accountNumber}`);
   return out;
+}
+
+/**
+ * 환경변수 JBANK_OPERATOR_LOGIN_ID·PASSWORD로 만든 최초 관리자. 백엔드를 띄울 때와 같은 값을 준다.
+ * 다른 운영자는 시험이 매번 새 이름으로 추가한다.
+ */
+export const FIRST_ADMIN = {
+  loginId: process.env.JBANK_OPERATOR_LOGIN_ID ?? "e2e-admin",
+  password: process.env.JBANK_OPERATOR_PASSWORD ?? "e2e-admin-password-1234",
+};
+
+export async function adminLogin(page: Page, loginId: string, password: string) {
+  await page.goto("/admin/login");
+  await page.getByLabel("운영자 아이디").fill(loginId);
+  await page.getByLabel("비밀번호").fill(password);
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page.getByText(`${loginId} ·`)).toBeVisible();
 }
