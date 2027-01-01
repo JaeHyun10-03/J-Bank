@@ -28,15 +28,18 @@ import com.jbank.transfer.domain.TransactionType;
 import com.jbank.transfer.repository.TransactionRepository;
 import com.jbank.transfer.service.CreditApplier;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,7 +119,7 @@ class LedgerReconciliationJobIntegrationTest {
     jobLauncherTestUtils.setJob(ledgerReconciliationJob);
     // 대사는 전체 원장을 본다. 앞 시험이 일부러 어긋나게 남긴 자료가 결과를 바꾸지 않게 비운다.
     jdbcTemplate.execute(
-        "truncate pending_credits, ledger_entries, transactions, accounts cascade");
+        "truncate reconciliation_mismatches, reconciliation_runs, pending_credits, ledger_entries, transactions, accounts cascade");
     appender = new ListAppender<>();
     appender.start();
     ((Logger) LoggerFactory.getLogger(LedgerReconciliationTasklet.class)).addAppender(appender);
@@ -197,6 +200,87 @@ class LedgerReconciliationJobIntegrationTest {
                 event
                     .getFormattedMessage()
                     .contains("계좌 잔액 불일치: accountId=" + account.getAccountId()));
+  }
+
+  @Test
+  void 실행마다_결과를_한_건_저장한다() throws Exception {
+    Long customerId = saveCustomer();
+    Account good = saveAccount(customerId, new BigDecimal("900.00"));
+    Account bad = saveAccount(customerId, new BigDecimal("105.00"));
+    record(TransactionType.DEPOSIT, null, good, "1000.00");
+    record(TransactionType.TRANSFER, good, bad, "100.00");
+    JobLauncher launcher = jobLauncherTestUtils.getJobLauncher();
+    OffsetDateTime before = OffsetDateTime.now();
+
+    launcher.run(ledgerReconciliationJob, new JobParameters());
+    launcher.run(ledgerReconciliationJob, new JobParameters());
+
+    List<Long> runIds =
+        jdbcTemplate.queryForList(
+            "select run_id from reconciliation_runs order by run_id", Long.class);
+    assertThat(runIds).hasSize(2);
+    Map<String, Object> run =
+        jdbcTemplate.queryForMap(
+            "select * from reconciliation_runs where run_id = ?", runIds.getLast());
+    assertThat(run)
+        .containsEntry("checked_accounts", 2)
+        .containsEntry("mismatched_accounts", 1)
+        .containsEntry("transfer_debit_total", new BigDecimal("100.00"))
+        .containsEntry("transfer_credit_total", new BigDecimal("100.00"))
+        .containsEntry("unapplied_credit_total", new BigDecimal("0.00"))
+        .containsEntry("transfer_balanced", true)
+        .containsEntry("stale_credit_count", 0L);
+    assertThat(((Timestamp) run.get("finished_at")).toInstant())
+        .isBetween(before.toInstant(), OffsetDateTime.now().toInstant());
+    assertThat(
+            jdbcTemplate.queryForList(
+                "select account_id || ':' || cached_balance || ':' || ledger_balance"
+                    + " from reconciliation_mismatches where run_id = ?",
+                String.class,
+                runIds.getLast()))
+        .containsExactly(bad.getAccountId() + ":105.00:100.00");
+  }
+
+  @Test
+  void 어긋난_계좌가_많으면_번호_순으로_100건만_담고_건수는_전체를_적는다() throws Exception {
+    Long customerId = saveCustomer();
+    List<Long> accountIds =
+        IntStream.range(0, 101)
+            .mapToObj(i -> saveAccount(customerId, new BigDecimal("1.00")).getAccountId())
+            .toList();
+
+    jobLauncherTestUtils.getJobLauncher().run(ledgerReconciliationJob, new JobParameters());
+
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select mismatched_accounts from reconciliation_runs", Integer.class))
+        .isEqualTo(101);
+    assertThat(
+            jdbcTemplate.queryForList(
+                "select account_id from reconciliation_mismatches order by account_id", Long.class))
+        .isEqualTo(accountIds.subList(0, 100));
+  }
+
+  @Test
+  void 결과를_저장하지_못하면_잡이_실패하고_결과도_남지_않는다() throws Exception {
+    saveAccount(saveCustomer(), new BigDecimal("1.00"));
+    // 어긋난 계좌를 넣는 순간 실패시킨다. 먼저 들어간 결과 행도 함께 되돌아가야 한다.
+    jdbcTemplate.execute(
+        "alter table reconciliation_mismatches add constraint force_failure check (account_id < 0)");
+    BatchStatus status;
+    try {
+      status =
+          jobLauncherTestUtils
+              .getJobLauncher()
+              .run(ledgerReconciliationJob, new JobParameters())
+              .getStatus();
+    } finally {
+      jdbcTemplate.execute("alter table reconciliation_mismatches drop constraint force_failure");
+    }
+
+    assertThat(status).isEqualTo(BatchStatus.FAILED);
+    assertThat(jdbcTemplate.queryForObject("select count(*) from reconciliation_runs", Long.class))
+        .isZero();
   }
 
   // 입금은 대변만, 출금은 차변만 쓴다(현금의 상대 계정이 아직 없다). 이것을 불일치로 보면 진짜 불일치가 묻힌다.
