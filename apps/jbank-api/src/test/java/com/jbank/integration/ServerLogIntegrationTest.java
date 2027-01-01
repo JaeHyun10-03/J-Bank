@@ -18,8 +18,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -229,6 +231,31 @@ class ServerLogIntegrationTest extends AbstractAdminIntegrationTest {
     assertThat(received).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(received.getFirst()).isEqualTo("새줄");
     assertThat(received.getLast()).isEqualTo("옛줄");
+  }
+
+  @Test
+  void 기간의_시작과_같은_시각의_줄도_모두_이어_받는다() throws Exception {
+    Set<String> expected = new HashSet<>();
+    for (int i = 0; i < 3; i++) {
+      push("api", "c" + i, now - 10, "시작" + i + " " + mark);
+      expected.add("시작" + i);
+    }
+    OffsetDateTime from =
+        Instant.ofEpochSecond((now - 10) / 1_000_000_000, (now - 10) % 1_000_000_000)
+            .atOffset(ZoneOffset.UTC);
+
+    List<String> received = new ArrayList<>();
+    String cursor = null;
+    do {
+      Map<String, Object> condition = new HashMap<>(Map.of("size", 1, "from", from));
+      condition.put("cursor", cursor);
+      JsonNode page = search(condition);
+      page.path("content")
+          .forEach(line -> received.add(line.path("message").asText().split(" ")[0]));
+      cursor = page.path("nextCursor").isNull() ? null : page.path("nextCursor").asText();
+    } while (cursor != null);
+
+    assertThat(received).hasSize(3).containsExactlyInAnyOrderElementsOf(expected);
   }
 
   @Test
