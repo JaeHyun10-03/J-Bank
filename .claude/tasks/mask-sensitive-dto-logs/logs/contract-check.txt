@@ -1,0 +1,7 @@
+2026-12-24. 수정 후 코드로 MockMvc GET /v3/api-docs.yaml을 저장해 비교(저장소 밖 복사본에서 덤프)
+명령: diff contracts/openapi/openapi.yaml <덤프>
+덤프 줄 수: 1459, 계약 줄 수: 1459
+sha256:
+d554aa4147bce1809ad64d37fc1b098d7ce8890f94abce4ebadca69906ad2fee  -
+d554aa4147bce1809ad64d37fc1b098d7ce8890f94abce4ebadca69906ad2fee  -
+diff 출력(빈 출력이면 같음):

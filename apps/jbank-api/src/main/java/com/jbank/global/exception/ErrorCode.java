@@ -10,6 +10,8 @@ public enum ErrorCode {
   COMMON_005_CONFLICT(HttpStatus.CONFLICT, "상태 충돌(중복 요청, 동시성 충돌 등)"),
   COMMON_006_INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류"),
   COMMON_007_CSRF_TOKEN_INVALID(HttpStatus.FORBIDDEN, "위조 방지 토큰 누락 또는 쿠키 값과 헤더 값 불일치"),
+  COMMON_008_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드"),
+  COMMON_009_UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type"),
 
   ACC_001_DUPLICATE_RESIDENT_REG_NO(HttpStatus.CONFLICT, "이미 등록된 실명번호입니다"),
   ACC_003_EDD_EVIDENCE_INSUFFICIENT(

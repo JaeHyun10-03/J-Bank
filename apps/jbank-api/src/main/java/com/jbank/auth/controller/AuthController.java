@@ -5,11 +5,14 @@ import com.jbank.auth.dto.LoginRequest;
 import com.jbank.auth.dto.LoginResponse;
 import com.jbank.auth.dto.RefreshResponse;
 import com.jbank.auth.jwt.AuthCookieFactory;
+import com.jbank.auth.jwt.RefreshToken;
 import com.jbank.auth.service.AuthResult;
 import com.jbank.auth.service.AuthService;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -49,12 +52,15 @@ public class AuthController {
       description = "갱신 쿠키로 세 쿠키를 모두 새 값으로 교체합니다. X-CSRF-TOKEN 헤더가 필요합니다.")
   @PostMapping("/refresh")
   public ResponseEntity<ApiResponse<RefreshResponse>> refresh(
-      @CookieValue(value = "refresh_token", required = false) String refreshToken,
+      // 스키마를 문자열로 고정해 API 계약에 내부 타입이 드러나지 않게 한다.
+      @Parameter(schema = @Schema(type = "string"))
+          @CookieValue(value = "refresh_token", required = false)
+          RefreshToken refreshToken,
       HttpServletResponse response) {
     if (refreshToken == null) {
       throw new AuthException(ErrorCode.AUTH_003_REFRESH_TOKEN_INVALID);
     }
-    AuthResult<RefreshResponse> result = authService.refresh(refreshToken);
+    AuthResult<RefreshResponse> result = authService.refresh(refreshToken.token());
     addAuthCookies(response, result);
     return ResponseEntity.ok(ApiResponse.success(result.body()));
   }

@@ -1,0 +1,48 @@
+2026-12-24. 수정 전 코드(80543b0)에 새 테스트만 더해 저장소 밖 복사본에서 실행
+명령: ./gradlew test --max-workers=1 --tests '*SensitiveRecordMaskingTest' --tests '*SensitiveLogIntegrationTest'
+BUILD FAILED in 13s
+PASS com.jbank.integration.SensitiveLogIntegrationTest > 재발급은_쿠키_세_개를_새로_주고_토큰이_없거나_잘못되면_401이다()
+FAIL com.jbank.integration.SensitiveLogIntegrationTest > 가입_로그인_재발급의_민감한_값이_웹_TRACE_로그에_남지_않는다(CapturedOutput)
+   - 로그에 있어야 함: Arguments: [RefreshToken[***
+   - 로그에 없어야 함: 가입 name
+   - 로그에 없어야 함: 가입 password
+   - 로그에 없어야 함: 가입 residentRegNo
+   - 로그에 없어야 함: 가입 birthDate
+   - 로그에 없어야 함: 가입 phone
+   - 로그에 없어야 함: 가입 address
+   - 로그에 없어야 함: 가입 occupation
+   - 로그에 없어야 함: 가입 transactionPurpose
+   - 로그에 없어야 함: 가입 fundSource
+   - 로그에 없어야 함: 검증 실패한 가입 residentRegNo
+   - 로그에 없어야 함: 틀린 비밀번호
+   - 로그에 없어야 함: 로그인 refresh_token
+   - 로그에 없어야 함: 로그인 XSRF-TOKEN
+   - 로그에 없어야 함: 재발급 XSRF-TOKEN
+FAIL com.jbank.security.SensitiveRecordMaskingTest > 쿠키_값을_문자열로_받는_컨트롤러가_없다()
+   - AuthController.refresh
+PASS com.jbank.security.SensitiveRecordMaskingTest > 가리지_않은_record는_필드_이름으로_잡아낸다()
+PASS com.jbank.security.SensitiveRecordMaskingTest > 알려진_대상이_검사_목록에_들어온다()
+FAIL com.jbank.security.SensitiveRecordMaskingTest > 민감한_필드를_가진_record는_toString에서_값을_가린다()
+   - RefreshResponse.csrfToken
+   - OtpVerificationRequest.otpCode
+   - Tokens.accessToken
+   - Tokens.refreshToken
+   - Tokens.csrfToken
+   - LoginResponse.name
+   - LoginResponse.csrfToken
+   - EddRegisterRequest.transactionPurpose
+   - EddRegisterRequest.fundSource
+   - EddRegisterRequest.supportingDocumentRef
+   - AuthResult.accessToken
+   - AuthResult.refreshToken
+   - AuthResult.csrfToken
+   - CustomerRegisterRequest.name
+   - CustomerRegisterRequest.password
+   - CustomerRegisterRequest.residentRegNo
+   - CustomerRegisterRequest.birthDate
+   - CustomerRegisterRequest.phone
+   - CustomerRegisterRequest.address
+   - CustomerRegisterRequest.occupation
+   - CustomerRegisterRequest.transactionPurpose
+   - CustomerRegisterRequest.fundSource
+   - LoginRequest.password

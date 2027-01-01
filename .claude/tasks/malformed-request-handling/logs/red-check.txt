@@ -1,0 +1,75 @@
+2026-12-24. 수정 전 코드(72fae55)에 MalformedRequestIntegrationTest만 더해 저장소 밖 복사본에서 실행
+명령: ./gradlew test --max-workers=1 --tests '*MalformedRequest*'
+BUILD FAILED in 20s
+FAIL 지원하지_않는_메서드는_405_Content_Type은_415다(CapturedOutput)
+   - [PUT 로그인] expected: 405 but was: 500
+   - [PUT 로그인] expected: "COMMON_008_METHOD_NOT_ALLOWED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [PUT 로그인의 Allow] Expecting Optional to contain: "POST" but was empty.
+   - [text/plain] expected: 415 but was: 500
+   - [text/plain] expected: "COMMON_009_UNSUPPORTED_MEDIA_TYPE" but was: "COMMON_006_INTERNAL_ERROR"
+   - [text/plain의 Accept] Expecting actual: "" to contain: "application/json"
+   - [application/yaml] expected: 415 but was: 500
+   - [application/yaml] expected: "COMMON_009_UNSUPPORTED_MEDIA_TYPE" but was: "COMMON_006_INTERNAL_ERROR"
+   - [application/yaml의 Accept] Expecting actual: "" to contain: "application/json"
+   - [multipart/form-data] expected: 415 but was: 500
+   - [multipart/form-data] expected: "COMMON_009_UNSUPPORTED_MEDIA_TYPE" but was: "COMMON_006_INTERNAL_ERROR"
+   - [multipart/form-data의 Accept] Expecting actual: "" to contain: "application/json"
+   - [multipart/form-data; boundary=x] expected: 415 but was: 500
+   - [multipart/form-data; boundary=x] expected: "COMMON_009_UNSUPPORTED_MEDIA_TYPE" but was: "COMMON_006_INTERNAL_ERROR"
+   - [multipart/form-data; boundary=x의 Accept] Expecting actual: "" to contain: "application/json"
+   - [Content-Type notatype] expected: 415 but was: 500
+   - expected: "COMMON_009_UNSUPPORTED_MEDIA_TYPE" but was: "COMMON_006_INTERNAL_ERROR"
+   - [Content-Type null] expected: 415 but was: 500
+   - expected: "COMMON_009_UNSUPPORTED_MEDIA_TYPE" but was: "COMMON_006_INTERNAL_ERROR"
+   - [로그에 없어야 함: 본문] Expecting value to be false but was true
+FAIL 읽을_수_없는_본문은_400이고_입력값이_응답과_로그에_없다(CapturedOutput)
+   - [틀린 날짜] expected: 400 but was: 500
+   - [틀린 날짜] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [없는 열거값] expected: 400 but was: 500
+   - [없는 열거값] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [따옴표 없는 실명번호] expected: 400 but was: 500
+   - [따옴표 없는 실명번호] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [문자열 자리의 객체] expected: 400 but was: 500
+   - [문자열 자리의 객체] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [깨진 이스케이프] expected: 400 but was: 500
+   - [깨진 이스케이프] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [객체가 아닌 본문] expected: 400 but was: 500
+   - [객체가 아닌 본문] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [빈 본문] expected: 400 but was: 500
+   - [빈 본문] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [잘린 JSON] expected: 400 but was: 500
+   - [잘린 JSON] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [숫자가 아닌 금액] expected: 400 but was: 500
+   - [숫자가 아닌 금액] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [로그에 있어야 함: 필드=birthDate, 줄=1, 칸=] Expecting value to be true but was false
+   - [로그에 있어야 함: 필드=identityVerificationMethod, 줄=1, 칸=] Expecting value to be true but was false
+   - [로그에 있어야 함: 필드=amount, 줄=1, 칸=] Expecting value to be true but was false
+   - [로그에 있어야 함: JsonParseException, 줄=1, 칸=] Expecting value to be true but was false
+   - [로그에 없어야 함: MARKDATE] Expecting value to be false but was true
+   - [로그에 없어야 함: MARKENUM] Expecting value to be false but was true
+   - [로그에 없어야 함: MARKUNQUOTED] Expecting value to be false but was true
+   - [로그에 없어야 함: MARKROOT] Expecting value to be false but was true
+   - [로그에 없어야 함: MARKAMOUNT] Expecting value to be false but was true
+FAIL 타입이_틀린_경로_쿼리와_없는_정렬_필드는_400이다()
+   - [/api/v1/accounts/MARKPATH] expected: 400 but was: 500
+   - [/api/v1/accounts/MARKPATH] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/accounts/1/transactions?type=MARKQUERY] expected: 400 but was: 500
+   - [/api/v1/accounts/1/transactions?type=MARKQUERY] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/accounts/1/transactions?from=MARKDATE] expected: 400 but was: 500
+   - [/api/v1/accounts/1/transactions?from=MARKDATE] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/products?sort=MARKSORT] expected: 400 but was: 500
+   - [/api/v1/products?sort=MARKSORT] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/customers/2/accounts?sort=MARKSORT] expected: 400 but was: 500
+   - [/api/v1/customers/2/accounts?sort=MARKSORT] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/customers/2/contracts?sort=MARKSORT] expected: 400 but was: 500
+   - [/api/v1/customers/2/contracts?sort=MARKSORT] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/accounts/1/transactions?sort=MARKSORT] expected: 400 but was: 500
+   - [/api/v1/accounts/1/transactions?sort=MARKSORT] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/admin/audit-logs?sort=MARKSORT] expected: 400 but was: 500
+   - [/api/v1/admin/audit-logs?sort=MARKSORT] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+   - [/api/v1/admin/suspicious-transactions?sort=MARKSORT] expected: 400 but was: 500
+   - [/api/v1/admin/suspicious-transactions?sort=MARKSORT] expected: "COMMON_001_VALIDATION_FAILED" but was: "COMMON_006_INTERNAL_ERROR"
+FAIL 검증에_실패한_값은_로그에서_가려지고_안내_문구는_그대로다(CapturedOutput)
+   - Expecting all elements of: ["{"@timestamp":"2026-12-24T07:40:32.826187832Z","log":{"level":"DEBUG","logger":"org.springframework.web.servlet.mvc.metho
+   - Expecting no elements of: ["{"@timestamp":"2026-12-24T07:40:32.826187832Z","log":{"level":"DEBUG","logger":"org.springframework.web.servlet.mvc.method
+   - [로그에 없어야 함: OTP] Expecting value to be false but was true

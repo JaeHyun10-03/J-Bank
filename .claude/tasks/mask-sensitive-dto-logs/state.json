@@ -1,0 +1,38 @@
+{
+  "id": "mask-sensitive-dto-logs",
+  "phase": "done",
+  "spec_protocol": 1,
+  "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
+  "base_status": "",
+  "updated_at": "2026-12-24T06:43:37.685659+00:00",
+  "verifier_calls": [
+    {
+      "at": "2026-12-24T06:32:43.516811+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "d790e23642da247f4b9c8a483c7496e1bbe616c58541ad3be6b161e98b0b2b4f"
+    },
+    {
+      "at": "2026-12-24T06:34:31.163397+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "e3be35e594dc63795ead468ee9b8d0b224747627425f02e51e095715bf644058"
+    },
+    {
+      "at": "2026-12-24T06:42:09.452630+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "4017a2a0a168e6ce3a318b53329b4fc9457a7c399d66587af61cb04c73172ed3",
+      "plan_snapshot": null
+    }
+  ],
+  "approved_plan_snapshot": "e3be35e594dc63795ead468ee9b8d0b224747627425f02e51e095715bf644058",
+  "started": true,
+  "verify_attempts": 1,
+  "review_attempts": 1
+}
