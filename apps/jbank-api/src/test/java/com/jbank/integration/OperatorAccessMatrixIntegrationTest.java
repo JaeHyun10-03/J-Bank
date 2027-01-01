@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,19 +102,21 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
     sessions.put('D', demo());
     sessions.put('C', operator(OperatorRole.ADMIN, true));
 
+    Map<String, String> targets = targets(sessions.get('P').id(), sessions.get('V').id());
+
     for (Map.Entry<String, String> row : EXPECTED.entrySet()) {
       String route = row.getKey();
       if (route.endsWith("/auth/logout")) {
         continue; // 로그아웃하면 다음 칸을 볼 수 없어 아래에서 따로 본다.
       }
       String before = snapshot();
-      assertThat(outcome(mockMvc.perform(request(route)).andReturn().getResponse()))
+      assertThat(outcome(mockMvc.perform(effective(route, targets)).andReturn().getResponse()))
           .as(route + " 미인증")
           .isEqualTo("401 COMMON_002_UNAUTHORIZED");
       assertThat(
               outcome(
                   mockMvc
-                      .perform(request(route).cookie(customer.token(), customer.csrf()))
+                      .perform(effective(route, targets).cookie(customer.token(), customer.csrf()))
                       .andReturn()
                       .getResponse()))
           .as(route + " 고객")
@@ -126,7 +129,8 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
           Cookie token = session.getValue().token();
           for (MockHttpServletRequestBuilder denied :
               List.of(
-                  request(route).cookie(token), withSession(request(route), session.getValue()))) {
+                  effective(route, targets).cookie(token),
+                  withSession(effective(route, targets), session.getValue()))) {
             assertThat(outcome(mockMvc.perform(denied).andReturn().getResponse()))
                 .as(route + " " + role)
                 .isEqualTo(
@@ -204,9 +208,94 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
         .content("{}");
   }
 
+  /** 경로마다 실제로 처리할 수 있는 상태의 행. 권한 확인이 빠지면 그 행이 바뀌어 드러난다. */
+  private Map<String, String> targets(Long requesterId, Long operatorId) {
+    Long idle = suspendedAccount();
+    Long waiting = suspendedAccount();
+    Long requestId =
+        jdbcTemplate.queryForObject(
+            "insert into account_release_requests (account_id, status, reason, requested_by, requested_at)"
+                + " values (?, 'PENDING', '확인', ?, now()) returning release_request_id",
+            Long.class,
+            waiting,
+            requesterId);
+    Long transactionId =
+        jdbcTemplate.queryForObject(
+            "insert into transactions (transaction_type, from_account_id, to_account_id, amount, idempotency_key, status)"
+                + " values ('TRANSFER', ?, ?, 1, ?, 'COMPLETED') returning transaction_id",
+            Long.class,
+            idle,
+            waiting,
+            UUID.randomUUID().toString());
+    Long suspiciousId =
+        jdbcTemplate.queryForObject(
+            "insert into suspicious_transactions (transaction_id, account_id, rule_type, amount, detail, detected_at)"
+                + " values (?, ?, 'RAPID_REPEATED_TRANSFER', 1, '확인', now()) returning suspicious_transaction_id",
+            Long.class,
+            transactionId,
+            idle);
+    return Map.of(
+        "{accountId}", idle.toString(),
+        "{releaseRequestId}", requestId.toString(),
+        "{suspiciousTransactionId}", suspiciousId.toString(),
+        "{operatorId}", operatorId.toString(),
+        "{customerId}", "0");
+  }
+
+  private Long suspendedAccount() {
+    Long accountId =
+        saveAccount(saveCustomer(KycGrade.GENERAL).getCustomerId(), "0").getAccountId();
+    jdbcTemplate.update("update accounts set status = 'SUSPENDED' where account_id = ?", accountId);
+    return accountId;
+  }
+
+  /** 권한만 있으면 성공할 요청. 모든 경로의 필드를 한 본문에 담고, 각 경로는 자기 필드만 읽는다. */
+  private static MockHttpServletRequestBuilder effective(
+      String route, Map<String, String> targets) {
+    String[] parts = route.split(" ");
+    String path = parts[1];
+    for (Map.Entry<String, String> target : targets.entrySet()) {
+      path = path.replace(target.getKey(), target.getValue());
+    }
+    return MockMvcRequestBuilders.request(HttpMethod.valueOf(parts[0]), path)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(
+            """
+            {"targetStatus":"DORMANT","reason":"확인","status":"DISABLED","role":"PROCESSOR",
+             "loginId":"matrix-new","temporaryPassword":"temporary-pass-1","result":"CLEARED","memo":"확인"}
+            """);
+  }
+
+  @Test
+  void 거절을_확인할_때_쓰는_요청은_권한이_있으면_실제로_바꾼다() throws Exception {
+    Session admin = operator(OperatorRole.ADMIN);
+    Long processor = operator(OperatorRole.PROCESSOR).id();
+    for (String route : EXPECTED.keySet()) {
+      // 내 비밀번호와 로그아웃은 대상이 본인이라 따로 시험한다. 취소는 요청한 본인만, 결론은 맡은 뒤에만 된다.
+      if (route.startsWith("GET")
+          || route.contains("/admin/me/")
+          || route.contains("/auth/")
+          || route.endsWith("/cancel")
+          || route.endsWith("/conclude")
+          || route.endsWith("/search")) {
+        continue;
+      }
+      Map<String, String> targets = targets(processor, operator(OperatorRole.VIEWER).id());
+      String before = snapshot();
+      assertThat(call(admin, effective(route, targets)).getStatus()).as(route).isLessThan(300);
+      assertThat(snapshot()).as(route).isNotEqualTo(before);
+    }
+  }
+
   /** 운영자 요청이 바꿀 수 있는 모든 표의 내용 해시. */
   private String snapshot() {
-    return List.of("accounts", "audit_log", "operators", "suspicious_transactions").stream()
+    return List.of(
+            "accounts",
+            "account_release_requests",
+            "audit_log",
+            "operators",
+            "suspicious_transactions")
+        .stream()
         .map(
             table ->
                 jdbcTemplate.queryForObject(

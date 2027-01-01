@@ -90,6 +90,7 @@ class AdminAuditLogIntegrationTest extends AbstractRoleIntegrationTest {
     // 끝을 생략하면 지금까지로 본다. 시작만 아주 옛날로 넣어 제한을 피하지 못한다.
     badRequest(audit().param("from", now.minusDays(93).toString()));
     badRequest(audit().param("from", now.toString()).param("to", now.minusDays(1).toString()));
+    badRequest(audit().param("from", now.plusDays(1).toString()));
   }
 
   @Test
