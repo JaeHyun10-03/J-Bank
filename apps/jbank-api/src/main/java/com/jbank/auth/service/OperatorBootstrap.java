@@ -3,7 +3,6 @@ package com.jbank.auth.service;
 import com.jbank.auth.domain.Operator;
 import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.repository.OperatorRepository;
-import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class OperatorBootstrap implements ApplicationRunner {
 
   private static final Logger log = LoggerFactory.getLogger(OperatorBootstrap.class);
-  private static final int MIN_PASSWORD_LENGTH = 12;
   private static final int MAX_LOGIN_ID_LENGTH = 50;
 
   private final OperatorRepository operatorRepository;
@@ -72,13 +70,13 @@ public class OperatorBootstrap implements ApplicationRunner {
       throw new IllegalStateException(
           "JBANK_OPERATOR_LOGIN_ID는 " + MAX_LOGIN_ID_LENGTH + "자를 넘을 수 없습니다");
     }
-    if (password.length() < MIN_PASSWORD_LENGTH) {
+    if (password.length() < OperatorPasswordPolicy.MIN_LENGTH) {
       throw new IllegalStateException(
-          "JBANK_OPERATOR_PASSWORD는 " + MIN_PASSWORD_LENGTH + "자 이상이어야 합니다");
+          "JBANK_OPERATOR_PASSWORD는 " + OperatorPasswordPolicy.MIN_LENGTH + "자 이상이어야 합니다");
     }
-    if (password.getBytes(StandardCharsets.UTF_8).length > OperatorAuthService.MAX_PASSWORD_BYTES) {
+    if (OperatorPasswordPolicy.isTooLong(password)) {
       throw new IllegalStateException(
-          "JBANK_OPERATOR_PASSWORD는 " + OperatorAuthService.MAX_PASSWORD_BYTES + "바이트를 넘을 수 없습니다");
+          "JBANK_OPERATOR_PASSWORD는 " + OperatorPasswordPolicy.MAX_BYTES + "바이트를 넘을 수 없습니다");
     }
   }
 }

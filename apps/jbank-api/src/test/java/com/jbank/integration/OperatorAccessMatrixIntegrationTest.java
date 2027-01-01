@@ -27,12 +27,19 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
   private static final String EVERYONE = "VPAC";
   private static final String READ = "VPA";
   private static final String PROCESS = "PA";
+  private static final String MANAGE = "A";
 
   private static final Map<String, String> EXPECTED =
       new TreeMap<>(
           Map.ofEntries(
               Map.entry("GET /api/v1/admin/me", EVERYONE),
               Map.entry("POST /api/v1/admin/auth/logout", EVERYONE),
+              Map.entry("POST /api/v1/admin/me/password", EVERYONE),
+              Map.entry("GET /api/v1/admin/operators", MANAGE),
+              Map.entry("POST /api/v1/admin/operators", MANAGE),
+              Map.entry("PATCH /api/v1/admin/operators/{operatorId}/role", MANAGE),
+              Map.entry("PATCH /api/v1/admin/operators/{operatorId}/status", MANAGE),
+              Map.entry("POST /api/v1/admin/operators/{operatorId}/password-reset", MANAGE),
               Map.entry("GET /api/v1/admin/audit-logs", READ),
               Map.entry("GET /api/v1/admin/suspicious-transactions", READ),
               Map.entry("PATCH /api/v1/accounts/{accountId}/status", PROCESS)));

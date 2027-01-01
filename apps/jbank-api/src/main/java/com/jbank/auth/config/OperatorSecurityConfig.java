@@ -62,6 +62,9 @@ public class OperatorSecurityConfig {
                     .hasRole("OPERATOR")
                     .requestMatchers(HttpMethod.POST, ADMIN + "/auth/logout")
                     .hasRole("OPERATOR")
+                    .requestMatchers(HttpMethod.POST, ADMIN + "/me/password")
+                    .hasAnyAuthority(
+                        PASSWORD_CHANGE_REQUIRED, "ROLE_VIEWER", "ROLE_PROCESSOR", "ROLE_ADMIN")
                     // 조회
                     .requestMatchers(
                         HttpMethod.GET, ADMIN + "/audit-logs", ADMIN + "/suspicious-transactions")
@@ -69,6 +72,19 @@ public class OperatorSecurityConfig {
                     // 처리
                     .requestMatchers(HttpMethod.PATCH, "/api/v1/accounts/{accountId}/status")
                     .hasAnyRole(PROCESS)
+                    // 운영자 관리
+                    .requestMatchers(HttpMethod.GET, ADMIN + "/operators")
+                    .hasRole("ADMIN")
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        ADMIN + "/operators",
+                        ADMIN + "/operators/{operatorId}/password-reset")
+                    .hasRole("ADMIN")
+                    .requestMatchers(
+                        HttpMethod.PATCH,
+                        ADMIN + "/operators/{operatorId}/role",
+                        ADMIN + "/operators/{operatorId}/status")
+                    .hasRole("ADMIN")
                     // 여기에 적지 않은 경로는 관리자에게도 열지 않는다. 새 API의 권한을 정하지 않은 채 배포되는
                     // 일을 막는다.
                     .anyRequest()

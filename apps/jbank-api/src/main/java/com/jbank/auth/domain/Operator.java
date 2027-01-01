@@ -9,8 +9,11 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import org.hibernate.annotations.DynamicUpdate;
 
 /** 은행 운영자. 고객과 표·로그인·토큰을 모두 분리해, 번호가 같아도 서로 바뀌어 해석되지 않는다(ADR 0016). */
+// 바뀐 열만 UPDATE한다. 모든 열을 쓰면 그사이 로그아웃이 올린 token_version을 옛 값으로 되돌릴 수 있다.
+@DynamicUpdate
 @Entity
 @Table(name = "operators")
 public class Operator {
@@ -58,6 +61,19 @@ public class Operator {
     this.passwordChangeRequired = passwordChangeRequired;
     this.tokenVersion = 0;
     this.createdAt = OffsetDateTime.now();
+  }
+
+  public void changeRole(OperatorRole newRole) {
+    this.role = newRole;
+  }
+
+  public void changeStatus(OperatorStatus newStatus) {
+    this.status = newStatus;
+  }
+
+  public void changePassword(String newPasswordHash, boolean changeRequired) {
+    this.passwordHash = newPasswordHash;
+    this.passwordChangeRequired = changeRequired;
   }
 
   public Long getOperatorId() {
