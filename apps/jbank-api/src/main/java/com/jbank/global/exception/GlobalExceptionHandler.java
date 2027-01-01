@@ -2,6 +2,7 @@ package com.jbank.global.exception;
 
 import com.jbank.global.response.ApiResponse;
 import java.util.Objects;
+import org.apache.catalina.connector.ClientAbortException;
 import org.redisson.client.RedisException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -119,8 +120,25 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex) {
+    // 응답을 받기 전에 연결을 끊은 것은 서버의 오류가 아니다.
+    if (!clientDisconnected(ex)) {
+      UnexpectedErrorLog.write(ex);
+    }
     ErrorCode errorCode = ErrorCode.COMMON_006_INTERNAL_ERROR;
     return ResponseEntity.status(errorCode.getHttpStatus())
         .body(ApiResponse.error(errorCode.name(), errorCode.getMessage()));
+  }
+
+  // Spring의 DisconnectedClientHelper는 메시지("Connection reset by peer")로도 판단해 DB 연결이 끊긴 것까지 포함한다. 그
+  // 오류를 놓치지 않게 예외 종류로만 본다.
+  private static boolean clientDisconnected(Throwable ex) {
+    Throwable current = ex;
+    for (int i = 0; i < 10 && current != null; i++) {
+      if (current instanceof ClientAbortException) {
+        return true;
+      }
+      current = current.getCause();
+    }
+    return false;
   }
 }

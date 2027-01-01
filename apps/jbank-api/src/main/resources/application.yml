@@ -63,6 +63,11 @@ jbank:
       poll-interval-ms: 60000
       batch-size: 100
 
+logging:
+  level:
+    # DB 오류 메시지를 고객이 넣은 값까지 그대로 적는다. 오류의 종류와 제약 이름은 UnexpectedErrorLog가 남긴다.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
+
 management:
   endpoints:
     web:
