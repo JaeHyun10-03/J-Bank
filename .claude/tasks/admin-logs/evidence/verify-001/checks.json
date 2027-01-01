@@ -1,0 +1,90 @@
+{
+  "passed": false,
+  "snapshot": "709dcbd14647c8ae81a7fd497d31bc1b0f2dc82bb8a116ef6fd61a9cfcc3e6f0",
+  "unchanged_during_checks": true,
+  "started_at": "2027-01-01T14:23:36.729049+00:00",
+  "finished_at": "2027-01-01T14:28:13.422924+00:00",
+  "python": "3.13.18",
+  "archive": "verify-001/checks.json",
+  "skipped_checks": [
+    [
+      "npm",
+      "--prefix",
+      "apps/frontend",
+      "run",
+      "build"
+    ]
+  ],
+  "git": {
+    "head": "68812994c286b19e5e448b8f7d5c714681049b4e",
+    "dirty": false
+  },
+  "results": [
+    {
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        ".claude/tests"
+      ],
+      "exit_code": 0,
+      "log": "verify-001/check-1.log",
+      "log_hash": "28097cdfe0cb30ccd195d65e0d864667587a4546e5e490bf401cd93392292ffb",
+      "duration_seconds": 23.397
+    },
+    {
+      "argv": [
+        "npm",
+        "--prefix",
+        "apps/frontend",
+        "run",
+        "lint"
+      ],
+      "exit_code": 0,
+      "log": "verify-001/check-2.log",
+      "log_hash": "bc7274e8a425bb81729612400bcdaf10b0c5525018ecfdcb9ca46c7ed95b37a7",
+      "duration_seconds": 1.823
+    },
+    {
+      "argv": [
+        "apps/frontend/node_modules/.bin/tsc",
+        "-p",
+        "apps/frontend",
+        "--noEmit"
+      ],
+      "exit_code": 0,
+      "log": "verify-001/check-3.log",
+      "log_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "duration_seconds": 1.977
+    },
+    {
+      "argv": [
+        "npm",
+        "--prefix",
+        "apps/frontend",
+        "test",
+        "--",
+        "--ci"
+      ],
+      "exit_code": 0,
+      "log": "verify-001/check-4.log",
+      "log_hash": "b937c50f74c7fb034e35b8ab63d076d12a231b8ba1cf36b6f16c4db684a8565f",
+      "duration_seconds": 10.39
+    },
+    {
+      "argv": [
+        "apps/jbank-api/gradlew",
+        "-p",
+        "apps/jbank-api",
+        "test",
+        "spotlessCheck"
+      ],
+      "exit_code": 1,
+      "log": "verify-001/check-5.log",
+      "log_hash": "4cb8698c1bfa63523c36b523784a0fb62348178337638084c055b6401ca4048d",
+      "duration_seconds": 238.965
+    }
+  ]
+}

@@ -13,6 +13,7 @@
 - [ec2-weekday-schedule](ec2-weekday-schedule/task.md): done
 - [hot-account-baseline](hot-account-baseline/task.md): done
 - [list-order-fix](list-order-fix/task.md): done
+- [malformed-request-handling](malformed-request-handling/task.md): done
 - [mask-sensitive-dto-logs](mask-sensitive-dto-logs/task.md): done
 - [observability-logs-alerts](observability-logs-alerts/task.md): done
 - [openapi-description](openapi-description/task.md): done

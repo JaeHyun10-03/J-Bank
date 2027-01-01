@@ -22,3 +22,4 @@
 - 확인 기록: `logs/pipeline.md`, `logs/perf.md`, `logs/screens.md`, `logs/e2e.md`, `logs/openapi-check.md`.
 
 다음 행동: verify → 결과 검증(verifier) → complete
+- verify 1회차 실패: 백엔드 782건 중 5건. 1건은 체험 요약의 허용 필드 목록에 새 필드가 없었다. 4건은 먼저 돈 시험이 켠 웹 TRACE 로그가 JVM에 남아, 운영 등급을 전제로 한 로그 시험이 프레임워크의 본문 기록을 잡았다. 운영은 이 로그를 켜지 않는다. 시험이 등급을 직접 정하게 고쳤다.
