@@ -35,6 +35,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
@@ -331,6 +333,72 @@ class ProductServiceIntegrationTest {
     Account unchanged = accountRepository.findById(account.getAccountId()).orElseThrow();
     assertThat(unchanged.getCurrentBalanceCache()).isEqualByComparingTo("1000000");
     assertThat(unchanged.getHoldAmount()).isEqualByComparingTo("950000");
+  }
+
+  @Test
+  void 상품_행이_갱신돼도_목록_순서는_상품코드_오름차순이다() {
+    // given
+    saveProduct("ORDER-B", 12, ProductStatus.ON_SALE);
+    saveProduct("ORDER-A", 12, ProductStatus.ON_SALE);
+    saveProduct("ORDER-C", 12, ProductStatus.ON_SALE);
+    forceSequentialScan();
+
+    // when
+    jdbcTemplate.update(
+        "update products set interest_rate = interest_rate where product_code = 'ORDER-A'");
+
+    // then
+    // 다른 테스트가 커밋한 상품이 남아 있을 수 있어 이 테스트의 상품만 본다.
+    assertThat(productService.list(PageRequest.of(0, 100)).content())
+        .extracting(ProductSummaryResponse::productCode)
+        .filteredOn(code -> code.startsWith("ORDER-"))
+        .containsExactly("ORDER-A", "ORDER-B", "ORDER-C");
+  }
+
+  @Test
+  void 계약_행이_갱신돼도_목록_순서는_계약ID_오름차순이다() {
+    // given
+    Product product = saveProduct("ORDER-CONTRACT", 12, ProductStatus.ON_SALE);
+    Long customerId = saveCustomer();
+    Account account = saveAccount(customerId, AccountStatus.ACTIVE);
+    List<String> subscribedOrder =
+        IntStream.range(0, 3)
+            .mapToObj(
+                i ->
+                    productService
+                        .subscribe(
+                            product.getProductCode(),
+                            new ProductSubscribeRequest(
+                                account.getAccountNumber(), new BigDecimal("100000.00")),
+                            customerId)
+                        .contractNumber())
+            .toList();
+    productContractRepository.flush();
+    forceSequentialScan();
+
+    // when
+    jdbcTemplate.update(
+        "update product_contracts set status = status where contract_id = ?",
+        Long.valueOf(subscribedOrder.get(0)));
+
+    // then
+    assertThat(
+            jdbcTemplate.queryForList(
+                "select contract_id::text from product_contracts where customer_id = ? order by ctid",
+                String.class,
+                customerId))
+        .isNotEqualTo(subscribedOrder);
+    assertThat(productService.listContracts(customerId, PageRequest.of(0, 20)).content())
+        .extracting(com.jbank.product.dto.ContractSummaryResponse::contractNumber)
+        .containsExactlyElementsOf(subscribedOrder);
+  }
+
+  // ORDER BY가 없으면 행의 물리 순서가 그대로 드러나는 실행계획으로 고정한다. 설정은 테스트 트랜잭션과
+  // 함께 사라진다.
+  private void forceSequentialScan() {
+    jdbcTemplate.execute("set local enable_indexscan = off");
+    jdbcTemplate.execute("set local enable_bitmapscan = off");
+    jdbcTemplate.execute("set local enable_indexonlyscan = off");
   }
 
   private Product saveProduct(String productCode, int contractPeriodMonths, ProductStatus status) {

@@ -7,25 +7,21 @@ import { Landmark, Check } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { getApiError } from "@/lib/api-error";
 import { resolveDomainError } from "@/lib/domain-error-map";
-import { useAuthStore } from "@/lib/auth-store";
+import { TRADABLE_STATUSES, useMyAccounts, type MyAccount } from "@/lib/my-accounts";
 import { appendAmountDigit, removeLastAmountDigit, formatWon } from "@/lib/format";
 import { MobileScreen } from "@/components/mobile-screen";
 import { MobileNavBar } from "@/components/mobile-nav-bar";
 import { AmountKeypad } from "@/components/amount-keypad";
 import type { components } from "@/types/api";
 
-type ApiResponsePageAccounts =
-  components["schemas"]["ApiResponsePageResponseCustomerAccountSummaryResponse"];
 type ApiResponsePageProducts = components["schemas"]["ApiResponsePageResponseProductSummaryResponse"];
 type ApiResponseSubscribe = components["schemas"]["ApiResponseProductSubscribeResponse"];
-type Account = components["schemas"]["CustomerAccountSummaryResponse"];
 
 type Step = "account" | "amount" | "complete";
 
 export default function ProductSubscribePage() {
   const { productCode } = useParams<{ productCode: string }>();
   const router = useRouter();
-  const customerId = useAuthStore((state) => state.customerId);
 
   const [step, setStep] = useState<Step>("account");
   const [accountNumber, setAccountNumber] = useState<string | null>(null);
@@ -34,17 +30,7 @@ export default function ProductSubscribePage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<{ contractNumber: string; maturityAt: string } | null>(null);
 
-  const accountsQuery = useQuery({
-    queryKey: ["accounts", customerId],
-    queryFn: async () => {
-      const response = await apiClient.get<ApiResponsePageAccounts>(
-        `/customers/${customerId}/accounts`,
-        { params: { page: 0, size: 20 } },
-      );
-      return response.data.data?.content ?? [];
-    },
-    enabled: !!customerId,
-  });
+  const accountsQuery = useMyAccounts(TRADABLE_STATUSES);
 
   const productsQuery = useQuery({
     queryKey: ["products"],
@@ -59,7 +45,7 @@ export default function ProductSubscribePage() {
 
   const amountValue = Number(amount);
 
-  function selectAccount(account: Account) {
+  function selectAccount(account: MyAccount) {
     setAccountNumber(account.accountNumber ?? null);
     setStep("amount");
   }
@@ -176,6 +162,13 @@ export default function ProductSubscribePage() {
         </p>
         <p className="mt-[8px] text-[14px] text-[#8b95a5]">출금계좌를 선택해주세요</p>
       </div>
+      {accountsQuery.isPending ? (
+        <p className="px-[24px] text-[14px] text-[#6b7684]">불러오는 중...</p>
+      ) : accountsQuery.isError ? (
+        <p className="px-[24px] text-[14px] text-[#f04452]">계좌 목록을 불러오지 못했습니다.</p>
+      ) : accountsQuery.data.length === 0 ? (
+        <p className="px-[24px] text-[14px] text-[#6b7684]">가입할 수 있는 계좌가 없습니다.</p>
+      ) : null}
       {(accountsQuery.data ?? []).map((account) => (
         <button
           key={account.accountId}

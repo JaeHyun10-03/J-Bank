@@ -1,0 +1,71 @@
+# 작업 시작 HEAD
+80543b09b1e121c14f075c1fb7506f65a76d00dc
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+A	apps/frontend/app/accounts/[accountId]/close/page.test.tsx
+M	apps/frontend/app/accounts/[accountId]/close/page.tsx
+A	apps/frontend/app/accounts/[accountId]/pull/page.test.tsx
+M	apps/frontend/app/accounts/[accountId]/pull/page.tsx
+A	apps/frontend/app/accounts/[accountId]/transfer/page.test.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/page.tsx
+A	apps/frontend/app/page.test.tsx
+M	apps/frontend/app/page.tsx
+A	apps/frontend/app/products/[productCode]/subscribe/page.test.tsx
+M	apps/frontend/app/products/[productCode]/subscribe/page.tsx
+M	apps/frontend/e2e/account-close.spec.ts
+M	apps/frontend/e2e/helpers.ts
+M	apps/frontend/e2e/product-subscribe.spec.ts
+M	apps/frontend/e2e/signup.spec.ts
+M	apps/frontend/e2e/transfer.spec.ts
+A	apps/frontend/lib/my-accounts.ts
+A	apps/frontend/lib/test-support.tsx
+M	apps/jbank-api/src/main/java/com/jbank/account/controller/CustomerAccountController.java
+M	apps/jbank-api/src/main/java/com/jbank/account/repository/AccountRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/account/service/AccountService.java
+A	apps/jbank-api/src/main/java/com/jbank/global/paging/StablePageable.java
+M	apps/jbank-api/src/main/java/com/jbank/product/service/ProductService.java
+M	apps/jbank-api/src/test/java/com/jbank/account/controller/CustomerAccountControllerTest.java
+A	apps/jbank-api/src/test/java/com/jbank/global/paging/StablePageableTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AccountServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/ProductServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/product/controller/CustomerContractControllerTest.java
+M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+A	"docs/devlog/2026-12-24_\352\263\204\354\242\214\353\252\251\353\241\235\354\210\234\354\204\234\352\263\240\354\240\225.md"
+M	docs/devlog/README.md
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ .../app/accounts/[accountId]/close/page.test.tsx   |  43 ++++
+ .../app/accounts/[accountId]/close/page.tsx        |   7 +
+ .../app/accounts/[accountId]/pull/page.test.tsx    |  63 ++++++
+ .../app/accounts/[accountId]/pull/page.tsx         |  41 ++--
+ .../accounts/[accountId]/transfer/page.test.tsx    |  25 +++
+ .../app/accounts/[accountId]/transfer/page.tsx     |  19 +-
+ apps/frontend/app/page.test.tsx                    |  94 +++++++++
+ apps/frontend/app/page.tsx                         | 226 +++++++++++----------
+ .../products/[productCode]/subscribe/page.test.tsx |  52 +++++
+ .../app/products/[productCode]/subscribe/page.tsx  |  27 +--
+ apps/frontend/e2e/account-close.spec.ts            |  49 ++++-
+ apps/frontend/e2e/helpers.ts                       |  64 ++++++
+ apps/frontend/e2e/product-subscribe.spec.ts        |   8 +-
+ apps/frontend/e2e/signup.spec.ts                   |  40 +---
+ apps/frontend/e2e/transfer.spec.ts                 |  13 +-
+ apps/frontend/lib/my-accounts.ts                   |  38 ++++
+ apps/frontend/lib/test-support.tsx                 |  48 +++++
+ .../controller/CustomerAccountController.java      |   9 +-
+ .../account/repository/AccountRepository.java      |   4 +-
+ .../com/jbank/account/service/AccountService.java  |  14 +-
+ .../com/jbank/global/paging/StablePageable.java    |  30 +++
+ .../com/jbank/product/service/ProductService.java  |   9 +-
+ .../controller/CustomerAccountControllerTest.java  |  77 +++++++
+ .../jbank/global/paging/StablePageableTest.java    |  42 ++++
+ .../integration/AccountServiceIntegrationTest.java | 137 ++++++++++++-
+ .../integration/ProductServiceIntegrationTest.java |  68 +++++++
+ .../controller/CustomerContractControllerTest.java |   5 +
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |   4 +-
+ ...210\234\354\204\234\352\263\240\354\240\225.md" |  28 +++
+ docs/devlog/README.md                              |   1 +
+ 30 files changed, 1048 insertions(+), 237 deletions(-)
+
