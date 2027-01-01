@@ -2,9 +2,11 @@ package com.jbank.auth.service;
 
 import com.jbank.auth.AuthException;
 import com.jbank.auth.domain.Operator;
+import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.domain.OperatorStatus;
 import com.jbank.auth.dto.OperatorLoginRequest;
 import com.jbank.auth.dto.OperatorLoginResponse;
+import com.jbank.auth.dto.OperatorProfileResponse;
 import com.jbank.auth.jwt.JwtTokenProvider;
 import com.jbank.auth.repository.OperatorRepository;
 import com.jbank.global.exception.ErrorCode;
@@ -89,6 +91,8 @@ public class OperatorAuthService {
         new OperatorLoginResponse(
             String.valueOf(operator.getOperatorId()),
             operator.getLoginId(),
+            operator.getRole(),
+            operator.isPasswordChangeRequired(),
             expiresAt,
             UUID.randomUUID().toString()),
         token);
@@ -99,14 +103,30 @@ public class OperatorAuthService {
     operatorRepository.revokeTokens(operatorId);
   }
 
-  /** 서명·만료가 맞고, 운영자가 지금도 활성이며, 로그아웃 이후에 발급된 토큰일 때만 운영자ID를 돌려준다. */
-  public Optional<Long> authenticate(String operatorToken) {
+  public OperatorProfileResponse getProfile(Long operatorId) {
+    return operatorRepository
+        .findById(operatorId)
+        .map(OperatorProfileResponse::from)
+        .orElseThrow(() -> new AuthException(ErrorCode.COMMON_004_NOT_FOUND));
+  }
+
+  /** 서명·만료가 맞고, 운영자가 지금도 활성이며, 로그아웃 이후에 발급된 토큰일 때만 운영자를 돌려준다. */
+  public Optional<OperatorPrincipal> authenticate(String operatorToken) {
     return jwtTokenProvider
         .parseOperatorToken(operatorToken)
-        .filter(
+        .flatMap(
             token ->
-                operatorRepository.existsByOperatorIdAndStatusAndTokenVersion(
+                operatorRepository.findByOperatorIdAndStatusAndTokenVersion(
                     token.operatorId(), OperatorStatus.ACTIVE, token.tokenVersion()))
-        .map(JwtTokenProvider.OperatorToken::operatorId);
+        .map(
+            operator ->
+                new OperatorPrincipal(
+                    operator.getOperatorId(),
+                    operator.getRole(),
+                    operator.isPasswordChangeRequired()));
   }
+
+  /** 이번 요청의 운영자. 토큰이 아니라 DB에서 지금 읽은 값이다. */
+  public record OperatorPrincipal(
+      Long operatorId, OperatorRole role, boolean passwordChangeRequired) {}
 }

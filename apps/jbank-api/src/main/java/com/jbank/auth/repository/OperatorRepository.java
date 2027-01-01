@@ -1,6 +1,7 @@
 package com.jbank.auth.repository;
 
 import com.jbank.auth.domain.Operator;
+import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.domain.OperatorStatus;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,9 +14,11 @@ public interface OperatorRepository extends JpaRepository<Operator, Long> {
 
   Optional<Operator> findByLoginId(String loginId);
 
-  /** 요청마다 부르는 토큰 유효성 확인. 기본키로 한 행만 본다. */
-  boolean existsByOperatorIdAndStatusAndTokenVersion(
+  /** 요청마다 부르는 토큰 유효성 확인. 기본키로 한 행만 읽는다. 역할도 여기서 읽어 변경이 다음 요청부터 적용된다. */
+  Optional<Operator> findByOperatorIdAndStatusAndTokenVersion(
       Long operatorId, OperatorStatus status, long tokenVersion);
+
+  boolean existsByRoleNot(OperatorRole role);
 
   // 읽고 더해 저장하면 동시 로그아웃에서 증가가 사라질 수 있어 UPDATE 한 문장으로 올린다.
   @Transactional

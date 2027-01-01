@@ -1,6 +1,7 @@
 package com.jbank.auth.config;
 
 import com.jbank.auth.service.OperatorAuthService;
+import com.jbank.auth.service.OperatorAuthService.OperatorPrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -40,12 +41,20 @@ public class OperatorAuthenticationFilter extends OncePerRequestFilter {
     filterChain.doFilter(request, response);
   }
 
-  private void setAuthentication(Long operatorId) {
+  // 비밀번호를 바꿔야 하는 운영자에게는 역할 대신 그 표시만 준다. 역할을 요구하는 모든 경로가 저절로 막히므로, 새 경로를
+  // 더할 때 확인을 빠뜨릴 일이 없다.
+  private void setAuthentication(OperatorPrincipal operator) {
+    String scope =
+        operator.passwordChangeRequired()
+            ? OperatorSecurityConfig.PASSWORD_CHANGE_REQUIRED
+            : "ROLE_" + operator.role();
     SecurityContextHolder.getContext()
         .setAuthentication(
             new UsernamePasswordAuthenticationToken(
-                String.valueOf(operatorId),
+                String.valueOf(operator.operatorId()),
                 null,
-                List.of(new SimpleGrantedAuthority("ROLE_OPERATOR"))));
+                List.of(
+                    new SimpleGrantedAuthority("ROLE_OPERATOR"),
+                    new SimpleGrantedAuthority(scope))));
   }
 }

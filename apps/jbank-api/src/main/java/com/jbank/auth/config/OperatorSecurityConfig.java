@@ -19,13 +19,21 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 /**
  * 운영자 경로 전용 필터체인(ADR 0016). 고객 필터체인(SecurityConfig)보다 먼저 경로를 확인한다.
  *
- * <p>인증(401) → 역할(403 COMMON_003) → CSRF(403 COMMON_007) 순으로 판정한다. 고객에게는 운영자용 CSRF 쿠키가 없어서, CSRF를
- * 먼저 보면 권한이 없는 요청이 "위조 방지 토큰 오류"로 보인다.
+ * <p>인증(401) → 비밀번호 변경 필요(403 AUTH_007) → 역할(403 COMMON_003) → CSRF(403 COMMON_007) 순으로 판정한다. 고객에게는
+ * 운영자용 CSRF 쿠키가 없어서, CSRF를 먼저 보면 권한이 없는 요청이 "위조 방지 토큰 오류"로 보인다.
  */
 @Configuration
 public class OperatorSecurityConfig {
 
-  private static final String LOGIN_PATH = "/api/v1/admin/auth/login";
+  private static final String ADMIN = "/api/v1/admin";
+  private static final String LOGIN_PATH = ADMIN + "/auth/login";
+
+  /** 임시 비밀번호를 아직 바꾸지 않은 운영자에게 역할 대신 주는 권한. */
+  static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+
+  // 아래 허용표에서 쓰는 역할 묶음.
+  private static final String[] READ = {"VIEWER", "PROCESSOR", "ADMIN", "DEMO"};
+  private static final String[] PROCESS = {"PROCESSOR", "ADMIN"};
 
   static final RequestMatcher OPERATOR_PATHS =
       new OrRequestMatcher(
@@ -46,7 +54,25 @@ public class OperatorSecurityConfig {
         .cors(cors -> cors.configurationSource(SecurityConfig.corsConfigurationSource()))
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
-            auth -> auth.requestMatchers(LOGIN_PATH).permitAll().anyRequest().hasRole("OPERATOR"))
+            auth ->
+                auth.requestMatchers(HttpMethod.POST, LOGIN_PATH)
+                    .permitAll()
+                    // 비밀번호를 바꿔야 하는 운영자도 쓸 수 있는 경로
+                    .requestMatchers(HttpMethod.GET, ADMIN + "/me")
+                    .hasRole("OPERATOR")
+                    .requestMatchers(HttpMethod.POST, ADMIN + "/auth/logout")
+                    .hasRole("OPERATOR")
+                    // 조회
+                    .requestMatchers(
+                        HttpMethod.GET, ADMIN + "/audit-logs", ADMIN + "/suspicious-transactions")
+                    .hasAnyRole(READ)
+                    // 처리
+                    .requestMatchers(HttpMethod.PATCH, "/api/v1/accounts/{accountId}/status")
+                    .hasAnyRole(PROCESS)
+                    // 여기에 적지 않은 경로는 관리자에게도 열지 않는다. 새 API의 권한을 정하지 않은 채 배포되는
+                    // 일을 막는다.
+                    .anyRequest()
+                    .denyAll())
         .exceptionHandling(
             ex ->
                 ex.authenticationEntryPoint(new RestAuthenticationEntryPoint(objectMapper))

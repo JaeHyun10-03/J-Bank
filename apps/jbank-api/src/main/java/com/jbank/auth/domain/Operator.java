@@ -30,6 +30,13 @@ public class Operator {
   @Column(name = "status", nullable = false, length = 20)
   private OperatorStatus status;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "role", nullable = false, length = 20)
+  private OperatorRole role;
+
+  @Column(name = "password_change_required", nullable = false)
+  private boolean passwordChangeRequired;
+
   // 이 값이 토큰에 적힌 값과 다르면 토큰을 거절한다. 증가는 OperatorRepository의 UPDATE로만 한다.
   @Column(name = "token_version", nullable = false)
   private long tokenVersion;
@@ -39,10 +46,16 @@ public class Operator {
 
   protected Operator() {}
 
-  public Operator(String loginId, String passwordHash) {
+  /**
+   * @param passwordChangeRequired 다른 사람이 정해 준 비밀번호면 true. 본인이 바꾸기 전에는 다른 기능을 쓸 수 없다.
+   */
+  public Operator(
+      String loginId, String passwordHash, OperatorRole role, boolean passwordChangeRequired) {
     this.loginId = loginId;
     this.passwordHash = passwordHash;
     this.status = OperatorStatus.ACTIVE;
+    this.role = role;
+    this.passwordChangeRequired = passwordChangeRequired;
     this.tokenVersion = 0;
     this.createdAt = OffsetDateTime.now();
   }
@@ -61,6 +74,14 @@ public class Operator {
 
   public OperatorStatus getStatus() {
     return status;
+  }
+
+  public OperatorRole getRole() {
+    return role;
+  }
+
+  public boolean isPasswordChangeRequired() {
+    return passwordChangeRequired;
   }
 
   public long getTokenVersion() {

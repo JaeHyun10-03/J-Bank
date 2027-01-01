@@ -1,6 +1,7 @@
 package com.jbank.auth.service;
 
 import com.jbank.auth.domain.Operator;
+import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.repository.OperatorRepository;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
@@ -47,7 +48,8 @@ public class OperatorBootstrap implements ApplicationRunner {
     // 두 프로세스가 동시에 떠도 한쪽이 커밋한 뒤에 다른 쪽이 인원을 세게 한다. 유니크 제약만으로는 늦은 쪽의
     // 기동이 실패하거나, 로그인ID가 다르면 두 명이 만들어진다. 락은 트랜잭션이 끝나면 풀린다.
     operatorRepository.lockForBootstrap();
-    if (operatorRepository.count() > 0) {
+    // 체험 계정은 아무것도 바꿀 수 없으므로 운영자가 있는 것으로 치지 않는다.
+    if (operatorRepository.existsByRoleNot(OperatorRole.DEMO)) {
       return;
     }
     if (loginId.isBlank() && password.isBlank()) {
@@ -55,7 +57,8 @@ public class OperatorBootstrap implements ApplicationRunner {
       return;
     }
     validate();
-    operatorRepository.save(new Operator(loginId, passwordEncoder.encode(password)));
+    operatorRepository.save(
+        new Operator(loginId, passwordEncoder.encode(password), OperatorRole.ADMIN, false));
     log.info("최초 운영자 계정을 만들었습니다. 이제 환경변수에서 비밀번호를 지워도 됩니다.");
   }
 

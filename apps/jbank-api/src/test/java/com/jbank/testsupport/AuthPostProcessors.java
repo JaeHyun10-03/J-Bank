@@ -31,7 +31,9 @@ public final class AuthPostProcessors {
         new UsernamePasswordAuthenticationToken(
             String.valueOf(operatorId),
             null,
-            List.of(new SimpleGrantedAuthority("ROLE_OPERATOR"))));
+            List.of(
+                new SimpleGrantedAuthority("ROLE_OPERATOR"),
+                new SimpleGrantedAuthority("ROLE_ADMIN"))));
   }
 
   /** CsrfDoubleSubmitFilter가 요구하는 쿠키·헤더 쌍을 같은 값으로 채운다. */

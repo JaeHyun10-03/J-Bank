@@ -132,7 +132,7 @@ abstract class AbstractRoleIntegrationTest {
   protected String saveOperator(Long operatorId) {
     String loginId = "op-" + UUID.randomUUID();
     jdbcTemplate.update(
-        "insert into operators (operator_id, login_id, password_hash, status) values (?, ?, ?, 'ACTIVE')",
+        "insert into operators (operator_id, login_id, password_hash, status, role) values (?, ?, ?, 'ACTIVE', 'ADMIN')",
         operatorId,
         loginId,
         passwordEncoder.encode(PASSWORD));

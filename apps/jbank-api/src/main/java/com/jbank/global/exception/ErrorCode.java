@@ -40,6 +40,7 @@ public enum ErrorCode {
   AUTH_004_OTP_MISMATCH(HttpStatus.BAD_REQUEST, "입력한 OTP가 발급된 값과 다릅니다"),
   AUTH_005_OTP_EXPIRED(HttpStatus.GONE, "OTP 유효시간(3분)이 지났습니다"),
   AUTH_006_PHONE_VERIFICATION_REQUIRED(HttpStatus.BAD_REQUEST, "휴대폰 인증을 다시 받아주세요"),
+  AUTH_007_PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "임시 비밀번호를 먼저 변경해주세요"),
 
   SCH_001_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "진행 중인 예약·자동이체는 20건까지 등록할 수 있습니다"),
 
