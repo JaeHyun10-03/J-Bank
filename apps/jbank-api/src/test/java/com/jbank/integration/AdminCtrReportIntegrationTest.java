@@ -44,6 +44,9 @@ class AdminCtrReportIntegrationTest extends AbstractAdminIntegrationTest {
         List.of(
             get(PATH).param("from", "2026-12-03").param("to", "2026-12-02"),
             get(PATH).param("from", "20261203"),
+            // DB가 담을 수 있는 날짜를 넘는 값.
+            get(PATH).param("to", "+999999999-12-31"),
+            get(PATH).param("from", "-999999999-01-01"),
             get(PATH).param("cursor", "%%%"),
             get(PATH).param("size", "101"))) {
       assertThat(outcome(viewer, wrong)).isEqualTo("400 COMMON_001_VALIDATION_FAILED");
