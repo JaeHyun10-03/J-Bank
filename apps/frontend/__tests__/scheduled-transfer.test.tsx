@@ -282,8 +282,13 @@ describe("등록", () => {
     // 인증 제한 시간이 이미 지난 것으로 만든다.
     const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() - 10 * 60_000);
     await register();
+    // 응답을 받아 만료 시각을 정한 뒤에 시계를 되돌린다. 먼저 되돌리면 아직 만료되지 않은 인증이 된다.
+    await screen.findByText("인증번호를 입력해주세요");
     now.mockRestore();
-    expect(await screen.findByText(/등록됐는지 확인하지 못했어요/)).toBeTruthy();
+    // 남은 시간은 1초마다 다시 센다.
+    expect(
+      await screen.findByText(/등록됐는지 확인하지 못했어요/, {}, { timeout: 3000 }),
+    ).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "예약 목록 보기" }));
     expect(router.push).toHaveBeenCalledWith("/scheduled-transfers");
 
