@@ -61,6 +61,7 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
                   PROCESS),
               Map.entry("GET /api/v1/admin/audit-logs", READ),
               Map.entry("GET /api/v1/admin/batch/jobs", READ),
+              Map.entry("GET /api/v1/admin/ctr-reports", READ),
               Map.entry("GET /api/v1/admin/batch/executions", READ),
               Map.entry("GET /api/v1/admin/reconciliations", READ),
               Map.entry("GET /api/v1/admin/reconciliations/{reconciliationId}", READ),

@@ -39,7 +39,8 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
           "accounts", 10_000L,
           "transactions", 10_000L,
           "audit_log", 30_000L,
-          "suspicious_transactions", 5_000L);
+          "suspicious_transactions", 5_000L,
+          "ctr_report_queue", 10_000L);
 
   /** 부모가 정한 spring.datasource.url보다 나중에 적용되는 커넥션 풀 설정으로 접속 주소만 바꾼다. */
   @DynamicPropertySource
@@ -97,6 +98,10 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
     requests.put("이상거래 규칙", suspicious().param("ruleType", "RAPID_REPEATED_TRANSFER"));
     requests.put(
         "이상거래 중간부터 이어 받기", suspicious().param("cursor", new Cursor(middle, 25_000L).encode()));
+    requests.put("고액현금거래 전체", get("/api/v1/admin/ctr-reports"));
+    requests.put(
+        "고액현금거래 기간",
+        get("/api/v1/admin/ctr-reports").param("from", "2026-06-01").param("to", "2026-06-30"));
     requests.put("해제 요청", get("/api/v1/admin/release-requests").param("status", "PENDING"));
     requests.put("요약", get("/api/v1/admin/summary"));
 
@@ -123,7 +128,7 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
     assertThat(exceeded).isEmpty();
   }
 
-  /** 고객 10만 명, 거래 10만 건, 감사로그 30만 건(1년), 이상거래 5만 건(1년). */
+  /** 고객 10만 명, 거래 10만 건, 감사로그 30만 건(1년), 이상거래 5만 건(1년), 고액현금거래 10만 건(1년). */
   private void fill(Long quietAccountId) {
     psql(
         DATABASE,
@@ -163,6 +168,9 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
         from generate_series(1, 50000) n;
         insert into account_release_requests (account_id, status, reason, requested_by, requested_at)
         select account_id, 'PENDING', '확인', 9999, now() from accounts where status = 'SUSPENDED';
+        insert into ctr_report_queue (customer_id, account_id, transaction_date, total_cash_amount, status, created_at)
+        select 10000 + n, 10000 + n, date '2026-12-31' - n %% 365, 12000000, 'LOGGED', now()
+        from generate_series(1, 100000) n;
         vacuum analyze;
         """
             .formatted(CUSTOMERS, quietAccountId));
