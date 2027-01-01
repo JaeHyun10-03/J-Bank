@@ -85,6 +85,9 @@ public class OperatorSecurityConfig {
                     .hasAnyRole(READ)
                     .requestMatchers(HttpMethod.POST, ADMIN + "/customers/search")
                     .hasAnyRole(READ)
+                    // 로그에는 가리지 못한 값이 남아 있을 수 있어 체험 계정에는 열지 않는다.
+                    .requestMatchers(HttpMethod.POST, ADMIN + "/server-logs/search")
+                    .hasAnyRole("VIEWER", "PROCESSOR", "ADMIN")
                     // 처리
                     .requestMatchers(HttpMethod.PATCH, "/api/v1/accounts/{accountId}/status")
                     .hasAnyRole(PROCESS)
