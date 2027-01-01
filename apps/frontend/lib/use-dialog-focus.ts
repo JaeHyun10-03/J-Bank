@@ -1,4 +1,4 @@
-import { useEffect, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 
 const FOCUSABLE =
   "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]";
@@ -8,12 +8,14 @@ const FOCUSABLE =
  * 닫히면 열기 전 위치로 돌려준다. 돌려주는 함수를 창의 onKeyDown에 건다.
  */
 export function useDialogFocus(panelRef: RefObject<HTMLElement>, onClose: () => void) {
+  // 그리는 동안 읽는다. 효과가 실행될 때는 창 안의 입력칸(autoFocus)이 이미 초점을 가져간 뒤다.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     // 안에서 이미 초점을 가져간 입력칸(autoFocus)이 있으면 그대로 둔다.
     if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus();
     return () => opener?.focus?.();
-  }, [panelRef]);
+  }, [panelRef, opener]);
 
   return function handleKeyDown(e: KeyboardEvent) {
     if (e.key === "Escape") {
