@@ -8,6 +8,8 @@ import com.jbank.account.domain.Account;
 import com.jbank.auth.domain.OperatorRole;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.KycGrade;
+import com.jbank.global.paging.Cursor;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +42,8 @@ class AdminCtrReportIntegrationTest extends AbstractAdminIntegrationTest {
     assertThat(dates(viewer, get(PATH).param("from", "2026-12-04"))).containsExactly("2026-12-04");
     assertThat(dates(viewer, get(PATH))).hasSize(4);
     assertThat(dates(viewer, get(PATH).param("from", "2027-01-01"))).isEmpty();
+    String beforeDatabaseRange =
+        new Cursor(OffsetDateTime.parse("-999999999-01-01T00:00Z"), 1).encode();
     for (MockHttpServletRequestBuilder wrong :
         List.of(
             get(PATH).param("from", "2026-12-03").param("to", "2026-12-02"),
@@ -48,6 +52,7 @@ class AdminCtrReportIntegrationTest extends AbstractAdminIntegrationTest {
             get(PATH).param("to", "+999999999-12-31"),
             get(PATH).param("from", "-999999999-01-01"),
             get(PATH).param("cursor", "%%%"),
+            get(PATH).param("cursor", beforeDatabaseRange),
             get(PATH).param("size", "101"))) {
       assertThat(outcome(viewer, wrong)).isEqualTo("400 COMMON_001_VALIDATION_FAILED");
     }
