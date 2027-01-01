@@ -27,6 +27,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.TimeZone;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -397,6 +399,48 @@ class InterestMaturityJobIntegrationTest {
   }
 
   // JobExecution을 돌려주는 메서드는 Spring Batch 테스트 도구가 스스로 불러 버려, 상태만 돌려준다.
+  // 운영 컨테이너의 시간대는 UTC다. 다음 날 아침에 만기되는 계약을 하루 먼저 지급하면 안 된다.
+  @ParameterizedTest
+  @CsvSource({"UTC, 2019-03-10", "Asia/Seoul, 2019-06-10"})
+  void 만기_판정은_서버_시간대와_관계없이_한국_시각의_하루다(String zone, LocalDate day) throws Exception {
+    Account account = saveAccount(saveCustomer());
+    Product product = saveProduct("SAV-TZ-" + zone.charAt(0), new BigDecimal("0.0320"), 12);
+    LocalDate next = day.plusDays(1);
+    List<ProductContract> paid =
+        Stream.of(
+                day.minusDays(3) + "T12:00:00+09:00", // 이전에 밀린 만기
+                day + "T00:00:00+09:00",
+                day + "T23:59:59.999999+09:00")
+            .map(maturityAt -> saveContractMaturingAt(product, account, maturityAt))
+            .toList();
+    List<ProductContract> notYet =
+        Stream.of(next + "T00:00:00+09:00", next + "T08:59:00+09:00")
+            .map(maturityAt -> saveContractMaturingAt(product, account, maturityAt))
+            .toList();
+
+    TimeZone original = TimeZone.getDefault();
+    TimeZone.setDefault(TimeZone.getTimeZone(zone));
+    try {
+      assertThat(launch(day.toString())).isEqualTo(BatchStatus.COMPLETED);
+    } finally {
+      TimeZone.setDefault(original);
+    }
+
+    assertThat(paid).extracting(this::statusOf).containsOnly(ContractStatus.MATURED);
+    assertThat(notYet).extracting(this::statusOf).containsOnly(ContractStatus.ACTIVE);
+    assertBalance(account, "3096000");
+  }
+
+  private ProductContract saveContractMaturingAt(
+      Product product, Account account, String maturityAt) {
+    return saveContract(
+        account.getCustomerId(),
+        product.getProductCode(),
+        account.getAccountId(),
+        new BigDecimal("1000000"),
+        OffsetDateTime.parse(maturityAt));
+  }
+
   private BatchStatus launch(String runDate) throws Exception {
     return jobLauncherTestUtils
         .launchJob(new JobParametersBuilder().addString("runDate", runDate).toJobParameters())
