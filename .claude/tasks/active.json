@@ -4,5 +4,15 @@
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-01T10:53:24.176258+00:00"
+  "updated_at": "2027-01-01T12:06:30.640104+00:00",
+  "verifier_calls": [
+    {
+      "at": "2027-01-01T12:06:30.637243+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "9873b29642debee339e8c86eb79f21738db3d7ee99b68930b3d7a248c77ddd81"
+    }
+  ]
 }
