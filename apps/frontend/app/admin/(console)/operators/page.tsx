@@ -222,6 +222,7 @@ function RoleDialog({ target, onClose }: { target: Row; onClose: () => void }) {
     <ConfirmDialog
       title={`${target.loginId}의 역할을 바꿀까요?`}
       confirmLabel="역할 바꾸기"
+      disabled={role === target.role}
       send={() => adminClient.patch(`/admin/operators/${target.operatorId}/role`, { role })}
       onClose={onClose}
     >

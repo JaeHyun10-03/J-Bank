@@ -14,6 +14,7 @@ export function ConfirmDialog({
   reasonMax = 200,
   confirmLabel,
   danger = false,
+  disabled = false,
   send,
   onClose,
 }: {
@@ -23,12 +24,14 @@ export function ConfirmDialog({
   reasonMax?: number;
   confirmLabel: string;
   danger?: boolean;
+  /** 아직 바꾼 것이 없어 보낼 수 없을 때. */
+  disabled?: boolean;
   send: (reason: string) => Promise<unknown>;
   onClose: () => void;
 }) {
   const [reason, setReason] = useState("");
   const { run, pending, error } = useAction<string>(send, onClose);
-  const ready = !reasonLabel || reason.trim().length > 0;
+  const ready = !disabled && (!reasonLabel || reason.trim().length > 0);
 
   return (
     <Dialog title={title} onClose={onClose} busy={pending}>
