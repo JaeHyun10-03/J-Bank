@@ -67,7 +67,14 @@ public class OperatorSecurityConfig {
                         PASSWORD_CHANGE_REQUIRED, "ROLE_VIEWER", "ROLE_PROCESSOR", "ROLE_ADMIN")
                     // 조회
                     .requestMatchers(
-                        HttpMethod.GET, ADMIN + "/audit-logs", ADMIN + "/suspicious-transactions")
+                        HttpMethod.GET,
+                        ADMIN + "/customers/{customerId}",
+                        ADMIN + "/accounts/{accountId}",
+                        ADMIN + "/accounts/{accountId}/transactions",
+                        ADMIN + "/audit-logs",
+                        ADMIN + "/suspicious-transactions")
+                    .hasAnyRole(READ)
+                    .requestMatchers(HttpMethod.POST, ADMIN + "/customers/search")
                     .hasAnyRole(READ)
                     // 처리
                     .requestMatchers(HttpMethod.PATCH, "/api/v1/accounts/{accountId}/status")

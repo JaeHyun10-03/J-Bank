@@ -1,10 +1,11 @@
 package com.jbank.admin.controller;
 
+import com.jbank.admin.service.AdminSuspiciousTransactionService;
+import com.jbank.auth.config.CurrentOperatorId;
 import com.jbank.global.paging.CursorPage;
 import com.jbank.global.response.ApiResponse;
 import com.jbank.support.fds.domain.FdsRuleType;
 import com.jbank.support.fds.dto.SuspiciousTransactionResponse;
-import com.jbank.support.fds.service.SuspiciousTransactionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
@@ -22,10 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin")
 public class AdminSuspiciousTransactionController {
 
-  private final SuspiciousTransactionService suspiciousTransactionService;
+  private final AdminSuspiciousTransactionService suspiciousTransactionService;
 
   public AdminSuspiciousTransactionController(
-      SuspiciousTransactionService suspiciousTransactionService) {
+      AdminSuspiciousTransactionService suspiciousTransactionService) {
     this.suspiciousTransactionService = suspiciousTransactionService;
   }
 
@@ -47,9 +48,10 @@ public class AdminSuspiciousTransactionController {
           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
               OffsetDateTime to,
           @RequestParam(required = false) String cursor,
-          @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size) {
+          @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size,
+          @CurrentOperatorId Long operatorId) {
     CursorPage<SuspiciousTransactionResponse> response =
-        suspiciousTransactionService.search(ruleType, from, to, cursor, size);
+        suspiciousTransactionService.search(ruleType, from, to, cursor, size, operatorId);
     return ResponseEntity.ok(ApiResponse.success(response));
   }
 }

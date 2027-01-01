@@ -47,6 +47,21 @@ public interface TransactionRepository
           + "order by max(t.transactionId) desc")
   List<RecipientResponse> findRecentRecipients(@Param("customerId") Long customerId, Limit limit);
 
+  // 운영자의 계좌별 거래. 보낸 것과 받은 것을 OR로 묶으면 거래가 적은 계좌에서 전체를 거꾸로 훑을 수 있다. 각각
+  // V13 인덱스로 필요한 건수만 읽은 뒤 합친다.
+  @Query(
+      value =
+          "select * from ("
+              + "(select * from transactions where from_account_id = :accountId and transaction_id < :before"
+              + " order by transaction_id desc limit :size) "
+              + "union "
+              + "(select * from transactions where to_account_id = :accountId and transaction_id < :before"
+              + " order by transaction_id desc limit :size)) t "
+              + "order by transaction_id desc limit :size",
+      nativeQuery = true)
+  List<Transaction> findNewestByAccount(
+      @Param("accountId") Long accountId, @Param("before") Long before, @Param("size") int size);
+
   // 거래내역 한 페이지에 나온 상대 계좌들의 번호와 예금주를 한 번에 읽는다.
   @Query(
       "select new com.jbank.transfer.repository.AccountHolder("
