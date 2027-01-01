@@ -1,10 +1,10 @@
 package com.jbank.batch.interest;
 
+import com.jbank.batch.BankDay;
 import com.jbank.batch.lock.SingleInstanceJobExecutionListener;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.repository.ProductContractRepository;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.redisson.api.RedissonClient;
@@ -59,11 +59,7 @@ public class InterestMaturityJobConfig {
       ProductContractRepository productContractRepository,
       @Value("#{jobParameters['runDate']}") String runDate) {
     // 기준일 당일 만기까지 포함하려고 다음날 자정을 배타적 상한으로 쓴다.
-    var exclusiveUpperBound =
-        LocalDate.parse(runDate)
-            .plusDays(1)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toOffsetDateTime();
+    var exclusiveUpperBound = BankDay.startOf(LocalDate.parse(runDate).plusDays(1));
 
     RepositoryItemReader<ProductContract> reader = new RepositoryItemReader<>();
     reader.setRepository(productContractRepository);
