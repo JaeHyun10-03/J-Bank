@@ -38,7 +38,7 @@ export default function AdminCtrReportsPage() {
         to: to || undefined,
         cursor,
       }),
-    !invalid,
+    { enabled: !invalid },
   );
 
   return (

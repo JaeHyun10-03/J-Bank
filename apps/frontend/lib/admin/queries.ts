@@ -15,14 +15,14 @@ export async function getData<T>(url: string, params?: Record<string, unknown>):
 export function useCursorList<T>(
   key: readonly unknown[],
   fetchPage: (cursor: string | undefined) => Promise<Page<T>>,
-  enabled = true,
+  options: { enabled?: boolean; retry?: false } = {},
 ) {
   const query = useInfiniteQuery({
     queryKey: key,
     queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled,
+    ...options,
   });
   return { ...query, rows: query.data?.pages.flatMap((page) => page.content ?? []) ?? [] };
 }

@@ -65,7 +65,7 @@ export default function AdminAuditLogsPage() {
         to: endOfDay(applied.to),
         cursor,
       }),
-    !invalid,
+    { enabled: !invalid },
   );
 
   const change = (values: Partial<Filter>) => setDraft((now) => ({ ...now, ...values }));

@@ -43,7 +43,7 @@ export default function AdminSuspiciousPage() {
         to: endOfDay(to),
         cursor,
       }),
-    !reversed,
+    { enabled: !reversed },
   );
 
   return (
