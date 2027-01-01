@@ -36,7 +36,8 @@ class AuditLogServiceTest {
             "ACCOUNT",
             "1",
             Map.of("previousStatus", "ACTIVE", "newStatus", "SUSPENDED"),
-            OffsetDateTime.now());
+            OffsetDateTime.now(),
+            null);
     given(auditLogRepository.findAll(any(Specification.class), any(PageRequest.class)))
         .willReturn(new PageImpl<>(List.of(auditLog)));
 

@@ -4,6 +4,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountException;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.common.event.AuditEvent;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.ledger.domain.EntryType;
 import com.jbank.ledger.domain.LedgerEntry;
@@ -15,6 +16,8 @@ import com.jbank.transfer.dto.AccountTransactionResponse;
 import com.jbank.transfer.repository.TransactionRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,16 +29,19 @@ public class WithdrawalService {
   private final TransactionRepository transactionRepository;
   private final LedgerEntryRepository ledgerEntryRepository;
   private final IdempotencyRecovery idempotencyRecovery;
+  private final ApplicationEventPublisher eventPublisher;
 
   public WithdrawalService(
       AccountRepository accountRepository,
       TransactionRepository transactionRepository,
       LedgerEntryRepository ledgerEntryRepository,
-      IdempotencyRecovery idempotencyRecovery) {
+      IdempotencyRecovery idempotencyRecovery,
+      ApplicationEventPublisher eventPublisher) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
     this.ledgerEntryRepository = ledgerEntryRepository;
     this.idempotencyRecovery = idempotencyRecovery;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -100,6 +106,15 @@ public class WithdrawalService {
             account.getCurrentBalanceCache(),
             occurredAt));
     transaction.complete(occurredAt);
+    eventPublisher.publishEvent(
+        AuditEvent.byCustomer(
+            account.getCustomerId(),
+            "WITHDRAWAL_COMPLETED",
+            "TRANSACTION",
+            transaction.getTransactionId(),
+            Map.of(
+                "accountId", String.valueOf(account.getAccountId()),
+                "amount", amount.toPlainString())));
 
     return toResponse(transaction, account.getCurrentBalanceCache());
   }

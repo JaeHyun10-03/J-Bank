@@ -31,6 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TransferService {
 
+  // 감사로그의 행위자 종류. 예약 실행은 사람이 누른 것이 아니라 SYSTEM이다.
+  private static final String CUSTOMER = "CUSTOMER";
+  private static final String SYSTEM = "SYSTEM";
+
   private final AccountRepository accountRepository;
   private final TransactionRepository transactionRepository;
   private final LedgerEntryRepository ledgerEntryRepository;
@@ -144,7 +148,7 @@ public class TransferService {
       return otpDemoExpose ? response.withDemoOtpCode(code) : response;
     }
 
-    executeTransfer(transaction, from, to);
+    executeTransfer(transaction, from, to, CUSTOMER, String.valueOf(requestingCustomerId));
     return toResponse(transaction, from.getCurrentBalanceCache());
   }
 
@@ -169,7 +173,9 @@ public class TransferService {
     Account from = accounts.from();
 
     from.release(transaction.getAmount());
-    executeTransfer(transaction, from, accounts.to());
+    // 인증번호를 넣은 사람이 보내는 계좌의 주인인지는 OtpVerificationService가 먼저 확인했다.
+    executeTransfer(
+        transaction, from, accounts.to(), CUSTOMER, String.valueOf(from.getCustomerId()));
     return toResponse(transaction, from.getCurrentBalanceCache());
   }
 
@@ -204,7 +210,7 @@ public class TransferService {
                 amount,
                 transactionKey,
                 memo));
-    executeTransfer(transaction, from, accounts.to());
+    executeTransfer(transaction, from, accounts.to(), SYSTEM, null);
     return ScheduledExecution.succeeded(transaction.getTransactionId());
   }
 
@@ -221,7 +227,8 @@ public class TransferService {
     return new LockedAccounts(lockSender(fromAccountId, forUpdate), to);
   }
 
-  private void executeTransfer(Transaction transaction, Account from, Account to) {
+  private void executeTransfer(
+      Transaction transaction, Account from, Account to, String actorType, String actorId) {
     BigDecimal amount = transaction.getAmount();
     OffsetDateTime occurredAt = OffsetDateTime.now();
     from.debit(amount);
@@ -244,6 +251,8 @@ public class TransferService {
             from.getAccountId(),
             to.getAccountId(),
             amount,
+            actorType,
+            actorId,
             occurredAt));
   }
 

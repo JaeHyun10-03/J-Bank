@@ -4,6 +4,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountException;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.common.event.AuditEvent;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.ledger.domain.EntryType;
 import com.jbank.ledger.domain.LedgerEntry;
@@ -15,10 +16,12 @@ import com.jbank.transfer.domain.TransactionType;
 import com.jbank.transfer.repository.TransactionRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.item.Chunk;
 import org.springframework.batch.item.ItemWriter;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,16 +38,19 @@ public class MaturedContractInterestItemWriter implements ItemWriter<MaturedCont
   private final TransactionRepository transactionRepository;
   private final LedgerEntryRepository ledgerEntryRepository;
   private final ProductContractRepository productContractRepository;
+  private final ApplicationEventPublisher eventPublisher;
 
   public MaturedContractInterestItemWriter(
       AccountRepository accountRepository,
       TransactionRepository transactionRepository,
       LedgerEntryRepository ledgerEntryRepository,
-      ProductContractRepository productContractRepository) {
+      ProductContractRepository productContractRepository,
+      ApplicationEventPublisher eventPublisher) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
     this.ledgerEntryRepository = ledgerEntryRepository;
     this.productContractRepository = productContractRepository;
+    this.eventPublisher = eventPublisher;
   }
 
   @Override
@@ -112,5 +118,15 @@ public class MaturedContractInterestItemWriter implements ItemWriter<MaturedCont
             account.getCurrentBalanceCache(),
             occurredAt));
     transaction.complete(occurredAt);
+    eventPublisher.publishEvent(
+        AuditEvent.bySystem(
+            transactionType == TransactionType.INTEREST
+                ? "INTEREST_PAID"
+                : "MATURITY_PRINCIPAL_PAID",
+            "TRANSACTION",
+            transaction.getTransactionId(),
+            Map.of(
+                "accountId", String.valueOf(account.getAccountId()),
+                "amount", amount.toPlainString())));
   }
 }
