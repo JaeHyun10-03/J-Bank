@@ -40,6 +40,10 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
               Map.entry("PATCH /api/v1/admin/operators/{operatorId}/role", MANAGE),
               Map.entry("PATCH /api/v1/admin/operators/{operatorId}/status", MANAGE),
               Map.entry("POST /api/v1/admin/operators/{operatorId}/password-reset", MANAGE),
+              Map.entry("POST /api/v1/admin/customers/search", READ),
+              Map.entry("GET /api/v1/admin/customers/{customerId}", READ),
+              Map.entry("GET /api/v1/admin/accounts/{accountId}", READ),
+              Map.entry("GET /api/v1/admin/accounts/{accountId}/transactions", READ),
               Map.entry("GET /api/v1/admin/audit-logs", READ),
               Map.entry("GET /api/v1/admin/suspicious-transactions", READ),
               Map.entry("PATCH /api/v1/accounts/{accountId}/status", PROCESS)));
