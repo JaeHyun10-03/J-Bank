@@ -36,7 +36,10 @@ final class LogMask {
   // 반복 횟수를 막아 두지 않으면 긴 줄에서 검사 시간이 길이의 제곱으로 늘어난다.
   private static final Pattern INPUT_VALUE =
       Pattern.compile(
-          "(?:(?:invalid input|invalid value|out of range)[^\"\\n]{0,200}|\\bvalue )\"");
+          "(?:(?:invalid input|invalid value|out of range)[^\"\\n]{0,200}|\\bvalue |\\bToken |but found )\"");
+
+  // JSON 오류는 입력한 문서의 일부를 따옴표 없이 적는다.
+  private static final Pattern JSON_INPUT = Pattern.compile("JSON data, line \\d+: ");
 
   // 앞의 갈래(UUID, 시각, 소수점이 붙은 금액)는 그대로 둘 값이다. 먼저 맞춰서 뒤의 갈래가 그 일부를 가리지 않게 한다.
   private static final Pattern NUMBERS_AND_TOKENS =
@@ -86,6 +89,10 @@ final class LogMask {
   private record Masked(String text, boolean open) {}
 
   private static Masked maskLine(String line, boolean database) {
+    Matcher json = JSON_INPUT.matcher(line);
+    if (json.find()) {
+      return new Masked(line.substring(0, json.end()) + MASK, true);
+    }
     Masked detail = maskDetailValue(line);
     Masked input = maskInputValue(detail.text());
     Masked quoted = maskQuoted(input.text(), database);
