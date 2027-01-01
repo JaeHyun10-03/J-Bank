@@ -14,9 +14,11 @@ import com.jbank.common.event.CustomerGradeChangedEvent;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.product.repository.ProductContractRepository;
+import com.jbank.testsupport.Race;
 import com.jbank.transfer.service.TransferService;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -174,6 +176,89 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
     assertThat(entry.eventType()).isEqualTo("CUSTOMER_GRADE_CHANGED");
     assertThat(entry.actorType()).isEqualTo("SYSTEM");
     assertThat(entry.targetId()).isEqualTo(customer.getCustomerId().toString());
+  }
+
+  @Test
+  void 로그인은_성공과_실패와_잠금을_남긴다() throws Exception {
+    String operatorLoginId = saveOperator(customer.getCustomerId());
+    String id = customer.getCustomerId().toString();
+    for (String[] target :
+        List.of(
+            new String[] {"/api/v1/auth/login", customer.getLoginId(), "CUSTOMER"},
+            new String[] {"/api/v1/admin/auth/login", operatorLoginId, "OPERATOR"})) {
+      assertThat(login(target[0], target[1], PASSWORD)).isEqualTo(200);
+      Entry success = onlyNewEntry();
+      assertThat(success.eventType()).isEqualTo("LOGIN_SUCCEEDED");
+      assertThat(success.actorType()).isEqualTo(target[2]);
+      assertThat(success.actorId()).isEqualTo(id);
+      assertThat(success.requestId()).isNotBlank();
+
+      for (int attempt = 0; attempt < 5; attempt++) {
+        assertThat(login(target[0], target[1], "wrong-password-1234")).isEqualTo(401);
+      }
+      assertThat(login(target[0], target[1], PASSWORD)).isEqualTo(423);
+      List<Entry> failures = newEntries();
+      assertThat(failures)
+          .extracting(Entry::eventType)
+          .containsExactly(
+              "LOGIN_FAILED", "LOGIN_FAILED", "LOGIN_FAILED", "LOGIN_FAILED", "LOGIN_LOCKED");
+      assertThat(failures)
+          .allSatisfy(
+              entry -> {
+                assertThat(entry.actorType()).isEqualTo("SYSTEM");
+                assertThat(entry.targetType()).isEqualTo(target[2]);
+                assertThat(entry.targetId()).isEqualTo(id);
+              });
+    }
+  }
+
+  @Test
+  void 동시에_실패해도_다섯_건까지만_남기고_없는_아이디는_남기지_않는다() throws Exception {
+    Race.run(
+        Collections.nCopies(
+            20, () -> login("/api/v1/auth/login", customer.getLoginId(), "wrong-password-1234")));
+    assertThat(newEntries())
+        .hasSize(5)
+        .extracting(Entry::eventType)
+        .containsOnlyOnce("LOGIN_LOCKED");
+
+    assertThat(login("/api/v1/auth/login", "password-typed-here", PASSWORD)).isEqualTo(401);
+    assertThat(login("/api/v1/admin/auth/login", "password-typed-here", PASSWORD)).isEqualTo(401);
+    assertThat(newEntries()).isEmpty();
+  }
+
+  // 로그인이 커넥션을 쥔 채 감사 기록용 커넥션을 기다리면 풀 크기(10)만큼 몰렸을 때 모두 멈춘다.
+  @Test
+  void 커넥션_풀보다_많은_동시_로그인이_모두_끝난다() throws Exception {
+    assertThat(
+            Race.run(
+                Collections.nCopies(
+                    30, () -> login("/api/v1/auth/login", customer.getLoginId(), PASSWORD))))
+        .containsOnly(200);
+    assertThat(newEntries())
+        .hasSize(30)
+        .extracting(Entry::eventType)
+        .containsOnly("LOGIN_SUCCEEDED");
+  }
+
+  @Test
+  void 로그인은_기록하지_못해도_된다() throws Exception {
+    rejectAuditInserts();
+
+    assertThat(login("/api/v1/auth/login", customer.getLoginId(), PASSWORD)).isEqualTo(200);
+    assertThat(login("/api/v1/auth/login", customer.getLoginId(), "wrong-password-1234"))
+        .isEqualTo(401);
+  }
+
+  private int login(String path, String loginId, String password) throws Exception {
+    return mockMvc
+        .perform(
+            post(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("loginId", loginId, "password", password))))
+        .andReturn()
+        .getResponse()
+        .getStatus();
   }
 
   private void changeGrade() {
