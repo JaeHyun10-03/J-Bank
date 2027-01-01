@@ -1,62 +1,8 @@
 {
-  "id": "admin-console",
-  "phase": "done",
+  "id": "admin-logs",
+  "phase": "planning",
   "spec_protocol": 1,
-  "base_head": "2d15f1bcd2567a3e14984ca35e02fd69abaf61a8",
+  "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-01T10:52:57.000084+00:00",
-  "verifier_calls": [
-    {
-      "at": "2027-01-01T06:49:46.001520+00:00",
-      "phase": "planning",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "da359f3ffbb9eef8ed3749185ab486f715720ca9dcca982523b6e0a81dee7c88"
-    },
-    {
-      "at": "2027-01-01T08:37:37.039243+00:00",
-      "phase": "waiting",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "05e9de00c9ba93df4c523871c0bd0edca22020a19e33e83afec265c8512985d5"
-    },
-    {
-      "at": "2027-01-01T09:06:25.883376+00:00",
-      "phase": "waiting",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "e236ba2320c702e64acb83066526890d64f18e8df15b84ec52e7671f1bf38e25"
-    },
-    {
-      "at": "2027-01-01T09:15:44.800189+00:00",
-      "phase": "waiting",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "17d4d58c04181ef052e1517f641540a345b9544a7731116b70d31d7f30e102bb"
-    },
-    {
-      "at": "2027-01-01T10:32:48.894941+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 1,
-      "snapshot": "888c3d58d6adefae901007b60ffb46b4d09fc42b30e08af28d843416b5775886",
-      "plan_snapshot": null
-    },
-    {
-      "at": "2027-01-01T10:50:55.474903+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 2,
-      "snapshot": "0878071f57af4575298df7c00858bc9225441ab73ecd997054a83b14f345c3bd",
-      "plan_snapshot": null
-    }
-  ],
-  "approved_plan_snapshot": "17d4d58c04181ef052e1517f641540a345b9544a7731116b70d31d7f30e102bb",
-  "started": true,
-  "verify_attempts": 2,
-  "review_attempts": 2
+  "updated_at": "2027-01-01T10:53:24.176258+00:00"
 }

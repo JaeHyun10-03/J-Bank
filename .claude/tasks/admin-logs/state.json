@@ -1,0 +1,8 @@
+{
+  "id": "admin-logs",
+  "phase": "planning",
+  "spec_protocol": 1,
+  "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
+  "base_status": "",
+  "updated_at": "2027-01-01T10:53:24.176258+00:00"
+}
