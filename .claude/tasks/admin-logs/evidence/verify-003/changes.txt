@@ -1,0 +1,257 @@
+# 작업 시작 HEAD
+9948a0f6033e7235195b4ec0967e60964f2a59c3
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+M	apps/frontend/README.md
+A	apps/frontend/__tests__/admin-logs.test.tsx
+M	apps/frontend/__tests__/admin-shell.test.tsx
+M	apps/frontend/__tests__/signup.test.tsx
+M	apps/frontend/__tests__/transfer.test.tsx
+M	apps/frontend/app/admin/(console)/audit-logs/page.tsx
+A	apps/frontend/app/admin/(console)/batch/page.tsx
+A	apps/frontend/app/admin/(console)/batch/reconciliations/[reconciliationId]/page.tsx
+A	apps/frontend/app/admin/(console)/ctr-reports/page.tsx
+M	apps/frontend/app/admin/(console)/page.tsx
+A	apps/frontend/app/admin/(console)/server-logs/page.tsx
+M	apps/frontend/app/admin/(console)/suspicious/page.tsx
+M	apps/frontend/components/admin/admin-shell.tsx
+M	apps/frontend/components/admin/parts.tsx
+A	apps/frontend/e2e/admin-logs.spec.ts
+M	apps/frontend/e2e/admin.spec.ts
+M	apps/frontend/e2e/helpers.ts
+M	apps/frontend/lib/admin/errors.ts
+M	apps/frontend/lib/admin/format.ts
+M	apps/frontend/lib/admin/labels.ts
+M	apps/frontend/lib/admin/queries.ts
+M	apps/frontend/lib/domain-error-map.ts
+M	apps/frontend/types/api.ts
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminBatchController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminCtrReportController.java
+M	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminSummaryController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/ServerLogController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminBatchExecution.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminBatchJob.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminCtrReport.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminReconciliation.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminReconciliationDetail.java
+M	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminSummary.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/BatchJobName.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/BatchRunStatus.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/ReconciliationState.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/ServerLogLevel.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/ServerLogLine.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/ServerLogSearchRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/ServerLogSource.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/log/LogCursor.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/log/LogLineParser.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/log/LogMask.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/log/LokiClient.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/log/LokiQuery.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/log/RawLogLine.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/log/ServerLogService.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/repository/AdminBatchRepository.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/repository/AdminCtrReportRepository.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminBatchService.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminCtrReportService.java
+M	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminSummaryService.java
+M	apps/jbank-api/src/main/java/com/jbank/admin/service/DemoView.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/DemoRequestLimitFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/OperatorSecurityConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/DemoOperatorService.java
+A	apps/jbank-api/src/main/java/com/jbank/batch/BankDay.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/ctr/CtrDetectionTasklet.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/interest/InterestMaturityJobConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/reconciliation/LedgerReconciliationJobConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/reconciliation/LedgerReconciliationTasklet.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/service/PhoneVerificationService.java
+M	apps/jbank-api/src/main/java/com/jbank/global/config/JacksonConfig.java
+A	apps/jbank-api/src/main/java/com/jbank/global/config/JsonOnlyBodyConfig.java
+A	apps/jbank-api/src/main/java/com/jbank/global/config/ValueFreeJsonMessageConverter.java
+A	apps/jbank-api/src/main/java/com/jbank/global/config/ValueFreeValidationConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/global/exception/ErrorCode.java
+M	apps/jbank-api/src/main/java/com/jbank/global/exception/GlobalExceptionHandler.java
+A	apps/jbank-api/src/main/java/com/jbank/global/exception/UnexpectedErrorLog.java
+M	apps/jbank-api/src/main/java/com/jbank/global/filter/RequestTraceIdFilter.java
+A	apps/jbank-api/src/main/java/com/jbank/global/filter/UnexpectedErrorFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/ledger/repository/LedgerEntryRepository.java
+A	apps/jbank-api/src/main/java/com/jbank/support/reconciliation/domain/AccountMismatch.java
+A	apps/jbank-api/src/main/java/com/jbank/support/reconciliation/domain/ReconciliationRun.java
+A	apps/jbank-api/src/main/java/com/jbank/support/reconciliation/repository/ReconciliationRunRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/RecipientLookupLimit.java
+M	apps/jbank-api/src/main/resources/application.yml
+A	apps/jbank-api/src/main/resources/db/migration/V30__create_reconciliation_runs.sql
+A	apps/jbank-api/src/main/resources/db/migration/V31__index_ctr_report_date.sql
+M	apps/jbank-api/src/test/java/com/jbank/account/controller/CustomerAccountControllerTest.java
+A	apps/jbank-api/src/test/java/com/jbank/admin/log/LogMaskTest.java
+A	apps/jbank-api/src/test/java/com/jbank/admin/log/LokiClientTest.java
+M	apps/jbank-api/src/test/java/com/jbank/batch/reconciliation/LedgerReconciliationTaskletTest.java
+A	apps/jbank-api/src/test/java/com/jbank/global/config/ValueFreeJsonMessageConverterTest.java
+M	apps/jbank-api/src/test/java/com/jbank/global/exception/GlobalExceptionHandlerTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AdminBatchIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AdminCtrReportIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AdminMigrationIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AdminQueryPlanIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/CtrDetectionJobIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/DemoOperatorIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/FilterErrorIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/InterestMaturityJobIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/LedgerReconciliationJobIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/MalformedRequestIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/OperatorAccessMatrixIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/PhoneVerificationIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ProductionWebLogLevel.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/RecipientLookupIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/RedisOutageIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/RequestLogIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/ScheduledTransferApiIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ServerLogFailureIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ServerLogIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/UnexpectedErrorLogIntegrationTest.java
+M	contracts/openapi/openapi.yaml
+M	docs/02_J-Bank_ERD.md
+M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+M	"docs/04_J-Bank_\355\231\224\353\251\264\355\224\214\353\241\234\354\232\260\354\260\250\355\212\270.md"
+M	"docs/06_J-Bank_\354\235\270\355\224\204\353\235\274\354\225\204\355\202\244\355\205\215\354\262\230.md"
+M	"docs/07_J-Bank_\352\265\254\355\230\204\352\263\204\355\232\215.md"
+M	"docs/10_J-Bank_\355\217\264\353\215\224\352\265\254\354\241\260.md"
+M	"docs/11_J-Bank_\354\225\214\353\240\244\354\247\204\355\225\234\352\263\204\354\231\200\352\260\234\354\204\240\352\263\274\354\240\234.md"
+M	docs/adr/0012-async-credit.md
+A	docs/adr/0020-operator-logs-and-batch-status.md
+M	"docs/devlog/2026-12-24_\352\263\204\354\242\214\353\252\251\353\241\235\354\210\234\354\204\234\352\263\240\354\240\225.md"
+A	"docs/devlog/2026-12-24_\355\230\225\354\213\235\354\230\244\353\245\230\354\232\224\354\262\255400.md"
+A	"docs/devlog/2027-01-01_\354\226\264\353\223\234\353\257\274\353\241\234\352\267\270\354\231\200\353\260\260\354\271\230\355\230\204\355\231\251.md"
+M	docs/devlog/README.md
+M	docs/runbook/admin.md
+M	infra/compose/docker-compose.prod.yml
+M	infra/compose/docker-compose.yml
+M	infra/compose/observability/alloy.alloy
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ apps/frontend/README.md                            |  15 +
+ apps/frontend/__tests__/admin-logs.test.tsx        | 275 +++++++++++
+ apps/frontend/__tests__/admin-shell.test.tsx       |   8 +-
+ apps/frontend/__tests__/signup.test.tsx            |   4 +-
+ apps/frontend/__tests__/transfer.test.tsx          |   8 +-
+ .../app/admin/(console)/audit-logs/page.tsx        |  30 +-
+ apps/frontend/app/admin/(console)/batch/page.tsx   | 170 +++++++
+ .../reconciliations/[reconciliationId]/page.tsx    |  85 ++++
+ .../app/admin/(console)/ctr-reports/page.tsx       | 118 +++++
+ apps/frontend/app/admin/(console)/page.tsx         |  72 ++-
+ .../app/admin/(console)/server-logs/page.tsx       | 257 +++++++++++
+ .../app/admin/(console)/suspicious/page.tsx        |   2 +-
+ apps/frontend/components/admin/admin-shell.tsx     |   3 +
+ apps/frontend/components/admin/parts.tsx           |  20 +-
+ apps/frontend/e2e/admin-logs.spec.ts               | 152 +++++++
+ apps/frontend/e2e/admin.spec.ts                    |   2 +
+ apps/frontend/e2e/helpers.ts                       |  22 +-
+ apps/frontend/lib/admin/errors.ts                  |   4 +-
+ apps/frontend/lib/admin/format.ts                  |  26 ++
+ apps/frontend/lib/admin/labels.ts                  |  38 ++
+ apps/frontend/lib/admin/queries.ts                 |   4 +-
+ apps/frontend/lib/domain-error-map.ts              |   4 +-
+ apps/frontend/types/api.ts                         | 457 ++++++++++++++++++-
+ .../admin/controller/AdminBatchController.java     |  76 ++++
+ .../admin/controller/AdminCtrReportController.java |  49 ++
+ .../admin/controller/AdminSummaryController.java   |   6 +-
+ .../admin/controller/ServerLogController.java      |  45 ++
+ .../com/jbank/admin/dto/AdminBatchExecution.java   |  14 +
+ .../java/com/jbank/admin/dto/AdminBatchJob.java    |  11 +
+ .../java/com/jbank/admin/dto/AdminCtrReport.java   |  25 +
+ .../com/jbank/admin/dto/AdminReconciliation.java   |  34 ++
+ .../jbank/admin/dto/AdminReconciliationDetail.java |  25 +
+ .../java/com/jbank/admin/dto/AdminSummary.java     |  10 +-
+ .../java/com/jbank/admin/dto/BatchJobName.java     |  29 ++
+ .../java/com/jbank/admin/dto/BatchRunStatus.java   |  19 +
+ .../com/jbank/admin/dto/ReconciliationState.java   |   8 +
+ .../java/com/jbank/admin/dto/ServerLogLevel.java   |   9 +
+ .../java/com/jbank/admin/dto/ServerLogLine.java    |  16 +
+ .../jbank/admin/dto/ServerLogSearchRequest.java    |  37 ++
+ .../java/com/jbank/admin/dto/ServerLogSource.java  |  13 +
+ .../main/java/com/jbank/admin/log/LogCursor.java   |  52 +++
+ .../java/com/jbank/admin/log/LogLineParser.java    | 121 +++++
+ .../src/main/java/com/jbank/admin/log/LogMask.java | 174 +++++++
+ .../main/java/com/jbank/admin/log/LokiClient.java  | 150 ++++++
+ .../main/java/com/jbank/admin/log/LokiQuery.java   |  76 ++++
+ .../main/java/com/jbank/admin/log/RawLogLine.java  |   8 +
+ .../java/com/jbank/admin/log/ServerLogService.java | 175 +++++++
+ .../admin/repository/AdminBatchRepository.java     | 157 +++++++
+ .../admin/repository/AdminCtrReportRepository.java |  32 ++
+ .../com/jbank/admin/service/AdminBatchService.java | 101 +++++
+ .../jbank/admin/service/AdminCtrReportService.java |  71 +++
+ .../jbank/admin/service/AdminSummaryService.java   |  11 +-
+ .../java/com/jbank/admin/service/DemoView.java     |  14 +
+ .../jbank/auth/config/DemoRequestLimitFilter.java  |   4 +-
+ .../jbank/auth/config/OperatorSecurityConfig.java  |   8 +
+ .../jbank/auth/service/DemoOperatorService.java    |   2 +-
+ .../src/main/java/com/jbank/batch/BankDay.java     |  18 +
+ .../com/jbank/batch/ctr/CtrDetectionTasklet.java   |   6 +-
+ .../batch/interest/InterestMaturityJobConfig.java  |   8 +-
+ .../LedgerReconciliationJobConfig.java             |  12 +-
+ .../LedgerReconciliationTasklet.java               |  75 +--
+ .../customer/service/PhoneVerificationService.java |   2 +-
+ .../com/jbank/global/config/JacksonConfig.java     |   8 +
+ .../jbank/global/config/JsonOnlyBodyConfig.java    |  20 +
+ .../config/ValueFreeJsonMessageConverter.java      |  77 ++++
+ .../global/config/ValueFreeValidationConfig.java   |  37 ++
+ .../java/com/jbank/global/exception/ErrorCode.java |   6 +-
+ .../global/exception/GlobalExceptionHandler.java   |  50 +-
+ .../jbank/global/exception/UnexpectedErrorLog.java |  90 ++++
+ .../jbank/global/filter/RequestTraceIdFilter.java  |  55 +++
+ .../jbank/global/filter/UnexpectedErrorFilter.java |  57 +++
+ .../ledger/repository/LedgerEntryRepository.java   |   9 +-
+ .../reconciliation/domain/AccountMismatch.java     |  14 +
+ .../reconciliation/domain/ReconciliationRun.java   | 135 ++++++
+ .../repository/ReconciliationRunRepository.java    |  14 +
+ .../transfer/service/RecipientLookupLimit.java     |   2 +-
+ apps/jbank-api/src/main/resources/application.yml  |  12 +
+ .../migration/V30__create_reconciliation_runs.sql  |  23 +
+ .../db/migration/V31__index_ctr_report_date.sql    |   3 +
+ .../controller/CustomerAccountControllerTest.java  |   1 +
+ .../test/java/com/jbank/admin/log/LogMaskTest.java | 186 ++++++++
+ .../java/com/jbank/admin/log/LokiClientTest.java   |  37 ++
+ .../LedgerReconciliationTaskletTest.java           |  13 +-
+ .../config/ValueFreeJsonMessageConverterTest.java  |  92 ++++
+ .../exception/GlobalExceptionHandlerTest.java      |  24 +
+ .../integration/AdminBatchIntegrationTest.java     | 284 ++++++++++++
+ .../integration/AdminCtrReportIntegrationTest.java | 126 ++++++
+ .../integration/AdminMigrationIntegrationTest.java |  51 +++
+ .../integration/AdminQueryPlanIntegrationTest.java |  12 +-
+ .../CtrDetectionJobIntegrationTest.java            |  40 ++
+ .../integration/DemoOperatorIntegrationTest.java   |  11 +-
+ .../integration/FilterErrorIntegrationTest.java    | 155 +++++++
+ .../InterestMaturityJobIntegrationTest.java        |  44 ++
+ .../LedgerReconciliationJobIntegrationTest.java    | 178 +++++++-
+ .../MalformedRequestIntegrationTest.java           | 349 ++++++++++++++
+ .../OperatorAccessMatrixIntegrationTest.java       |  10 +-
+ .../PhoneVerificationIntegrationTest.java          |   4 +-
+ .../jbank/integration/ProductionWebLogLevel.java   |  32 ++
+ .../RecipientLookupIntegrationTest.java            |   2 +-
+ .../integration/RedisOutageIntegrationTest.java    |   2 +-
+ .../integration/RequestLogIntegrationTest.java     | 162 +++++++
+ .../ScheduledTransferApiIntegrationTest.java       |   4 +-
+ .../ServerLogFailureIntegrationTest.java           | 200 ++++++++
+ .../integration/ServerLogIntegrationTest.java      | 461 +++++++++++++++++++
+ .../UnexpectedErrorLogIntegrationTest.java         | 120 +++++
+ contracts/openapi/openapi.yaml                     | 503 ++++++++++++++++++++-
+ docs/02_J-Bank_ERD.md                              |  18 +-
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |  55 ++-
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |  12 +-
+ ...225\204\355\202\244\355\205\215\354\262\230.md" |   2 +-
+ ...265\254\355\230\204\352\263\204\355\232\215.md" |   2 +-
+ ...217\264\353\215\224\352\265\254\354\241\260.md" |   3 +-
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |  31 ++
+ docs/adr/0012-async-credit.md                      |   2 +-
+ docs/adr/0020-operator-logs-and-batch-status.md    |  67 +++
+ ...210\234\354\204\234\352\263\240\354\240\225.md" |   1 +
+ ...\244\353\245\230\354\232\224\354\262\255400.md" |  32 ++
+ ...260\260\354\271\230\355\230\204\355\231\251.md" |  37 ++
+ docs/devlog/README.md                              |   2 +
+ docs/runbook/admin.md                              |  36 +-
+ infra/compose/docker-compose.prod.yml              |   2 +
+ infra/compose/docker-compose.yml                   |   2 +
+ infra/compose/observability/alloy.alloy            |   2 +
+ 123 files changed, 7350 insertions(+), 150 deletions(-)
+
