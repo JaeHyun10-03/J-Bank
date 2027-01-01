@@ -1,0 +1,245 @@
+package com.jbank.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.jbank.account.domain.Account;
+import com.jbank.batch.interest.MaturedContractInterest;
+import com.jbank.batch.interest.MaturedContractInterestItemWriter;
+import com.jbank.customer.domain.Customer;
+import com.jbank.customer.domain.KycGrade;
+import com.jbank.product.repository.ProductContractRepository;
+import com.jbank.transfer.service.TransferService;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.batch.item.Chunk;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** 행동마다 감사 기록이 정해진 행위자·대상·요청 번호로 남고, 함께 커밋해야 하는 기록은 실패할 때 업무도 되돌리는지 본다. */
+class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
+
+  record Entry(
+      String eventType,
+      String actorType,
+      String actorId,
+      String targetType,
+      String targetId,
+      String detail,
+      String requestId) {}
+
+  @Autowired private TransferService transferService;
+  @Autowired private MaturedContractInterestItemWriter maturityWriter;
+  @Autowired private ProductContractRepository contractRepository;
+  @Autowired private TransactionTemplate transactionTemplate;
+
+  private Customer customer;
+  private Account account;
+  private Account receiver;
+  private Session session;
+  private long lastLogId;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    customer = saveCustomer(KycGrade.GENERAL);
+    account = saveAccount(customer.getCustomerId(), "100000.00");
+    receiver = saveAccount(customer.getCustomerId(), "0.00");
+    session = loginCustomer(customer);
+    lastLogId =
+        jdbcTemplate.queryForObject("select coalesce(max(log_id), 0) from audit_log", Long.class);
+  }
+
+  @AfterEach
+  void allowAuditInserts() {
+    jdbcTemplate.execute("drop trigger if exists reject_audit on audit_log");
+  }
+
+  @Test
+  void 입금_출금_이체는_고객과_요청_번호를_한_건씩_남긴다() throws Exception {
+    for (String path : List.of("/deposit", "/withdraw")) {
+      String key = UUID.randomUUID().toString();
+      MockHttpServletResponse response = send(cash(path, key), 201);
+      // 같은 키로 다시 보낸 요청은 새로 처리한 것이 아니라 기록하지 않는다.
+      send(cash(path, key), 201);
+
+      assertThat(newEntries())
+          .containsExactly(
+              new Entry(
+                  path.equals("/deposit") ? "DEPOSIT_COMPLETED" : "WITHDRAWAL_COMPLETED",
+                  "CUSTOMER",
+                  customer.getCustomerId().toString(),
+                  "TRANSACTION",
+                  data(response).path("transactionId").asText(),
+                  "{\"amount\": \"1000\", \"accountId\": \"" + account.getAccountId() + "\"}",
+                  response.getHeader("X-Request-Id")));
+    }
+
+    MockHttpServletResponse response = send(transfer(), 201);
+    Entry entry = onlyNewEntry();
+    assertThat(entry.eventType()).isEqualTo("TRANSFER_COMPLETED");
+    assertThat(entry.actorType()).isEqualTo("CUSTOMER");
+    assertThat(entry.actorId()).isEqualTo(customer.getCustomerId().toString());
+    assertThat(entry.targetId()).isEqualTo(data(response).path("transactionId").asText());
+    assertThat(entry.requestId()).isNotBlank().isEqualTo(response.getHeader("X-Request-Id"));
+  }
+
+  @Test
+  void 예약_실행과_만기_지급은_시스템이고_요청_번호가_없다() throws Exception {
+    transactionTemplate.executeWithoutResult(
+        status ->
+            transferService.executeScheduled(
+                account.getAccountId(),
+                receiver.getAccountId(),
+                new BigDecimal("1000"),
+                UUID.randomUUID().toString(),
+                null));
+    assertSystem(onlyNewEntry(), "TRANSFER_COMPLETED");
+
+    payMaturity(saveContract());
+    List<Entry> entries = newEntries();
+    assertThat(entries)
+        .extracting(Entry::eventType)
+        .containsExactly("MATURITY_PRINCIPAL_PAID", "INTEREST_PAID");
+    entries.forEach(entry -> assertSystem(entry, entry.eventType()));
+  }
+
+  @Test
+  void 기록하지_못하면_돈의_이동도_되돌린다() throws Exception {
+    Long contractId = saveContract();
+    rejectAuditInserts();
+    String before = money();
+
+    send(cash("/deposit", UUID.randomUUID().toString()), 500);
+    send(cash("/withdraw", UUID.randomUUID().toString()), 500);
+    send(transfer(), 500);
+    assertThatThrownBy(() -> payMaturity(contractId)).isInstanceOf(RuntimeException.class);
+
+    assertThat(money()).isEqualTo(before);
+    assertThat(newEntries()).isEmpty();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select status from product_contracts where contract_id = ?",
+                String.class,
+                contractId))
+        .isEqualTo("ACTIVE");
+  }
+
+  private void assertSystem(Entry entry, String eventType) {
+    assertThat(entry.eventType()).isEqualTo(eventType);
+    assertThat(entry.actorType()).isEqualTo("SYSTEM");
+    assertThat(entry.actorId()).isNull();
+    assertThat(entry.requestId()).isNull();
+  }
+
+  private Long saveContract() {
+    String code = "AUDIT-" + UUID.randomUUID().toString().substring(0, 8);
+    jdbcTemplate.update(
+        "insert into products (product_code, product_name, interest_rate, min_subscription_amount, contract_period_months)"
+            + " values (?, '감사 기록 검증용', 0.0300, 1000, 12)",
+        code);
+    return jdbcTemplate.queryForObject(
+        "insert into product_contracts (customer_id, product_code, account_id, subscription_amount,"
+            + " subscribed_at, maturity_at, status) values (?, ?, ?, 10000, now() - interval '1 year',"
+            + " now(), 'ACTIVE') returning contract_id",
+        Long.class,
+        customer.getCustomerId(),
+        code,
+        account.getAccountId());
+  }
+
+  private void payMaturity(Long contractId) {
+    transactionTemplate.executeWithoutResult(
+        status ->
+            maturityWriter.write(
+                Chunk.of(
+                    new MaturedContractInterest(
+                        contractRepository.findById(contractId).orElseThrow(),
+                        new BigDecimal("300")))));
+  }
+
+  /** DB가 감사 기록을 거절하게 만든다. 저장 코드를 바꿔치기하지 않아 실제 실패와 같은 경로를 지난다. */
+  private void rejectAuditInserts() {
+    jdbcTemplate.execute(
+        "create or replace function reject_audit() returns trigger language plpgsql as"
+            + " $$ begin raise exception '감사 기록 거절'; end $$");
+    jdbcTemplate.execute(
+        "create trigger reject_audit before insert on audit_log for each row execute function reject_audit()");
+  }
+
+  /** 거래 수, 원장 수, 두 계좌의 잔액과 묶인 금액. */
+  private String money() {
+    return jdbcTemplate.queryForObject(
+        "select (select count(*) from transactions) || '/' || (select count(*) from ledger_entries)"
+            + " || '/' || (select string_agg(current_balance_cache || ':' || hold_amount, ',' order by account_id)"
+            + " from accounts where account_id in (?, ?))",
+        String.class,
+        account.getAccountId(),
+        receiver.getAccountId());
+  }
+
+  private Entry onlyNewEntry() {
+    List<Entry> entries = newEntries();
+    assertThat(entries).hasSize(1);
+    return entries.getFirst();
+  }
+
+  /** 마지막으로 확인한 뒤에 생긴 기록. */
+  private List<Entry> newEntries() {
+    long from = lastLogId;
+    lastLogId =
+        jdbcTemplate.queryForObject("select coalesce(max(log_id), 0) from audit_log", Long.class);
+    return jdbcTemplate.query(
+        "select * from audit_log where log_id > ? order by log_id",
+        (rs, row) ->
+            new Entry(
+                rs.getString("event_type"),
+                rs.getString("actor_type"),
+                rs.getString("actor_id"),
+                rs.getString("target_type"),
+                rs.getString("target_id"),
+                rs.getString("detail"),
+                rs.getString("request_id")),
+        from);
+  }
+
+  private MockHttpServletRequestBuilder cash(String path, String key) throws Exception {
+    return post("/api/v1/accounts/" + account.getAccountId() + path)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(json(Map.of("amount", "1000", "channel", "ATM")))
+        .header("Idempotency-Key", key);
+  }
+
+  private MockHttpServletRequestBuilder transfer() throws Exception {
+    return post("/api/v1/transfers")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(
+            json(
+                Map.of(
+                    "fromAccountNumber", account.getAccountNumber(),
+                    "toAccountNumber", receiver.getAccountNumber(),
+                    "amount", "1000")))
+        .header("Idempotency-Key", UUID.randomUUID().toString());
+  }
+
+  private MockHttpServletResponse send(MockHttpServletRequestBuilder request, int status)
+      throws Exception {
+    MockHttpServletResponse response =
+        mockMvc.perform(withSession(request, session)).andReturn().getResponse();
+    assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
+    return response;
+  }
+
+  private JsonNode data(MockHttpServletResponse response) throws Exception {
+    return objectMapper.readTree(response.getContentAsString()).path("data");
+  }
+}
