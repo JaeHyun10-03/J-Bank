@@ -1,0 +1,190 @@
+package com.jbank.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jbank.auth.domain.OperatorRole;
+import com.jbank.customer.domain.KycGrade;
+import jakarta.servlet.http.Cookie;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/** 역할 × 경로 표(REQ-01). 서버에 등록된 경로를 직접 읽어 비교하므로, 새 운영자 경로를 표에 적지 않으면 실패한다. */
+class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
+
+  // 표의 글자: V 조회, P 처리, A 관리자, C 비밀번호를 바꿔야 하는 운영자
+  private static final String EVERYONE = "VPAC";
+  private static final String READ = "VPA";
+  private static final String PROCESS = "PA";
+
+  private static final Map<String, String> EXPECTED =
+      new TreeMap<>(
+          Map.ofEntries(
+              Map.entry("GET /api/v1/admin/me", EVERYONE),
+              Map.entry("POST /api/v1/admin/auth/logout", EVERYONE),
+              Map.entry("GET /api/v1/admin/audit-logs", READ),
+              Map.entry("GET /api/v1/admin/suspicious-transactions", READ),
+              Map.entry("PATCH /api/v1/accounts/{accountId}/status", PROCESS)));
+
+  /** 로그인하지 않고 쓰는 경로. */
+  private static final Set<String> PUBLIC = Set.of("POST /api/v1/admin/auth/login");
+
+  @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
+
+  @Test
+  void 등록된_운영자_경로가_모두_표에_있다() {
+    Set<String> registered =
+        requestMappingHandlerMapping.getHandlerMethods().keySet().stream()
+            .flatMap(
+                info ->
+                    info.getPatternValues().stream()
+                        .flatMap(
+                            pattern ->
+                                info.getMethodsCondition().getMethods().stream()
+                                    .map(method -> method + " " + pattern)))
+            .filter(
+                route ->
+                    route.contains(" /api/v1/admin")
+                        || route.equals("PATCH /api/v1/accounts/{accountId}/status"))
+            .filter(route -> !PUBLIC.contains(route))
+            .collect(Collectors.toCollection(TreeSet::new));
+
+    assertThat(registered).isEqualTo(EXPECTED.keySet());
+  }
+
+  @Test
+  void 역할마다_표대로_허용하고_거절한_요청은_아무것도_바꾸지_않는다() throws Exception {
+    // 고객 쿠키만 있는 요청과 섞이지 않게 먼저 만든다.
+    Session customer = loginCustomer(saveCustomer(KycGrade.GENERAL));
+    Map<Character, Session> sessions = new LinkedHashMap<>();
+    sessions.put('V', operator(OperatorRole.VIEWER));
+    sessions.put('P', operator(OperatorRole.PROCESSOR));
+    sessions.put('A', operator(OperatorRole.ADMIN));
+    sessions.put('C', operator(OperatorRole.ADMIN, true));
+
+    for (Map.Entry<String, String> row : EXPECTED.entrySet()) {
+      String route = row.getKey();
+      if (route.endsWith("/auth/logout")) {
+        continue; // 로그아웃하면 다음 칸을 볼 수 없어 아래에서 따로 본다.
+      }
+      String before = snapshot();
+      assertThat(outcome(mockMvc.perform(request(route)).andReturn().getResponse()))
+          .as(route + " 미인증")
+          .isEqualTo("401 COMMON_002_UNAUTHORIZED");
+      assertThat(
+              outcome(
+                  mockMvc
+                      .perform(request(route).cookie(customer.token(), customer.csrf()))
+                      .andReturn()
+                      .getResponse()))
+          .as(route + " 고객")
+          .isEqualTo("403 COMMON_003_FORBIDDEN");
+      for (Map.Entry<Character, Session> session : sessions.entrySet()) {
+        char role = session.getKey();
+        boolean allowed = row.getValue().indexOf(role) >= 0;
+        if (!allowed) {
+          // CSRF 값이 없어도 역할을 먼저 판정한다.
+          Cookie token = session.getValue().token();
+          for (MockHttpServletRequestBuilder denied :
+              List.of(
+                  request(route).cookie(token), withSession(request(route), session.getValue()))) {
+            assertThat(outcome(mockMvc.perform(denied).andReturn().getResponse()))
+                .as(route + " " + role)
+                .isEqualTo(
+                    role == 'C'
+                        ? "403 AUTH_007_PASSWORD_CHANGE_REQUIRED"
+                        : "403 COMMON_003_FORBIDDEN");
+          }
+        }
+      }
+      assertThat(snapshot()).as(route).isEqualTo(before);
+
+      for (Map.Entry<Character, Session> session : sessions.entrySet()) {
+        if (row.getValue().indexOf(session.getKey()) >= 0) {
+          // 없는 번호와 빈 본문이라 400·404일 수 있다. 권한에서 막히지 않는 것만 본다.
+          assertThat(call(session.getValue(), request(route)).getStatus())
+              .as(route + " " + session.getKey())
+              .isNotIn(401, 403);
+          if (!route.startsWith("GET")) {
+            assertThat(
+                    outcome(
+                        mockMvc
+                            .perform(request(route).cookie(session.getValue().token()))
+                            .andReturn()
+                            .getResponse()))
+                .as(route + " " + session.getKey() + " 위조 방지 토큰 없음")
+                .isEqualTo("403 COMMON_007_CSRF_TOKEN_INVALID");
+          }
+        }
+      }
+    }
+
+    for (Session session : sessions.values()) {
+      assertThat(outcome(session, request("POST /api/v1/admin/auth/logout"))).isEqualTo("204");
+      assertThat(outcome(session, request("GET /api/v1/admin/me")))
+          .isEqualTo("401 COMMON_002_UNAUTHORIZED");
+    }
+  }
+
+  @Test
+  void 표에_없는_경로는_관리자에게도_열지_않는다() throws Exception {
+    Session admin = operator(OperatorRole.ADMIN);
+    for (String route :
+        List.of(
+            "GET /api/v1/admin/unknown",
+            "DELETE /api/v1/admin/audit-logs",
+            "POST /api/v1/admin/me")) {
+      assertThat(outcome(admin, request(route))).as(route).isEqualTo("403 COMMON_003_FORBIDDEN");
+    }
+  }
+
+  @Test
+  void 역할_변경과_사용_중지는_이미_준_토큰의_다음_요청부터_적용된다() throws Exception {
+    Session operator = operator(OperatorRole.PROCESSOR);
+    String suspend = "PATCH /api/v1/accounts/{accountId}/status";
+    assertThat(call(operator, request(suspend)).getStatus()).isNotIn(401, 403);
+
+    jdbcTemplate.update(
+        "update operators set role = 'VIEWER' where operator_id = ?", operator.id());
+    assertThat(outcome(operator, request(suspend))).isEqualTo("403 COMMON_003_FORBIDDEN");
+    assertThat(ok(operator, request("GET /api/v1/admin/me")).path("role").asText())
+        .isEqualTo("VIEWER");
+
+    jdbcTemplate.update(
+        "update operators set status = 'DISABLED' where operator_id = ?", operator.id());
+    assertThat(outcome(operator, request("GET /api/v1/admin/me")))
+        .isEqualTo("401 COMMON_002_UNAUTHORIZED");
+  }
+
+  private static MockHttpServletRequestBuilder request(String route) {
+    String[] parts = route.split(" ");
+    String path = parts[1].replaceAll("\\{[^}]+}", "0");
+    return MockMvcRequestBuilders.request(HttpMethod.valueOf(parts[0]), path)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{}");
+  }
+
+  /** 운영자 요청이 바꿀 수 있는 모든 표의 내용 해시. */
+  private String snapshot() {
+    return List.of("accounts", "audit_log", "operators", "suspicious_transactions").stream()
+        .map(
+            table ->
+                jdbcTemplate.queryForObject(
+                    "select count(*) || ':' || coalesce(md5(string_agg(t::text, '|' order by t::text)), '') from "
+                        + table
+                        + " t",
+                    String.class))
+        .collect(Collectors.joining(","));
+  }
+}
