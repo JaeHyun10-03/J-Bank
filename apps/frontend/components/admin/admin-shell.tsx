@@ -21,6 +21,7 @@ const MENU: { href: string; name: string; hiddenFor?: Role[] }[] = [
   { href: "/admin/ctr-reports", name: "고액현금거래" },
   { href: "/admin/batch", name: "배치 현황" },
   { href: "/admin/audit-logs", name: "감사로그" },
+  { href: "/admin/server-logs", name: "서버 로그", hiddenFor: ["DEMO"] },
   { href: "/admin/operators", name: "운영자", hiddenFor: ["VIEWER", "PROCESSOR", "DEMO"] },
   { href: "/admin/password", name: "내 비밀번호", hiddenFor: ["DEMO"] },
 ];

@@ -8,10 +8,11 @@ import {
   DataTable,
   PageTitle,
   QueryView,
+  TextLink,
 } from "@/components/admin/parts";
 import { PeriodFields } from "@/components/admin/period-fields";
 import { SelectField, TextField } from "@/components/text-field";
-import { daysBetween, endOfDay, kst, kstDate, startOfDay, won } from "@/lib/admin/format";
+import { daysBetween, endOfDay, kst, kstDate, startOfDay, toKstInput, won } from "@/lib/admin/format";
 import { ACTOR, AUDIT_EVENT, AUDIT_TARGET, auditDetail, label } from "@/lib/admin/labels";
 import { useOperator } from "@/lib/admin/operator";
 import { getData, useCursorList } from "@/lib/admin/queries";
@@ -22,6 +23,7 @@ type Log = components["schemas"]["AuditLogResponse"];
 type Page = components["schemas"]["CursorPageAuditLogResponse"];
 
 const MAX_DAYS = 92;
+const LOG_RANGE_MS = 5 * 60 * 1000;
 const FIELDS = ["eventType", "actorType", "actorId", "targetType", "targetId", "requestId"] as const;
 type Field = (typeof FIELDS)[number];
 type Filter = Record<Field | "from" | "to", string>;
@@ -31,6 +33,7 @@ const TARGET_LIST: Record<string, string> = {
   SUSPICIOUS_TRANSACTIONS: "이상거래",
   RELEASE_REQUESTS: "해제 요청",
   CTR_REPORTS: "고액현금거래",
+  SERVER_LOG: "서버 로그",
 };
 
 function periodError(from: string, to: string): string | null {
@@ -176,9 +179,14 @@ export default function AdminAuditLogsPage() {
                         { title: "상세", cell: (row: Log) => <LogDetail log={row} /> },
                         {
                           title: "요청 번호",
-                          cell: (row: Log) => (
-                            <span className="text-sm [overflow-wrap:anywhere]">{row.requestId ?? "-"}</span>
-                          ),
+                          cell: (row: Log) =>
+                            row.requestId ? (
+                              <span className="text-sm">
+                                <TextLink href={serverLogPath(row)}>{row.requestId}</TextLink>
+                              </span>
+                            ) : (
+                              "-"
+                            ),
                         },
                       ]),
                 ]}
@@ -189,6 +197,17 @@ export default function AdminAuditLogsPage() {
       )}
     </>
   );
+}
+
+/** 그 요청이 남긴 서버 로그. 기록 시각과 로그 시각은 조금 다를 수 있어 앞뒤 5분을 본다. */
+function serverLogPath(log: Log) {
+  const at = Date.parse(log.occurredAt!);
+  const params = new URLSearchParams({
+    requestId: log.requestId!,
+    from: toKstInput(at - LOG_RANGE_MS),
+    to: toKstInput(at + LOG_RANGE_MS),
+  });
+  return `/admin/server-logs?${params}`;
 }
 
 /** 사건마다 담는 값이 다르다. 이름을 모르는 값도 그대로 보인다. */

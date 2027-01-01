@@ -6,12 +6,38 @@ const TIME = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "short",
   timeStyle: "medium",
 });
+const TIME_MILLIS = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  fractionalSecondDigits: 3,
+});
 const DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "2026-12-29 14:03:05" */
 export function kst(value: string | null | undefined): string {
   return value ? TIME.format(new Date(value)) : "-";
+}
+
+/** "2026-12-29 14:03:05,123". 로그는 한 요청 안의 순서를 알아야 한다. */
+export function kstMillis(value: string | null | undefined): string {
+  return value ? TIME_MILLIS.format(new Date(value)) : "-";
+}
+
+/** 날짜·시각 입력칸(datetime-local)에 넣는 값. KST다. */
+export function toKstInput(time: number): string {
+  return TIME.format(new Date(time)).replace(" ", "T");
+}
+
+/** 날짜·시각 입력칸의 값을 서버에 보낼 시각으로 바꾼다. 비어 있거나 시각이 아니면 undefined. */
+export function fromKstInput(value: string): string | undefined {
+  const time = `${value}${value.length === 16 ? ":00" : ""}+09:00`;
+  return Number.isNaN(Date.parse(time)) ? undefined : time;
 }
 
 /** 서버는 금액을 정밀도를 지키려고 문자열로 준다. */

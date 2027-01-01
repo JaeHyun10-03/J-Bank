@@ -90,6 +90,21 @@ export const CTR_STATUS: Record<string, string> = {
   LOGGED: "기록함(보내지 않음)",
 };
 
+export const LOG_SOURCE: Record<string, string> = {
+  SERVER: "서버",
+  REQUEST: "요청 기록",
+  BATCH: "배치",
+  DATABASE: "DB",
+};
+
+export const LOG_LEVEL: Record<string, string> = {
+  ERROR: "오류",
+  WARN: "경고",
+  INFO: "정보",
+  DEBUG: "디버그",
+  TRACE: "추적",
+};
+
 export const ACTOR: Record<string, string> = {
   CUSTOMER: "고객",
   OPERATOR: "운영자",
@@ -154,6 +169,7 @@ const VIEWED_SCREEN: Record<string, string> = {
   SUSPICIOUS_TRANSACTIONS: "이상거래",
   RELEASE_REQUESTS: "해제 요청",
   CTR_REPORTS: "고액현금거래",
+  SERVER_LOG: "서버 로그",
 };
 
 const OPERATOR_CHANGE: Record<string, string> = {

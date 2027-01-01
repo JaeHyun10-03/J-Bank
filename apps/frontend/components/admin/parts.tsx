@@ -82,6 +82,8 @@ const TONE: Record<string, string> = {
   FAILED: "bg-red-50 text-danger",
   ABANDONED: "bg-red-50 text-danger",
   PROBLEM: "bg-red-50 text-danger",
+  ERROR: "bg-red-50 text-danger",
+  WARN: "bg-amber-50 text-amber-900",
   STALLED: "bg-amber-50 text-amber-900",
   NOT_CHECKED: "bg-amber-50 text-amber-900",
   RUNNING: "bg-point-soft text-brand",
@@ -216,7 +218,15 @@ type ListState = {
 };
 
 /** 불러오는 중·실패·더 보기를 목록마다 같은 모양으로 보인다. */
-export function QueryView({ query, children }: { query: ListState; children: React.ReactNode }) {
+export function QueryView({
+  query,
+  errorMessage = adminErrorMessage,
+  children,
+}: {
+  query: ListState;
+  errorMessage?: (error: unknown) => string;
+  children: React.ReactNode;
+}) {
   if (query.isPending) {
     return (
       <p role="status" className="py-[24px] text-center text-base text-sub">
@@ -226,7 +236,7 @@ export function QueryView({ query, children }: { query: ListState; children: Rea
   }
   const retry = (
     <div className="flex flex-col items-start gap-[12px]">
-      <ErrorText>{query.isError ? adminErrorMessage(query.error) : null}</ErrorText>
+      <ErrorText>{query.isError ? errorMessage(query.error) : null}</ErrorText>
       {query.isError ? <AdminButton onClick={() => query.refetch()}>다시 불러오기</AdminButton> : null}
     </div>
   );
