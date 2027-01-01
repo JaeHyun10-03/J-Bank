@@ -41,7 +41,9 @@ export interface paths {
          * 고액이체 2차 인증(OTP) 검증
          * @description 임계금액 초과로 인증 대기(PENDING_OTP) 상태인 이체 건의 OTP를 검증합니다(FR-AUTH-003).
          *     성공하면 지급정지가 확정 출금으로 전환되며 이체가 완료됩니다. 실패 횟수가 한도를
-         *     넘거나 유효시간(3분)이 지나면 거래가 취소되고 지급정지가 해제됩니다.
+         *     넘거나 유효시간(3분)이 지나면 거래가 취소되고 지급정지가 해제됩니다. 번호가 맞아도 그 사이
+         *     보내는 계좌가 정지·휴면이 됐으면 409(ACC_009), 받는 계좌가 그렇게 됐으면 409(TXN_004)이며
+         *     거래를 취소합니다.
          */
         post: operations["verifyOtp"];
         delete?: never;
@@ -310,6 +312,192 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/suspicious-transactions/{suspiciousTransactionId}/conclude": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 이상거래 결론
+         * @description 확인 중인 건을 정상(CLEARED)이나 의심 확정(CONFIRMED)으로 끝냅니다. 담당자와 관리자만 할 수 있고(403)
+         *     결론은 다시 바꿀 수 없습니다(409). 의심으로 확정해도 계좌가 자동으로 정지되지 않습니다.
+         */
+        post: operations["concludeSuspiciousTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/suspicious-transactions/{suspiciousTransactionId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 이상거래 맡기
+         * @description 미확인 건의 담당자가 됩니다. 이미 누가 맡았거나 처리된 건이면 409입니다.
+         */
+        post: operations["assignSuspiciousTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/release-requests/{releaseRequestId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 해제 반려
+         * @description 계좌 상태는 그대로입니다. 이미 처리된 요청이면 409입니다.
+         */
+        post: operations["rejectRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/release-requests/{releaseRequestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 해제 요청 취소
+         * @description 요청한 본인만 할 수 있습니다(아니면 403).
+         */
+        post: operations["cancelRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/release-requests/{releaseRequestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 해제 승인
+         * @description 계좌가 정상이 됩니다. 요청한 본인은 승인할 수 없습니다(403 ACC_016). 이미 처리된 요청이거나 요청자가 더는
+         *     처리 권한이 없으면 409이고, 뒤의 경우 요청은 닫힙니다.
+         */
+        post: operations["approveRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 운영자 목록 */
+        get: operations["getOperators"];
+        put?: never;
+        /**
+         * 운영자 추가
+         * @description 임시 비밀번호는 12자 이상, UTF-8 72바이트 이하입니다. 추가된 운영자는 비밀번호를 바꾸기 전까지 다른
+         *     기능을 쓸 수 없습니다(403 AUTH_007). 체험 역할은 만들 수 없습니다.
+         */
+        post: operations["createOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/operators/{operatorId}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 운영자 비밀번호 초기화
+         * @description 이미 발급한 토큰을 모두 폐기하고 로그인 잠금을 풉니다. 자기 비밀번호는 초기화할 수 없습니다(409).
+         */
+        post: operations["resetOperatorPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 내 비밀번호 변경
+         * @description 바꾸면 발급된 토큰을 모두 폐기하므로 새 비밀번호로 다시 로그인해야 합니다. 현재 비밀번호가 틀리면
+         *     400(AUTH_008)이고 로그인 실패와 같은 횟수로 셉니다. 잠기면 423입니다.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/customers/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고객 검색
+         * @description 고객번호·로그인ID·계좌번호는 정확히, 이름은 앞부분(2자 이상)이 일치하는 고객을 최근 가입순으로 줍니다.
+         *     검색어를 비우면 전체입니다. 검색어가 주소에 남지 않도록 POST로 받습니다. 전화번호로는 찾을 수 없습니다.
+         */
+        post: operations["searchCustomers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/auth/logout": {
         parameters: {
             query?: never;
@@ -321,7 +509,7 @@ export interface paths {
         put?: never;
         /**
          * 운영자 로그아웃
-         * @description 이 운영자에게 발급된 토큰을 모두 무효로 하고 운영자 쿠키 두 개를 만료시킵니다.
+         * @description 이 운영자에게 발급된 토큰을 모두 무효로 하고 운영자 쿠키 두 개를 만료시킵니다. 체험 계정은 쿠키만 지웁니다.
          */
         post: operations["logout_1"];
         delete?: never;
@@ -345,6 +533,47 @@ export interface paths {
          *     다시 로그인합니다. 5회 연속 실패하면 30분 동안 423(AUTH_002)이 납니다.
          */
         post: operations["login_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth/demo-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 체험 로그인
+         * @description 비밀번호 없이 30분 동안 조회만 할 수 있습니다. 개인정보는 가린 값만 줍니다. 서버 설정
+         *     jbank.operator.demo-login이 꺼져 있으면 404이고, 모두 합쳐 1분에 60회를 넘으면 429입니다.
+         */
+        post: operations["demoLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{accountId}/release-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 계좌 해제 요청
+         * @description 정지·휴면 계좌만 요청할 수 있습니다(아니면 409 ACC_007). 계좌당 대기 중인 요청은 하나입니다(409).
+         */
+        post: operations["requestRelease"];
         delete?: never;
         options?: never;
         head?: never;
@@ -412,6 +641,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/operators/{operatorId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 운영자 사용 중지·재개
+         * @description 중지하면 로그인과 이미 발급한 토큰이 바로 거절됩니다. 재개해도 예전 토큰은 쓸 수 없습니다.
+         */
+        patch: operations["changeOperatorStatus"];
+        trace?: never;
+    };
+    "/api/v1/admin/operators/{operatorId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 운영자 역할 변경
+         * @description 다음 요청부터 적용됩니다. 자기 역할은 바꿀 수 없습니다(409).
+         */
+        patch: operations["changeOperatorRole"];
+        trace?: never;
+    };
     "/api/v1/accounts/{accountId}/status": {
         parameters: {
             query?: never;
@@ -427,7 +696,8 @@ export interface paths {
         head?: never;
         /**
          * 계좌 상태변경
-         * @description ACTIVE↔SUSPENDED, ACTIVE/SUSPENDED→DORMANT, DORMANT→ACTIVE만 허용합니다.
+         * @description ACTIVE→SUSPENDED, ACTIVE/SUSPENDED→DORMANT만 허용하고 사유(1~200자)가 필요합니다.
+         *     정상으로 되돌리려면 해제 요청과 다른 운영자의 승인이 필요합니다(409 ACC_015).
          *     CLOSED로의 전환은 이 API로 할 수 없습니다(해지 API를 쓰세요). 허용되지 않는
          *     전이는 409(ACC_007)가 납니다. 운영자 로그인이 필요하며 고객이 호출하면
          *     403이 납니다.
@@ -567,11 +837,91 @@ export interface paths {
         };
         /**
          * 이상거래 탐지 결과 조회(API-022)
-         * @description FR-SUP-003 룰 기반 이상거래 탐지 결과를 조회합니다. ruleType, from, to는 선택입니다.
-         *     자동 차단은 하지 않고 조회만 제공합니다. 운영자 로그인이 필요하며
-         *     고객이 호출하면 403이 납니다.
+         * @description FR-SUP-003 룰 기반 이상거래 탐지 결과를 최신순으로 조회합니다. ruleType, status, from, to는 선택이고
+         *     기간을 생략하면 전체입니다. 다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+         *     운영자 로그인이 필요하며 고객이 호출하면 403이 납니다.
          */
         get: operations["getSuspiciousTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 요약
+         * @description 미확인 이상거래, 승인을 기다리는 해제 요청, 정지 계좌의 수입니다.
+         */
+        get: operations["getSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/release-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 해제 요청 목록
+         * @description 최신순입니다. status를 생략하면 전체입니다.
+         */
+        get: operations["getReleaseRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 운영자 정보
+         * @description 지금의 역할과 비밀번호를 바꿔야 하는지를 줍니다.
+         */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/customers/{customerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 고객 상세
+         * @description 연락처·주소·등급 이력·계좌 목록을 줍니다. 주민등록번호는 주지 않습니다.
+         */
+        get: operations["getCustomer"];
         put?: never;
         post?: never;
         delete?: never;
@@ -589,10 +939,48 @@ export interface paths {
         };
         /**
          * 감사 로그 조회
-         * @description eventType, actorId, from, to는 선택입니다. 운영자 로그인이 필요하며 고객이
-         *     호출하면 403이 납니다.
+         * @description 최신순입니다. 조건은 모두 선택이며 함께 쓰면 모두 만족하는 것만 줍니다. 기간을 생략하면 최근 7일이고,
+         *     92일을 넘거나 시작이 끝보다 늦으면 400입니다. requestId는 응답 헤더 X-Request-Id와 같은 값입니다.
+         *     다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다. 운영자 로그인이 필요합니다.
          */
         get: operations["getAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 계좌 상세(운영자) */
+        get: operations["getAdminAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounts/{accountId}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 계좌의 거래내역(운영자)
+         * @description 인증 대기·취소와 반영 전 입금까지 최신순으로 줍니다. 다음 쪽은 nextCursor를 cursor에 넣어 받습니다.
+         */
+        get: operations["getAdminTransactions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -912,6 +1300,138 @@ export interface components {
             accessTokenExpiresAt?: string;
             csrfToken?: string;
         };
+        SuspiciousConclusionRequest: {
+            /**
+             * @description CLEARED(정상) 또는 CONFIRMED(의심 확정)
+             * @enum {string}
+             */
+            result: "OPEN" | "INVESTIGATING" | "CLEARED" | "CONFIRMED";
+            memo: string;
+        };
+        AdminSuspiciousTransaction: {
+            suspiciousTransactionId?: string;
+            transactionId?: string;
+            accountId?: string;
+            accountNumber?: string;
+            /** @enum {string} */
+            ruleType?: "SINGLE_TRANSACTION_THRESHOLD_EXCEEDED" | "RAPID_REPEATED_TRANSFER" | "LATE_NIGHT_HIGH_VALUE_TRANSFER";
+            amount?: number;
+            detail?: string;
+            /** Format: date-time */
+            detectedAt?: string;
+            /** @enum {string} */
+            status?: "OPEN" | "INVESTIGATING" | "CLEARED" | "CONFIRMED";
+            /** @description 담당자. 미확인이면 null */
+            assignedTo?: string;
+            assignedToLoginId?: string;
+            /** Format: date-time */
+            assignedAt?: string;
+            concludedBy?: string;
+            concludedByLoginId?: string;
+            /** Format: date-time */
+            concludedAt?: string;
+            memo?: string;
+        };
+        ApiResponseAdminSuspiciousTransaction: {
+            success?: boolean;
+            data?: components["schemas"]["AdminSuspiciousTransaction"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ReasonRequest: {
+            reason: string;
+        };
+        AdminReleaseRequest: {
+            releaseRequestId?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+            reason?: string;
+            requestedBy?: string;
+            requestedByLoginId?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** @description 승인·반려·취소한 운영자. 저절로 닫혔으면 null */
+            decidedBy?: string;
+            decidedByLoginId?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionReason?: string;
+            accountId?: string;
+            accountNumber?: string;
+            /** @enum {string} */
+            accountStatus?: "ACTIVE" | "SUSPENDED" | "DORMANT" | "CLOSED";
+            customerId?: string;
+            customerName?: string;
+        };
+        ApiResponseAdminReleaseRequest: {
+            success?: boolean;
+            data?: components["schemas"]["AdminReleaseRequest"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        OperatorCreateRequest: {
+            loginId: string;
+            /** @enum {string} */
+            role: "VIEWER" | "PROCESSOR" | "ADMIN" | "DEMO";
+            temporaryPassword: string;
+        };
+        ApiResponseOperatorResponse: {
+            success?: boolean;
+            data?: components["schemas"]["OperatorResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        OperatorResponse: {
+            operatorId?: string;
+            loginId?: string;
+            /** @enum {string} */
+            role?: "VIEWER" | "PROCESSOR" | "ADMIN" | "DEMO";
+            /** @enum {string} */
+            status?: "ACTIVE" | "DISABLED";
+            passwordChangeRequired?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        OperatorPasswordResetRequest: {
+            temporaryPassword: string;
+        };
+        OperatorPasswordChangeRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
+        AdminCustomerSearchRequest: {
+            /**
+             * @description 검색어의 종류. 검색어가 있으면 필수
+             * @enum {string}
+             */
+            searchType?: "CUSTOMER_ID" | "LOGIN_ID" | "ACCOUNT_NUMBER" | "NAME";
+            /** @description 비우면 최근 가입순 전체 */
+            keyword?: string;
+            cursor?: string;
+            /**
+             * Format: int32
+             * @default 20
+             */
+            size: number;
+        };
+        AdminCustomerSummary: {
+            customerId?: string;
+            name?: string;
+            loginId?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "DORMANT" | "CLOSED";
+            /** @enum {string} */
+            kycGrade?: "GENERAL" | "CDD" | "EDD";
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseCursorPageAdminCustomerSummary: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminCustomerSummary"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminCustomerSummary: {
+            content?: components["schemas"]["AdminCustomerSummary"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
         OperatorLoginRequest: {
             loginId: string;
             password: string;
@@ -924,6 +1444,9 @@ export interface components {
         OperatorLoginResponse: {
             operatorId?: string;
             loginId?: string;
+            /** @enum {string} */
+            role?: "VIEWER" | "PROCESSOR" | "ADMIN" | "DEMO";
+            passwordChangeRequired?: boolean;
             /** Format: date-time */
             expiresAt?: string;
             csrfToken?: string;
@@ -965,10 +1488,18 @@ export interface components {
             data?: components["schemas"]["AccountTransactionResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        OperatorStatusChangeRequest: {
+            /** @enum {string} */
+            status: "ACTIVE" | "DISABLED";
+        };
+        OperatorRoleChangeRequest: {
+            /** @enum {string} */
+            role: "VIEWER" | "PROCESSOR" | "ADMIN" | "DEMO";
+        };
         AccountStatusChangeRequest: {
             /** @enum {string} */
             targetStatus: "ACTIVE" | "SUSPENDED" | "DORMANT" | "CLOSED";
-            reason?: string;
+            reason: string;
         };
         AccountStatusChangeResponse: {
             accountId?: string;
@@ -1111,36 +1642,108 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
-        ApiResponsePageResponseSuspiciousTransactionResponse: {
+        ApiResponseCursorPageAdminSuspiciousTransaction: {
             success?: boolean;
-            data?: components["schemas"]["PageResponseSuspiciousTransactionResponse"];
+            data?: components["schemas"]["CursorPageAdminSuspiciousTransaction"];
             error?: components["schemas"]["ErrorDetail"];
         };
-        PageResponseSuspiciousTransactionResponse: {
-            content?: components["schemas"]["SuspiciousTransactionResponse"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
+        CursorPageAdminSuspiciousTransaction: {
+            content?: components["schemas"]["AdminSuspiciousTransaction"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
+        AdminSummary: {
             /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
+            openSuspiciousTransactions?: number;
+            /** Format: int64 */
+            pendingReleaseRequests?: number;
+            /** Format: int64 */
+            suspendedAccounts?: number;
         };
-        SuspiciousTransactionResponse: {
-            suspiciousTransactionId?: string;
-            transactionId?: string;
-            accountId?: string;
-            /** @enum {string} */
-            ruleType?: "SINGLE_TRANSACTION_THRESHOLD_EXCEEDED" | "RAPID_REPEATED_TRANSFER" | "LATE_NIGHT_HIGH_VALUE_TRANSFER";
-            amount?: number;
-            detail?: string;
-            /** Format: date-time */
-            detectedAt?: string;
-        };
-        ApiResponsePageResponseAuditLogResponse: {
+        ApiResponseAdminSummary: {
             success?: boolean;
-            data?: components["schemas"]["PageResponseAuditLogResponse"];
+            data?: components["schemas"]["AdminSummary"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ApiResponseCursorPageAdminReleaseRequest: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminReleaseRequest"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminReleaseRequest: {
+            content?: components["schemas"]["AdminReleaseRequest"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
+        ApiResponseListOperatorResponse: {
+            success?: boolean;
+            data?: components["schemas"]["OperatorResponse"][];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ApiResponseOperatorProfileResponse: {
+            success?: boolean;
+            data?: components["schemas"]["OperatorProfileResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        OperatorProfileResponse: {
+            operatorId?: string;
+            loginId?: string;
+            /** @enum {string} */
+            role?: "VIEWER" | "PROCESSOR" | "ADMIN" | "DEMO";
+            passwordChangeRequired?: boolean;
+        };
+        AdminAccountSummary: {
+            accountId?: string;
+            accountNumber?: string;
+            /** @enum {string} */
+            accountType?: "CHECKING";
+            /** @enum {string} */
+            status?: "ACTIVE" | "SUSPENDED" | "DORMANT" | "CLOSED";
+            balance?: number;
+            /** Format: date-time */
+            openedAt?: string;
+        };
+        AdminCustomerDetail: {
+            customerId?: string;
+            name?: string;
+            loginId?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "DORMANT" | "CLOSED";
+            /** @description 생년월일(YYYY-MM-DD). 체험 계정에는 연도만 */
+            birthDate?: string;
+            phone?: string;
+            address?: string;
+            occupation?: string;
+            /** @enum {string} */
+            kycGrade?: "GENERAL" | "CDD" | "EDD";
+            /** @enum {string} */
+            amlRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            transactionPurpose?: string;
+            fundSource?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            gradeHistory?: components["schemas"]["AdminGradeHistory"][];
+            accounts?: components["schemas"]["AdminAccountSummary"][];
+        };
+        AdminGradeHistory: {
+            /** @enum {string} */
+            kycGrade?: "GENERAL" | "CDD" | "EDD";
+            /** @enum {string} */
+            amlRiskLevel?: "LOW" | "MEDIUM" | "HIGH";
+            transactionPurpose?: string;
+            fundSource?: string;
+            assessedBy?: string;
+            /** Format: date-time */
+            assessedAt?: string;
+        };
+        ApiResponseAdminCustomerDetail: {
+            success?: boolean;
+            data?: components["schemas"]["AdminCustomerDetail"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ApiResponseCursorPageAuditLogResponse: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAuditLogResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
         AuditLogResponse: {
@@ -1157,17 +1760,69 @@ export interface components {
             };
             /** Format: date-time */
             occurredAt?: string;
+            requestId?: string;
         };
-        PageResponseAuditLogResponse: {
+        CursorPageAuditLogResponse: {
             content?: components["schemas"]["AuditLogResponse"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            totalElements?: number;
-            /** Format: int32 */
-            totalPages?: number;
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
+        AdminAccountDetail: {
+            accountId?: string;
+            accountNumber?: string;
+            /** @enum {string} */
+            accountType?: "CHECKING";
+            /** @enum {string} */
+            status?: "ACTIVE" | "SUSPENDED" | "DORMANT" | "CLOSED";
+            balance?: number;
+            holdAmount?: number;
+            availableBalance?: number;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            customerId?: string;
+            customerName?: string;
+            latestReleaseRequest?: components["schemas"]["AdminReleaseRequest"];
+        };
+        ApiResponseAdminAccountDetail: {
+            success?: boolean;
+            data?: components["schemas"]["AdminAccountDetail"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        AdminTransaction: {
+            transactionId?: string;
+            /** @enum {string} */
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL";
+            /** @enum {string} */
+            status?: "PENDING" | "PENDING_OTP" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * @description 조회한 계좌 기준 방향
+             * @enum {string}
+             */
+            direction?: "IN" | "OUT";
+            amount?: number;
+            /** @description 이 거래를 반영한 뒤 이 계좌의 잔액. 인증 대기·취소·반영 전 입금이면 null */
+            balanceAfter?: number;
+            memo?: string;
+            /** @description 이체 상대 계좌의 내부 번호. 이체가 아니면 null */
+            counterpartyAccountId?: string;
+            counterpartyAccountNumber?: string;
+            counterpartyName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            processedAt?: string;
+        };
+        ApiResponseCursorPageAdminTransaction: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminTransaction"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminTransaction: {
+            content?: components["schemas"]["AdminTransaction"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
         };
         AccountDetailResponse: {
             accountId?: string;
@@ -1625,6 +2280,238 @@ export interface operations {
             };
         };
     };
+    concludeSuspiciousTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suspiciousTransactionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspiciousConclusionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminSuspiciousTransaction"];
+                };
+            };
+        };
+    };
+    assignSuspiciousTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suspiciousTransactionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminSuspiciousTransaction"];
+                };
+            };
+        };
+    };
+    rejectRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseRequestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminReleaseRequest"];
+                };
+            };
+        };
+    };
+    cancelRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseRequestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminReleaseRequest"];
+                };
+            };
+        };
+    };
+    approveRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseRequestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminReleaseRequest"];
+                };
+            };
+        };
+    };
+    getOperators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListOperatorResponse"];
+                };
+            };
+        };
+    };
+    createOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOperatorResponse"];
+                };
+            };
+        };
+    };
+    resetOperatorPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operatorId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPasswordChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchCustomers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCustomerSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminCustomerSummary"];
+                };
+            };
+        };
+    };
     logout_1: {
         parameters: {
             query?: never;
@@ -1663,6 +2550,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseOperatorLoginResponse"];
+                };
+            };
+        };
+    };
+    demoLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOperatorLoginResponse"];
+                };
+            };
+        };
+    };
+    requestRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminReleaseRequest"];
                 };
             };
         };
@@ -1745,6 +2678,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAccountTransactionResponse"];
+                };
+            };
+        };
+    };
+    changeOperatorStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operatorId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorStatusChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOperatorResponse"];
+                };
+            };
+        };
+    };
+    changeOperatorRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operatorId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorRoleChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOperatorResponse"];
                 };
             };
         };
@@ -1915,11 +2900,13 @@ export interface operations {
     };
     getSuspiciousTransactions: {
         parameters: {
-            query: {
+            query?: {
                 ruleType?: "SINGLE_TRANSACTION_THRESHOLD_EXCEEDED" | "RAPID_REPEATED_TRANSFER" | "LATE_NIGHT_HIGH_VALUE_TRANSFER";
+                status?: "OPEN" | "INVESTIGATING" | "CLEARED" | "CONFIRMED";
                 from?: string;
                 to?: string;
-                pageable: components["schemas"]["Pageable"];
+                cursor?: string;
+                size?: number;
             };
             header?: never;
             path?: never;
@@ -1933,19 +2920,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseSuspiciousTransactionResponse"];
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminSuspiciousTransaction"];
+                };
+            };
+        };
+    };
+    getSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminSummary"];
+                };
+            };
+        };
+    };
+    getReleaseRequests: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminReleaseRequest"];
+                };
+            };
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseOperatorProfileResponse"];
+                };
+            };
+        };
+    };
+    getCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminCustomerDetail"];
                 };
             };
         };
     };
     getAuditLogs: {
         parameters: {
-            query: {
+            query?: {
                 eventType?: string;
+                actorType?: "CUSTOMER" | "SYSTEM" | "OPERATOR";
                 actorId?: string;
+                targetType?: string;
+                targetId?: string;
+                requestId?: string;
                 from?: string;
                 to?: string;
-                pageable: components["schemas"]["Pageable"];
+                cursor?: string;
+                size?: number;
             };
             header?: never;
             path?: never;
@@ -1959,7 +3037,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseAuditLogResponse"];
+                    "*/*": components["schemas"]["ApiResponseCursorPageAuditLogResponse"];
+                };
+            };
+        };
+    };
+    getAdminAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminAccountDetail"];
+                };
+            };
+        };
+    };
+    getAdminTransactions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminTransaction"];
                 };
             };
         };
