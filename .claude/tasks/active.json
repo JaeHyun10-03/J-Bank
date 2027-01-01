@@ -1,10 +1,10 @@
 {
   "id": "admin-logs",
-  "phase": "reviewing",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-01T14:48:53.958396+00:00",
+  "updated_at": "2027-01-01T14:51:21.567506+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T12:06:30.637243+00:00",
@@ -37,10 +37,18 @@
       "attempt": 1,
       "snapshot": "deccc794564c07433287545f476ce7b0da67fa941c3222765c09e316160d6e3a",
       "plan_snapshot": null
+    },
+    {
+      "at": "2027-01-01T14:49:13.437933+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 2,
+      "snapshot": "a8d94053033b2c49f73aa7fbeda8d357f9d49b0290ba9d197b19aac3ce8708b4",
+      "plan_snapshot": null
     }
   ],
   "approved_plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550",
   "started": true,
   "verify_attempts": 3,
-  "review_attempts": 1
+  "review_attempts": 2
 }
