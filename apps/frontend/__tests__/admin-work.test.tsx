@@ -282,6 +282,27 @@ describe("감사로그", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it("상세의 이름과 값을 우리말로 보이고, 모르는 값은 그대로 보인다", async () => {
+    get.mockResolvedValue(
+      ok({
+        content: [
+          { logId: 1, eventType: "ACCOUNT_STATUS_CHANGED", detail: { previousStatus: "ACTIVE", newStatus: "SUSPENDED" } },
+          { logId: 2, eventType: "SUSPICIOUS_CASE_CHANGED", detail: { newStatus: "INVESTIGATING" } },
+          { logId: 3, eventType: "TRANSFER_COMPLETED", detail: { amount: "1000000.00", 새값: "NEW_VALUE" } },
+        ],
+      }) as never,
+    );
+    show("VIEWER", <AdminAuditLogsPage />);
+    await screen.findByRole("table");
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "바꾸기 전 정상",
+      "바꾼 뒤 정지",
+      "바꾼 뒤 확인 중",
+      "금액 1,000,000원",
+      "새값 NEW_VALUE",
+    ]);
+  });
+
   it("체험에는 행위자·대상 조건과 상세·요청 번호가 없다", async () => {
     get.mockResolvedValue(ok({ content: [{ logId: 1, eventType: "LOGIN_FAILED" }] }) as never);
     show("DEMO", <AdminAuditLogsPage />);
