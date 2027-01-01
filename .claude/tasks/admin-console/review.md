@@ -160,3 +160,146 @@ R1-1의 수정과 시험, 새 snapshot의 verify 결과. 수정은 운영자 추
 | R1-5 | 역할이 그대로면 버튼을 끈다. 시험을 더했다 |
 | R1-6 | 절차서에 적었다 |
 | R1-7 | ADR 0019에 적었다 |
+
+### 2회차: 통과 권고
+
+대상 snapshot: `0878071f57af4575298df7c00858bc9225441ab73ecd997054a83b14f345c3bd` (verify-002). verifier의 실제 응답이다.
+
+#### 결과 리뷰 2/3회차: admin-console
+
+- 모드: 결과 리뷰(재리뷰 1)
+- 대상 snapshot: `0878071f57af4575298df7c00858bc9225441ab73ecd997054a83b14f345c3bd` (verify-002, HEAD c359102, dirty=false, 검사 중 변경 없음, 건너뛴 검사 0)
+- **판정: 통과 권고** (차단 0, 중요 0, 개선 1)
+
+1회차 지적 R1-1~R1-7은 모두 해결됐다. 수정으로 생긴 회귀는 찾지 못했다. 나는 파일을 읽기만 했고 테스트·명령은 실행하지 않았다. 실행 사실은 로그와 결과 XML로만 확인했다.
+
+##### 1. 이전 지적
+
+| 지적 | 판정 | 확인한 근거 |
+| --- | --- | --- |
+| R1-1 중요 | **해결** | `errors.ts:14`에 `ACC_011` 문구가 있고, 서버는 `OperatorManagementService.java:68`에서 같은 코드를 던진다. `admin-shell.test.tsx:233-248`이 창 안의 안내와 목록 재조회 1회를 확인한다 |
+| R1-2 | 해결 | ADR 0019 41~53행에 이벤트 표가 생겨 `docs/03:933`의 참조가 맞다 |
+| R1-3 | 해결 | 비교 표에 `account_release_requests`가 들어갔다. 실제 행으로 거절을 확인하고, 같은 요청이 관리자에게는 DB를 바꾸는지도 따로 확인한다(`OperatorAccessMatrixIntegrationTest.java:212-307`) |
+| R1-4 | 해결 | `AuditLogService.java:43-46`이 기본값을 채운 뒤 비교한다. 시험은 `AdminAuditLogIntegrationTest.java:93` |
+| R1-5 | 해결 | `operators/page.tsx:225`, 시험 `admin-shell.test.tsx:250-258` |
+| R1-6 | 해결 | `docs/runbook/admin.md:57` |
+| R1-7 | 해결 | ADR 0019 69행 |
+
+##### 2. 회귀 확인
+
+- **기본 문구 분리**: 이상 없음.
+  - 조회용 `adminErrorMessage`는 목록(`parts.tsx:223`)과 로그인에서만 쓴다.
+  - 바꾸는 요청은 `useAction`과 로그아웃이 `actionErrorMessage`를 쓴다.
+  - 끊긴 응답을 먼저 판정하는 순서도 유지된다.
+- **ConfirmDialog의 `disabled`**: 기본값이 false이고 역할 변경 창만 넘긴다. 계좌·이상거래·해제·중지 창은 동작이 같다. 제출 처리도 `ready`를 확인해 Enter 키로 우회되지 않는다.
+- **기간 비교**: 이상 없음.
+  - 시작을 생략하면 늘 끝의 7일 전이라 새로 400이 나는 정상 요청이 없다.
+  - 화면은 시작과 끝을 모두 보낸다.
+  - 이상거래 조회는 원래대로 기간 생략 시 전체다.
+- **시험의 대상 행**: 의미가 있다.
+  - 정지 계좌, 대기 중인 해제 요청, 미확인 이상거래, 다른 운영자를 쓴다.
+  - 취소와 결론은 "관리자면 실제로 바뀐다" 확인에서 빠져 있다. 그래도 권한표가 잘못 열리면 드러난다. CSRF 없는 요청이 `COMMON_007`로 바뀌어 기대값과 달라지기 때문이다.
+- **ADR 이벤트 표와 코드**: 이벤트 16종의 이름이 main 코드와 모두 일치한다. 로그인, 자동으로 닫힌 요청, 만기 지급, 입출금, 등급 변경의 행위자도 표와 같다.
+- **e2e 시점**: 로그는 앱 코드가 `dd10e23`과 같다고 적었다. git 이력에서 그 뒤 c359102까지의 커밋은 제목상 test·docs·harness뿐이다.
+
+##### 3. 지적
+
+###### R2-1 [개선] BE-02: NUL 문자가 든 입력이 400이 아니라 500이다
+
+- 위치: `docs/11_J-Bank_알려진한계와개선과제.md:171-173`
+- 근거: 1회차에 미검증 추정으로 적었던 것을 메인이 확인해 한계로 기록했다. 고객 로그인과 운영자 고객 검색이 해당한다.
+- 재현: 본문의 글자 값에 `\u0000`을 넣어 API를 직접 호출한다.
+- 영향: 오류 코드가 부정확하고 오류 로그가 는다. 문서는 자료가 새거나 바뀌지 않는다고 적었다.
+- 완료를 막지 않는 이유: 명세에 이 입력의 기대값이 없고 권한 위반이나 데이터 손상 근거가 없다.
+- 제안: 문서대로 JSON 공통 설정에서 거절한다. 재현 기록이 `logs/`에 없고 "화면으로는 넣을 수 없다"는 근거도 찾지 못했다. 한계로 남기는 것을 사용자에게 완료 보고에서 알리는 편이 좋다.
+
+##### 4. REQ별 최종 판정
+
+백엔드 결과 XML은 109개 묶음 625건이고 실패·오류·건너뜀이 0이다. 시각은 모두 verify-002 실행 구간 안이다. 화면 시험은 266건 통과다. "유지"는 1회차에 충족이었고 관련 제품 코드가 바뀌지 않아 새 snapshot의 시험 통과로 확인했다는 뜻이다.
+
+| REQ | 판정 | 새 snapshot의 근거 |
+| --- | --- | --- |
+| 01 | 충족 | OperatorAccessMatrix 5, RoleAccess 16. 시험이 강화됨 |
+| 02 | 충족 | OperatorManagement 7, OperatorBootstrap 16, 화면의 중복 아이디 시험 |
+| 03, 04 | 충족(유지) | OperatorManagement 7 |
+| 05, 06 | 충족(유지) | DemoOperator 7, DemoOperatorDisabled 1, e2e |
+| 07, 08 | 충족(유지) | AdminCustomer 6 |
+| 09 | 충족(유지) | SuspendPendingTransfer 11, AccountRelease 18, e2e |
+| 10, 11 | 충족(유지) | AccountRelease 18. 10은 e2e도 |
+| 12 | 충족(유지) | SuspiciousTransactionCase 5, e2e |
+| 13, 14 | 충족(유지) | AuditTrail 10 |
+| 15 | 충족 | AdminAuditLog 5(R1-4 경계 포함), AdminQueryPlan 1 |
+| 16 | 충족(유지) | 화면 시험, e2e |
+| 17 | **충족** | R1-1 해결, 화면 시험, e2e |
+| 18 | 충족(유지) | AdminMigration 1, `logs/rollback.md`(1회차 확인). 이전 버전 실제 기동은 계획대로 안 함 |
+
+##### 5. 기준 ID별 최종 판정
+
+| 기준 | 판정 |
+| --- | --- |
+| FE-01 | 통과. lint 경고 0, tsc·build exit 0 |
+| FE-02, FE-03 | 통과. R1-1, R1-5 해결 |
+| FE-04, FE-05 | 로그 기준 통과(유지). 화면 측정은 수정 전 기록이며 이번 변경은 문구와 버튼 비활성뿐이다 |
+| FE-06 | 통과(유지) |
+| BE-01, BE-03, BE-04, BE-05, BE-08 | 통과(유지) |
+| BE-02 | 통과. R1-4 해결, 개선 R2-1 |
+| OPS-03, OPS-05 | 통과. R1-6 해결 |
+| SEC-01~05, SEC-08 | 통과. SEC-02는 R1-3으로 근거가 강해짐 |
+| E2E-01~06 | 로그 기준 통과. 수정 뒤 31건 2회, 건너뜀 0, 최초 실패 기록 보존. E2E-04의 중복 아이디 안내는 e2e가 아니라 화면 시험이 확인한다 |
+
+적용 제외(FE-07, BE-06, BE-07, SEC-06, SEC-07, 나머지 OPS, AI, 부하 시험)는 1회차 판단을 유지한다. 이번 수정이 그 이유를 바꾸지 않는다.
+
+##### 6. 읽은 자료
+
+- 작업 자료: task.md, review.md, progress.md, `logs/e2e.md`, `.claude/checks.json`(실제 앱 검사 명령임을 확인), evidence의 checks.json·changes.txt·check-1·2·4·5·6.log
+- 기준: testing-policy, frontend, backend, security, devops, e2e
+- 결과 XML: 전체 묶음의 건수와 실패·오류·건너뜀, 수정한 두 시험의 사례 이름
+- 변경 파일: 요청에 적힌 파일 전부. `docs/11`은 어드민 부분만 읽음
+- 관련 코드: `use-action.ts`, 감사로그 화면(110행까지)과 `period-fields.tsx`, AuditLogListener, LoginAuditor, PersonalDataAccess, PendingReleaseCloser, AdminAccountReleaseService, AbstractAdminIntegrationTest, git reflog
+
+##### 7. 확인하지 못한 범위
+
+- 시험·빌드·e2e·화면 측정·되돌리기 SQL의 실행 자체, snapshot과 로그 해시의 재계산
+- 커밋 사이의 실제 diff. 커밋 제목과 현재 파일로만 판단했다
+- 이번에 다시 읽지 않은 것: `logs/`의 screens·rollback·query-plan·openapi-check, 바뀌지 않은 나머지 코드. 1회차 판정을 유지했다
+- NUL 입력의 500 재현. 문서의 서술로만 확인했다
+
+### 2회차 처리
+
+R2-1(개선)은 이번 변경 전부터 있던 공통 문제라 `docs/11` 28번에 한계로 두고 사용자에게 알린다. 메인이 로컬 서버에 `curl`로 `\u0000`이 든 고객 로그인과 고객 검색을 보내 둘 다 500(COMMON_006)을 받았다.
+
+## 요구사항별 검증
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `OperatorSecurityConfig`, `OperatorAuthenticationFilter` | `OperatorAccessMatrixIntegrationTest`, `RoleAccessIntegrationTest`, verify-002 | 통과 |
+| REQ-02 | `OperatorManagementService`, `OperatorPasswordPolicy`, `OperatorBootstrap` | `OperatorManagementIntegrationTest`, `OperatorBootstrapTest`, `admin-shell.test.tsx`, verify-002 | 통과 |
+| REQ-03 | `OperatorManagementService` | `OperatorManagementIntegrationTest`, verify-002 | 통과 |
+| REQ-04 | `OperatorAuthService` | `OperatorManagementIntegrationTest`, verify-002 | 통과 |
+| REQ-05 | `DemoOperatorService` | `DemoOperatorIntegrationTest`, `DemoOperatorDisabledIntegrationTest`, verify-002 | 통과 |
+| REQ-06 | `DemoView`, `AdminCustomerService`, `AdminAuditLogService` | `DemoOperatorIntegrationTest`, `e2e/admin.spec.ts`, verify-002 | 통과 |
+| REQ-07 | `AdminCustomerService`, `AdminCustomerRepository` | `AdminCustomerIntegrationTest`, verify-002 | 통과 |
+| REQ-08 | `AdminCustomerService`, `TransactionRepository` | `AdminCustomerIntegrationTest`, verify-002 | 통과 |
+| REQ-09 | `AccountService`, `TransferService`, `OtpVerificationService` | `SuspendPendingTransferIntegrationTest`, `AccountReleaseIntegrationTest`, `e2e/admin.spec.ts`, verify-002 | 통과 |
+| REQ-10 | `AdminAccountReleaseService`, V27 | `AccountReleaseIntegrationTest`, `e2e/admin.spec.ts`, verify-002 | 통과 |
+| REQ-11 | `AdminAccountReleaseService`, `PendingReleaseCloser` | `AccountReleaseIntegrationTest`, verify-002 | 통과 |
+| REQ-12 | `AdminSuspiciousTransactionService`, V28 | `SuspiciousTransactionCaseIntegrationTest`, `e2e/admin.spec.ts`, verify-002 | 통과 |
+| REQ-13 | `AuditLogListener`, `LoginAuditor`, `PersonalDataAccess` | `AuditTrailIntegrationTest`, verify-002 | 통과 |
+| REQ-14 | `LoginAuditor`, `LoginAttemptService` | `AuditTrailIntegrationTest`, verify-002 | 통과 |
+| REQ-15 | `Cursor`, `KeysetPredicates`, `AuditLogService` | `AdminAuditLogIntegrationTest`, `AdminQueryPlanIntegrationTest`, `logs/query-plan.md`, verify-002 | 통과 |
+| REQ-16 | `middleware.ts`, `lib/admin/next-path.ts`, `admin-shell.tsx` | `admin-access.test.ts`, `admin-shell.test.tsx`, `e2e/admin.spec.ts`, verify-002 | 통과 |
+| REQ-17 | `app/admin/(console)`, `components/admin`, 고객 인증번호 화면 | `admin-work.test.tsx`, `transfer.test.tsx`, `logs/screens.md`, `logs/e2e.md`, verify-002 | 통과 |
+| REQ-18 | V23~V29, `docs/runbook/admin-rollback.sql` | `AdminMigrationIntegrationTest`, `logs/rollback.md`, verify-002 | 통과 |
+
+## 성능 테스트 확인
+
+부하 시험은 계획에서 제외했다. 조회의 실행 계획은 `logs/query-plan.md`에 있다. 감사로그 인덱스 증가가 이체에 주는 영향은 재지 않았고 `docs/11` 27번에 적었다.
+
+## 판정과 이유
+
+통과. 차단·중요 지적이 남지 않았고 백엔드 625건, 화면 266건, e2e 31건(2회)이 통과했다.
+
+## 확인하지 못한 부분
+
+- 이전 버전 서버를 실제로 띄운 되돌리기
+- 운영 서버 배포

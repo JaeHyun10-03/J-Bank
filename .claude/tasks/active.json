@@ -1,10 +1,10 @@
 {
   "id": "admin-console",
-  "phase": "reviewing",
+  "phase": "done",
   "spec_protocol": 1,
   "base_head": "2d15f1bcd2567a3e14984ca35e02fd69abaf61a8",
   "base_status": "",
-  "updated_at": "2027-01-01T10:50:36.071489+00:00",
+  "updated_at": "2027-01-01T10:52:57.000084+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T06:49:46.001520+00:00",
@@ -45,10 +45,18 @@
       "attempt": 1,
       "snapshot": "888c3d58d6adefae901007b60ffb46b4d09fc42b30e08af28d843416b5775886",
       "plan_snapshot": null
+    },
+    {
+      "at": "2027-01-01T10:50:55.474903+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 2,
+      "snapshot": "0878071f57af4575298df7c00858bc9225441ab73ecd997054a83b14f345c3bd",
+      "plan_snapshot": null
     }
   ],
   "approved_plan_snapshot": "17d4d58c04181ef052e1517f641540a345b9544a7731116b70d31d7f30e102bb",
   "started": true,
   "verify_attempts": 2,
-  "review_attempts": 1
+  "review_attempts": 2
 }
