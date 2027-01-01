@@ -6,6 +6,7 @@ import static com.jbank.common.masking.PersonalDataMask.number;
 
 import com.jbank.admin.dto.AdminAccountDetail;
 import com.jbank.admin.dto.AdminAccountSummary;
+import com.jbank.admin.dto.AdminCtrReport;
 import com.jbank.admin.dto.AdminCustomerDetail;
 import com.jbank.admin.dto.AdminCustomerSummary;
 import com.jbank.admin.dto.AdminGradeHistory;
@@ -141,6 +142,19 @@ final class DemoView {
         loginId(row.concludedByLoginId()),
         row.concludedAt(),
         null);
+  }
+
+  static AdminCtrReport ctrReport(AdminCtrReport row) {
+    return new AdminCtrReport(
+        row.reportId(),
+        row.customerId(),
+        name(row.customerName()),
+        row.accountId(),
+        number(row.accountNumber()),
+        row.transactionDate(),
+        row.totalCashAmount(),
+        row.status(),
+        row.createdAt());
   }
 
   static AuditLogResponse auditLog(AuditLogResponse row) {

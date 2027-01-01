@@ -77,6 +77,7 @@ public class OperatorSecurityConfig {
                         ADMIN + "/summary",
                         ADMIN + "/audit-logs",
                         ADMIN + "/batch/jobs",
+                        ADMIN + "/ctr-reports",
                         ADMIN + "/batch/executions",
                         ADMIN + "/reconciliations",
                         ADMIN + "/reconciliations/{reconciliationId}",
