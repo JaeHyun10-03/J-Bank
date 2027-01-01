@@ -25,6 +25,11 @@ final class LokiQuery {
       String json = minimumLevel == MinimumLevel.ERROR ? "ERROR" : "ERROR|WARN";
       String database =
           minimumLevel == MinimumLevel.ERROR ? "ERROR|FATAL|PANIC" : "ERROR|FATAL|PANIC|WARNING";
+      // 정규식은 느리다. 등급의 글자가 아예 없는 줄을 단순한 글자 찾기로 먼저 버린다.
+      query.append(
+          minimumLevel == MinimumLevel.ERROR
+              ? " |~ `ERROR|FATAL|PANIC`"
+              : " |~ `ERROR|FATAL|PANIC|WARN`");
       query.append(
           " |~ `\"level\":\"(%s)\"|^\\d{4}-\\d\\d-\\d\\d \\S+ \\S+ \\[\\d+\\] (%s): `"
               .formatted(json, database));

@@ -31,8 +31,10 @@ public class LokiClient {
 
   private static final Logger log = LoggerFactory.getLogger(LokiClient.class);
 
-  // 연결부터 본문을 다 받을 때까지. 느린 저장소가 요청 스레드를 오래 잡지 못하게 한다.
+  // 첫 연결부터 마지막 본문을 다 받을 때까지. 느린 저장소가 요청 스레드를 오래 잡지 못하게 한다.
   private static final Duration TIMEOUT = Duration.ofSeconds(5);
+
+  private static final long HOUR = Duration.ofHours(1).toNanos();
 
   private final String baseUrl;
   private final ObjectMapper objectMapper;
@@ -46,7 +48,10 @@ public class LokiClient {
   }
 
   /**
-   * 시각의 최신순으로 limit줄까지 읽는다. 다시 시도하지 않는다. 느려서 실패한 저장소에 부담을 더하지 않기 위해서다.
+   * 시각이 최신인 limit줄까지 읽는다. 다시 시도하지 않는다. 느려서 실패한 저장소에 부담을 더하지 않기 위해서다.
+   *
+   * <p>최신 쪽부터 한 시간씩 나눠 찾고, 다 채우면 멈춘다. 긴 기간을 한 번에 맡기면 Loki가 한 시간 단위로 쪼개 동시에 찾다가 줄 수를 채운 뒤 나머지를
+   * 취소하는데, 취소된 작업자가 다시 붙을 때까지 다음 검색이 몇 초씩 기다린다.
    *
    * @param from 포함(에포크 나노초)
    * @param to 포함하지 않음(에포크 나노초)
@@ -55,6 +60,18 @@ public class LokiClient {
     if (baseUrl.isBlank()) {
       throw unavailable("주소 없음");
     }
+    long deadline = System.nanoTime() + TIMEOUT.toNanos();
+    List<RawLogLine> lines = new ArrayList<>();
+    for (long end = to; end > from && lines.size() < limit; ) {
+      // Loki가 쪼개는 경계(정시)에 맞춰야 한 번이 더 쪼개지지 않는다.
+      long start = Math.max(from, (end - 1) / HOUR * HOUR);
+      lines.addAll(find(query, start, end, limit - lines.size(), deadline));
+      end = start;
+    }
+    return lines;
+  }
+
+  private List<RawLogLine> find(String query, long from, long to, int limit, long deadline) {
     // 검색어가 저장소의 접속 기록에 남지 않게 본문으로 보낸다.
     String form =
         Map.of(
@@ -67,14 +84,14 @@ public class LokiClient {
             .stream()
             .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
             .collect(Collectors.joining("&"));
-    HttpResponse<String> response = send(form);
+    HttpResponse<String> response = send(form, deadline);
     if (response.statusCode() != 200) {
       throw unavailable("응답 " + response.statusCode());
     }
     return parse(response.body());
   }
 
-  private HttpResponse<String> send(String form) {
+  private HttpResponse<String> send(String form, long deadline) {
     CompletableFuture<HttpResponse<String>> future = null;
     try {
       HttpRequest request =
@@ -84,7 +101,7 @@ public class LokiClient {
               .build();
       future =
           httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-      return future.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+      return future.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
     } catch (TimeoutException e) {
       // 연결을 끊으면 저장소도 검색을 멈춘다.
       future.cancel(true);
