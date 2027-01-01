@@ -49,6 +49,10 @@ public class AdminCtrReportService {
     }
     long beforeId = Long.MAX_VALUE;
     Cursor cursor = Cursor.parseTimed(encodedCursor);
+    if (cursor != null && cursor.at().toLocalDate().isBefore(EARLIEST)) {
+      throw new DomainException(
+          ErrorCode.COMMON_001_VALIDATION_FAILED, "다음 위치(cursor) 값이 올바르지 않습니다");
+    }
     if (cursor != null && !cursor.at().toLocalDate().isAfter(end)) {
       end = cursor.at().toLocalDate();
       beforeId = cursor.id();
