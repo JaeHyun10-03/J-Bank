@@ -26,6 +26,11 @@ class AdminMigrationIntegrationTest {
       "insert into suspicious_transactions (transaction_id, account_id, rule_type, amount, detail, detected_at, created_at)"
           + " select transaction_id, from_account_id, ?, amount, '단일 거래 금액 초과', now(), now() from transactions";
 
+  /** 이전 버전의 고액현금거래 배치가 보내는 것과 같다. */
+  private static final String OLD_CTR_INSERT =
+      "insert into ctr_report_queue (customer_id, account_id, transaction_date, total_cash_amount, status, created_at)"
+          + " select customer_id, account_id, ?::date, 12000000, 'LOGGED', now() from accounts";
+
   @BeforeAll
   static void start() {
     POSTGRES.start();
@@ -90,6 +95,52 @@ class AdminMigrationIntegrationTest {
         .isEqualTo("VIEWER");
 
     rollback(jdbc);
+  }
+
+  /** 어드민이 있던 버전(V29)의 배치 기록과 고액현금거래를 지킨다. 이전 버전이 보내는 INSERT도 받는다. */
+  @Test
+  void 배치_기록과_보고대상이_있는_V29도_그대로_올라간다() {
+    String database = "from_v29";
+    new JdbcTemplate(dataSource(POSTGRES.getDatabaseName())).execute("create database " + database);
+    DriverManagerDataSource dataSource = dataSource(database);
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    FluentConfiguration flyway =
+        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration");
+    flyway.target("22").load().migrate();
+    insertOldData(jdbc);
+    flyway.target("29").load().migrate();
+    jdbc.execute(
+        """
+        INSERT INTO batch_job_instance VALUES (1, 0, 'ledgerReconciliationJob', 'key');
+        INSERT INTO batch_job_execution (job_execution_id, version, job_instance_id, create_time, status, exit_code)
+        VALUES (1, 2, 1, now(), 'COMPLETED', 'COMPLETED');
+        """);
+    assertThat(jdbc.update(OLD_CTR_INSERT, "2026-12-30")).isPositive();
+    List<String> tables =
+        List.of(
+            "batch_job_instance",
+            "batch_job_execution",
+            "ctr_report_queue",
+            "accounts",
+            "transactions",
+            "audit_log",
+            "suspicious_transactions",
+            "operators");
+    List<String> before = tables.stream().map(table -> hash(jdbc, table, table)).toList();
+
+    flyway.target("latest").load().migrate();
+
+    assertThat(tables.stream().map(table -> hash(jdbc, table, table)).toList()).isEqualTo(before);
+    assertThat(jdbc.queryForObject("select count(*) from reconciliation_runs", Long.class))
+        .isZero();
+    assertThat(jdbc.update(OLD_CTR_INSERT, "2026-12-31")).isPositive();
+  }
+
+  private static DriverManagerDataSource dataSource(String database) {
+    return new DriverManagerDataSource(
+        POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + database),
+        POSTGRES.getUsername(),
+        POSTGRES.getPassword());
   }
 
   private static void rollback(JdbcTemplate jdbc) throws Exception {
