@@ -1,0 +1,19 @@
+{
+  "id": "admin-console",
+  "phase": "waiting",
+  "spec_protocol": 1,
+  "base_head": "2d15f1bcd2567a3e14984ca35e02fd69abaf61a8",
+  "base_status": "",
+  "updated_at": "2027-01-01T06:51:52.054397+00:00",
+  "verifier_calls": [
+    {
+      "at": "2027-01-01T06:49:46.001520+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "da359f3ffbb9eef8ed3749185ab486f715720ca9dcca982523b6e0a81dee7c88"
+    }
+  ],
+  "reason": "계획 검증 결과 대기, 이후 사용자 승인 필요"
+}
