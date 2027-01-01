@@ -76,6 +76,10 @@ public class OperatorSecurityConfig {
                         ADMIN + "/release-requests",
                         ADMIN + "/summary",
                         ADMIN + "/audit-logs",
+                        ADMIN + "/batch/jobs",
+                        ADMIN + "/batch/executions",
+                        ADMIN + "/reconciliations",
+                        ADMIN + "/reconciliations/{reconciliationId}",
                         ADMIN + "/suspicious-transactions")
                     .hasAnyRole(READ)
                     .requestMatchers(HttpMethod.POST, ADMIN + "/customers/search")
