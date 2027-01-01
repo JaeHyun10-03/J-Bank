@@ -827,6 +827,28 @@ describe("고액 이체 인증번호", () => {
     expect(router.replace).toHaveBeenLastCalledWith("/accounts/1/transactions");
   });
 
+  it.each([
+    ["ACC_009_ACCOUNT_STATUS_INVALID", /보내는 계좌를 지금 쓸 수 없어 이체가 취소됐어요/, false],
+    ["ACC_009_ACCOUNT_STATUS_INVALID", /보내는 계좌를 지금 쓸 수 없어 이체가 취소됐어요/, true],
+    ["TXN_004_COUNTERPARTY_ACCOUNT_INVALID", /받는 계좌로 지금 보낼 수 없어 이체가 취소됐어요/, false],
+    ["TXN_004_COUNTERPARTY_ACCOUNT_INVALID", /받는 계좌로 지금 보낼 수 없어 이체가 취소됐어요/, true],
+  ])("계좌가 막혀 %s이면 취소됐다고 알리고 입력을 끝낸다(%#)", async (code, message, lostBefore) => {
+    await sendPending({});
+    if (lostBefore) {
+      // 앞 요청의 응답이 끊겼어도 이 코드는 아직 보내지 않은 이체에만 온다.
+      post.mockRejectedValueOnce(networkError());
+      await verify();
+      await screen.findByText(/처리 결과를 확인하지 못했습니다/);
+    }
+    post.mockRejectedValueOnce(apiError(409, code));
+    await verify();
+    const notice = await screen.findByText(message);
+    expect(notice.textContent).not.toMatch(/정지|휴면/);
+    expect((screen.getByLabelText("인증번호") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "확인" })).toBeNull();
+    expect(screen.getByRole("button", { name: "이체 다시 시도하기" })).toBeTruthy();
+  });
+
   it("인증 응답이 끊긴 채 시간이 다 돼도 취소라 단정하지 않는다", async () => {
     await sendPending({});
     post.mockRejectedValueOnce(networkError());
