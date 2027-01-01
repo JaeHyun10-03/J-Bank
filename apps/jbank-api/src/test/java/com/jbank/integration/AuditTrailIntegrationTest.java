@@ -3,6 +3,7 @@ package com.jbank.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -165,6 +166,123 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
                 receiver.getAccountId()))
         .containsExactly("SUSPENDED", "ACTIVE");
     assertThatThrownBy(() -> changeGrade()).isInstanceOf(RuntimeException.class);
+  }
+
+  /** 이벤트 표에서 "함께 커밋"인 운영 업무 전체. 하나라도 기록 없이 남거나 자료를 주면 실패한다. */
+  @Test
+  void 기록하지_못하면_운영_업무는_되돌리고_개인정보는_주지_않는다() throws Exception {
+    Session admin = loginOperatorWithSameIdAs(customer);
+    Session other = loginOperatorWithSameIdAs(saveCustomer(KycGrade.GENERAL));
+    String operators = "/api/v1/admin/operators";
+    String releases = "/api/v1/admin/release-requests/";
+    String accounts = "/api/v1/admin/accounts/";
+    sendAs(admin, changeStatus("SUSPENDED"), 200);
+    Long pending =
+        jdbcTemplate.queryForObject(
+            "insert into account_release_requests (account_id, status, reason, requested_by, requested_at)"
+                + " values (?, 'PENDING', '확인', ?, now()) returning release_request_id",
+            Long.class,
+            account.getAccountId(),
+            admin.id());
+    jdbcTemplate.update(
+        "update accounts set status = 'SUSPENDED' where account_id = ?", receiver.getAccountId());
+    Long open = saveSuspicious("OPEN", null);
+    Long investigating = saveSuspicious("INVESTIGATING", admin.id());
+    Map<String, String> reason = Map.of("reason", "사유");
+    Map<String, String> temporary = Map.of("temporaryPassword", "Temporary-pass-1");
+    String target = operators + "/" + other.id();
+
+    Map<String, MockHttpServletRequestBuilder> byAdmin = new java.util.LinkedHashMap<>();
+    byAdmin.put(
+        "해제 요청",
+        post(accounts + receiver.getAccountId() + "/release-requests").content(json(reason)));
+    byAdmin.put("해제 취소", post(releases + pending + "/cancel"));
+    byAdmin.put("담당", post("/api/v1/admin/suspicious-transactions/" + open + "/assign"));
+    byAdmin.put(
+        "결론",
+        post("/api/v1/admin/suspicious-transactions/" + investigating + "/conclude")
+            .content(json(Map.of("result", "CLEARED", "memo", "정상"))));
+    byAdmin.put(
+        "운영자 추가",
+        post(operators)
+            .content(
+                json(
+                    Map.of(
+                        "loginId",
+                        "never-saved",
+                        "role",
+                        "VIEWER",
+                        "temporaryPassword",
+                        "Temporary-pass-1"))));
+    byAdmin.put("역할", patch(target + "/role").content(json(Map.of("role", "VIEWER"))));
+    byAdmin.put("중지", patch(target + "/status").content(json(Map.of("status", "DISABLED"))));
+    byAdmin.put("초기화", post(target + "/password-reset").content(json(temporary)));
+    byAdmin.put(
+        "비밀번호 변경",
+        post("/api/v1/admin/me/password")
+            .content(
+                json(Map.of("currentPassword", PASSWORD, "newPassword", "Changed-pass-1234"))));
+    byAdmin.put("고객 검색", post("/api/v1/admin/customers/search").content("{}"));
+    byAdmin.put("고객 상세", get("/api/v1/admin/customers/" + customer.getCustomerId()));
+    byAdmin.put("계좌 상세", get(accounts + account.getAccountId()));
+    byAdmin.put("거래내역", get(accounts + account.getAccountId() + "/transactions"));
+    byAdmin.put("이상거래 목록", get("/api/v1/admin/suspicious-transactions"));
+    byAdmin.put("승인 목록", get("/api/v1/admin/release-requests"));
+    Map<String, MockHttpServletRequestBuilder> byOther = new java.util.LinkedHashMap<>();
+    byOther.put("승인", post(releases + pending + "/approve"));
+    byOther.put("반려", post(releases + pending + "/reject").content(json(reason)));
+
+    String before = operationalState();
+    rejectAuditInserts();
+    for (var request : byAdmin.entrySet()) {
+      rejected(admin, request.getKey(), request.getValue());
+    }
+    for (var request : byOther.entrySet()) {
+      rejected(other, request.getKey(), request.getValue());
+    }
+
+    assertThat(operationalState()).isEqualTo(before);
+  }
+
+  private void rejected(Session operator, String name, MockHttpServletRequestBuilder request)
+      throws Exception {
+    MockHttpServletResponse response =
+        mockMvc
+            .perform(withSession(request.contentType(MediaType.APPLICATION_JSON), operator))
+            .andReturn()
+            .getResponse();
+    assertThat(response.getStatus()).as(name).isEqualTo(500);
+    assertThat(response.getContentAsString()).as(name).doesNotContain(customer.getName());
+  }
+
+  private Long saveSuspicious(String status, Long assignedTo) {
+    return jdbcTemplate.queryForObject(
+        "with t as (insert into transactions (transaction_type, from_account_id, amount, idempotency_key, status)"
+            + " values ('WITHDRAWAL', ?, 1, ?, 'COMPLETED') returning transaction_id)"
+            + " insert into suspicious_transactions (transaction_id, account_id, rule_type, amount, detail, detected_at,"
+            + " case_status, assigned_to) select transaction_id, ?, 'RAPID_REPEATED_TRANSFER', 1, '탐지', now(), ?, ? from t"
+            + " returning suspicious_transaction_id",
+        Long.class,
+        account.getAccountId(),
+        UUID.randomUUID().toString(),
+        account.getAccountId(),
+        status,
+        assignedTo);
+  }
+
+  /** 운영 업무가 바꾸는 표의 내용. */
+  private String operationalState() {
+    StringBuilder state = new StringBuilder();
+    for (String table :
+        List.of("accounts", "operators", "account_release_requests", "suspicious_transactions")) {
+      state.append(
+          jdbcTemplate.queryForObject(
+              "select md5(coalesce(string_agg(t::text, '|' order by t::text), '')) from "
+                  + table
+                  + " t",
+              String.class));
+    }
+    return state.toString();
   }
 
   // 등급을 바꾸는 화면은 아직 없어 이벤트를 직접 발행한다.
