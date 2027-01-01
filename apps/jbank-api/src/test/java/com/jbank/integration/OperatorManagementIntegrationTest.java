@@ -91,13 +91,13 @@ class OperatorManagementIntegrationTest extends AbstractAdminIntegrationTest {
 
   @Test
   void 자기_계정과_체험_계정은_바꿀_수_없다() throws Exception {
-    Session demo = operator(OperatorRole.DEMO);
+    Long demoId = demoOperatorId();
     for (MockHttpServletRequestBuilder request :
         List.of(role(admin.id(), "VIEWER"), status(admin.id(), "DISABLED"), reset(admin.id()))) {
       assertThat(outcome(admin, request)).isEqualTo("409 COMMON_005_CONFLICT");
     }
     for (MockHttpServletRequestBuilder request :
-        List.of(role(demo.id(), "ADMIN"), status(demo.id(), "DISABLED"), reset(demo.id()))) {
+        List.of(role(demoId, "ADMIN"), status(demoId, "DISABLED"), reset(demoId))) {
       assertThat(outcome(admin, request)).isEqualTo("400 COMMON_001_VALIDATION_FAILED");
     }
     assertThat(outcome(admin, role(0L, "VIEWER"))).isEqualTo("404 COMMON_004_NOT_FOUND");

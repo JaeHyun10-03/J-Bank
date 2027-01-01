@@ -16,16 +16,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /** 역할 × 경로 표(REQ-01). 서버에 등록된 경로를 직접 읽어 비교하므로, 새 운영자 경로를 표에 적지 않으면 실패한다. */
+@TestPropertySource(properties = "jbank.operator.demo-login=true")
 class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
 
-  // 표의 글자: V 조회, P 처리, A 관리자, C 비밀번호를 바꿔야 하는 운영자
-  private static final String EVERYONE = "VPAC";
-  private static final String READ = "VPA";
+  // 표의 글자: V 조회, P 처리, A 관리자, D 체험, C 비밀번호를 바꿔야 하는 운영자
+  private static final String EVERYONE = "VPADC";
+  private static final String READ = "VPAD";
   private static final String PROCESS = "PA";
   private static final String MANAGE = "A";
 
@@ -34,7 +36,7 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
           Map.ofEntries(
               Map.entry("GET /api/v1/admin/me", EVERYONE),
               Map.entry("POST /api/v1/admin/auth/logout", EVERYONE),
-              Map.entry("POST /api/v1/admin/me/password", EVERYONE),
+              Map.entry("POST /api/v1/admin/me/password", "VPAC"),
               Map.entry("GET /api/v1/admin/operators", MANAGE),
               Map.entry("POST /api/v1/admin/operators", MANAGE),
               Map.entry("PATCH /api/v1/admin/operators/{operatorId}/role", MANAGE),
@@ -61,7 +63,8 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
               Map.entry("PATCH /api/v1/accounts/{accountId}/status", PROCESS)));
 
   /** 로그인하지 않고 쓰는 경로. */
-  private static final Set<String> PUBLIC = Set.of("POST /api/v1/admin/auth/login");
+  private static final Set<String> PUBLIC =
+      Set.of("POST /api/v1/admin/auth/login", "POST /api/v1/admin/auth/demo-login");
 
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
 
@@ -94,6 +97,8 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
     sessions.put('V', operator(OperatorRole.VIEWER));
     sessions.put('P', operator(OperatorRole.PROCESSOR));
     sessions.put('A', operator(OperatorRole.ADMIN));
+    resetDemoLimits();
+    sessions.put('D', demo());
     sessions.put('C', operator(OperatorRole.ADMIN, true));
 
     for (Map.Entry<String, String> row : EXPECTED.entrySet()) {
@@ -155,8 +160,9 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
 
     for (Session session : sessions.values()) {
       assertThat(outcome(session, request("POST /api/v1/admin/auth/logout"))).isEqualTo("204");
+      // 체험 계정은 여러 방문자가 함께 써서 한 사람이 나가도 토큰을 폐기하지 않는다.
       assertThat(outcome(session, request("GET /api/v1/admin/me")))
-          .isEqualTo("401 COMMON_002_UNAUTHORIZED");
+          .isEqualTo(session == sessions.get('D') ? "200" : "401 COMMON_002_UNAUTHORIZED");
     }
   }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jbank.auth.domain.Operator;
+import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.repository.OperatorRepository;
 import com.jbank.auth.service.OperatorBootstrap;
 import java.util.List;
@@ -86,6 +87,20 @@ class OperatorBootstrapTest {
     assertThat(operators.get(0).getPasswordHash()).startsWith("$2").doesNotContain(PASSWORD);
     assertThat(passwordEncoder.matches(PASSWORD, operators.get(0).getPasswordHash())).isTrue();
     assertThat(output).contains("최초 운영자 계정을 만들었습니다").doesNotContain(PASSWORD);
+  }
+
+  @Test
+  void 체험_계정만_있으면_최초_관리자를_만든다() {
+    operatorRepository.save(new Operator("demo-1", "!", OperatorRole.DEMO, false));
+
+    bootstrap("admin", PASSWORD);
+
+    assertThat(operatorRepository.findByLoginId("admin"))
+        .hasValueSatisfying(
+            admin -> {
+              assertThat(admin.getRole()).isEqualTo(OperatorRole.ADMIN);
+              assertThat(admin.isPasswordChangeRequired()).isFalse();
+            });
   }
 
   @Test

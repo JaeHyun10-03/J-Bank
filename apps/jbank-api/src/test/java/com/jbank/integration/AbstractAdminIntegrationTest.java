@@ -4,13 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jbank.auth.domain.OperatorRole;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** 역할별 운영자로 실제 로그인해 운영자 API를 부르는 시험의 공통 기반. */
 abstract class AbstractAdminIntegrationTest extends AbstractRoleIntegrationTest {
+
+  @Autowired private StringRedisTemplate redisTemplate;
 
   /** 역할을 정해 운영자를 만들고 로그인한다. 비밀번호는 이미 바꾼 상태다. */
   protected Session operator(OperatorRole role) throws Exception {
@@ -29,6 +35,34 @@ abstract class AbstractAdminIntegrationTest extends AbstractRoleIntegrationTest 
             role.name(),
             passwordChangeRequired);
     return loginOperator(id, loginId);
+  }
+
+  /** 체험 계정은 DB에 하나뿐이라 다른 시험이 만든 것이 있으면 그대로 쓴다. */
+  protected Long demoOperatorId() {
+    jdbcTemplate.update(
+        "insert into operators (login_id, password_hash, status, role) values ('demo-test', '!', 'ACTIVE', 'DEMO')"
+            + " on conflict do nothing");
+    return jdbcTemplate.queryForObject(
+        "select operator_id from operators where role = 'DEMO'", Long.class);
+  }
+
+  /** 체험 횟수는 Redis에 1분 동안 남는다. 앞 시험이 쓴 횟수를 지운다. */
+  protected void resetDemoLimits() {
+    redisTemplate.delete(List.of("rate:demo-operator-login", "rate:demo-operator-request"));
+  }
+
+  protected Session demo() throws Exception {
+    MockHttpServletResponse response =
+        mockMvc
+            .perform(MockMvcRequestBuilders.post("/api/v1/admin/auth/demo-login"))
+            .andReturn()
+            .getResponse();
+    assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+    return new Session(
+        demoOperatorId(),
+        response.getCookie("operator_token"),
+        null,
+        response.getCookie("OPERATOR-XSRF-TOKEN"));
   }
 
   protected MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder request, Object body)
