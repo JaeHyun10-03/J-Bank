@@ -96,7 +96,8 @@ j-bank/
 │   │       │   │   │   └── fds/                 # 간이 이상거래 규칙
 │   │       │   │   │
 │   │       │   │   ├── admin/                   # 운영자 화면 API. 여러 도메인을 함께 읽고 체험 응답을 가린다
-│   │       │   │   │   └── (controller/service/repository/dto)
+│   │       │   │   │   ├── (controller/service/repository/dto)
+│   │       │   │   │   └── log/                 # Loki 검색과 가리기
 │   │       │   │   │
 │   │       │   │   └── batch/                   # Spring Batch 잡 정의, 도메인 조율
 │   │       │   │       ├── interest/            # 이자 계산과 만기 처리

@@ -87,7 +87,7 @@ api 관리 포트의 `api:9095/actuator/prometheus`를 인증 없이 15초마다
 
 postgres-exporter가 교착 카운터(`pg_stat_database_deadlocks`)와 DB 접속 상태(`pg_up`)를 낸다. postgres는 `log_lock_waits=on`으로 1초 넘는 락 대기를 로그에 남긴다.
 
-로그는 alloy가 컨테이너 로그를 읽어 loki로 보내고(보관 15일), Grafana Loki 데이터소스에서 `container`·`service` 라벨로 조회한다. alloy는 socket-proxy를 거쳐 도커 API의 조회·로그 GET만 쓴다. 운영의 로그 수집 세 서비스는 `logs` 프로필이며 메모리 기준(유휴 600MiB, 배치 중 150MiB)에 미달하면 끈다(ADR 0014, `docs/runbook/observability.md`).
+로그는 alloy가 컨테이너 로그를 읽어 loki로 보내고(보관 15일), Grafana Loki 데이터소스에서 `container`·`service` 라벨로 조회한다. 운영자는 어드민의 서버 로그 화면에서도 api를 거쳐 가려진 로그를 찾는다(ADR 0020). alloy는 5초마다 컨테이너를 찾아 짧게 끝나는 배치도 수집하고, socket-proxy를 거쳐 도커 API의 조회·로그 GET만 쓴다. 운영의 로그 수집 세 서비스는 `logs` 프로필이며 메모리 기준(유휴 600MiB, 배치 중 150MiB)에 미달하면 끈다(ADR 0014, `docs/runbook/observability.md`).
 
 대시보드는 `J-Bank 운영`(uid `jbank-transfer`, `dashboards/json/jbank-transfer.json`) 하나다. Grafana가 프로비저닝 폴더를 디렉터리로 마운트하고 30초마다 다시 읽으므로 파일만 바꾸면 재시작 없이 반영된다. 패널은 네 행으로 나뉜다.
 

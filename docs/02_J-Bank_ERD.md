@@ -16,6 +16,7 @@ DB: PostgreSQL 기준
 | v1.4 | 2026-12-24 | Operator 추가, 거래 유형에 INTEREST·MATURITY_PRINCIPAL 명시, 가입 중 계약의 계좌 부분 인덱스 추가, assessed_by 값 정정 |
 | v1.5 | 2026-12-24 | ScheduledTransfer·ScheduledTransferRun 추가(V22), 원장의 거래 뒤 잔액 조회 인덱스 추가(V21) |
 | v1.6 | 2027-01-01 | Operator에 역할·비밀번호 변경 필요 추가(V25·V29), AuditLog에 요청 번호 추가(V23), AccountReleaseRequest·SuspiciousTransaction 추가(V27·V28), 운영자 목록용 인덱스 반영(V24·V26) |
+| v1.7 | 2027-01-01 | ReconciliationRun·ReconciliationMismatch 추가(V30), 고액현금거래의 거래일 인덱스를 실제로 생성(V31) |
 
 ## 1. ERD 다이어그램
 
@@ -413,6 +414,21 @@ CHECK 제약으로 승인된 행은 `decided_by`가 있고 `requested_by`와 달
 | concluded_by / concluded_at | BIGINT FK / TIMESTAMPTZ | NULL | 결론을 낸 운영자 |
 | conclusion_memo | VARCHAR(500) | NULL | 결론이 나면 필수 |
 
+### 2.13 ReconciliationRun, ReconciliationMismatch
+
+원장 대사를 실행할 때마다 한 건, 어긋난 계좌마다 한 행을 남긴다(ADR 0020).
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| run_id | BIGSERIAL | PK | |
+| finished_at | TIMESTAMPTZ | NOT NULL | |
+| checked_accounts, mismatched_accounts | INTEGER | NOT NULL | 확인한 계좌와 어긋난 계좌의 수. 100건이 넘어도 전체를 센다 |
+| transfer_debit_total, transfer_credit_total, unapplied_credit_total | NUMERIC(25,2) | NOT NULL | 이체의 차변·대변 합과 미반영 입금 합 |
+| transfer_balanced | BOOLEAN | NOT NULL | 차변 = 대변 + 미반영 입금 |
+| stale_credit_count | BIGINT | NOT NULL | 1분 넘게 반영되지 않은 입금 수 |
+
+`reconciliation_mismatches`의 기본 키는 (run_id, account_id)이고 잔액 캐시와 원장 합을 담는다. 실행마다 최대 100건이다. 저장할 때 계좌 행을 잠그지 않도록 계좌에 외래 키를 걸지 않는다.
+
 ## 3. 인덱스 설계
 
 | 테이블 | 인덱스 | 목적 |
@@ -438,7 +454,7 @@ CHECK 제약으로 승인된 행은 `decided_by`가 있고 `requested_by`와 달
 | scheduled_transfer | INDEX(customer_id, scheduled_transfer_id) | 고객의 예약 목록 |
 | audit_log | INDEX(occurred_at, log_id), INDEX(actor_id, occurred_at, log_id), INDEX(target_id, occurred_at, log_id) | 기간별·행위자별·대상별 최신순 조회(V24). 시각이 같은 행이 있어 번호까지 정렬한다 |
 | audit_log | INDEX(request_id) WHERE request_id IS NOT NULL | 요청 번호로 찾기(V23) |
-| ctr_report_queue | INDEX(transaction_date) | 일자별 배치 조회 |
+| ctr_report_queue | INDEX(transaction_date, report_id) | 거래일의 최신순 조회(V31) |
 
 이 표의 인덱스 가운데 두 개의 부분 인덱스만 초기부터 생성한다. 나머지 조회용 인덱스는 구현계획 7.3절에 따라 W6의 측정 후에 근거와 함께 반영한다. 부분 인덱스 두 개를 예외로 두는 이유는 둘 다 폴링이나 스케줄러가 주기적으로 반복 실행하는 조회이고, 테이블이 커질수록 비용이 나빠지는 구조여서 데이터가 적을 때 넣어두는 편이 낫기 때문이다.
 

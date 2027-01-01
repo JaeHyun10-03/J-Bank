@@ -10,6 +10,7 @@
 | v1.3 | 2026-12-24 | 인증·갱신 토큰에 종류 표시를 넣고 용도가 맞을 때만 받도록 2.2절과 API-014 보정 |
 | v1.4 | 2026-12-24 | 가입 휴대폰 인증(API-025·026), 예금주·최근 계좌 조회(API-027·028), 예약·자동이체(API-029~032) 추가. API-001에 `phoneVerificationId` 필수, API-010 응답 확장과 최신순 고정, `Idempotency-Key`를 UUID로 제한, COMMON_008·009와 ACC_014 추가 |
 | v1.5 | 2027-01-01 | 운영자 역할과 API-033~041 추가. API-004는 해제를 직접 하지 못하고(ACC_015), API-016은 정지된 계좌의 이체를 취소한다. API-020·022는 쪽 번호 대신 커서를 쓰고 기간 조건을 받는다(기존 응답과 호환되지 않음) |
+| v1.6 | 2027-01-01 | 배치 현황·원장 대사·서버 로그(API-042~044) 추가, API-021 구현, API-036에 경고 추가. 모든 응답에 `X-Request-Id`를 주고, 인증 중 서버 오류는 401이 아니라 500(COMMON_006)으로 답한다 |
 
 ## 관련 문서
 
@@ -213,6 +214,9 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-039 | GET | /admin/accounts/{accountId}, /transactions | 계좌 상세와 거래내역 | FR-SUP-005 | 필요, 운영자 |
 | API-040 | GET, POST | /admin/accounts/{accountId}/release-requests, /admin/release-requests 아래 | 해제 요청·승인·반려·취소 | FR-ACC-003 | 조회는 운영자, 처리는 처리·관리자 |
 | API-041 | POST | /admin/suspicious-transactions/{id}/assign, /conclude | 이상거래 맡기, 결론 | FR-SUP-003 | 필요, 처리·관리자 |
+| API-042 | GET | /admin/batch/jobs, /admin/batch/executions | 배치 잡 현황과 실행 이력 | FR-SUP-005 | 필요, 운영자 |
+| API-043 | GET | /admin/reconciliations, /{reconciliationId} | 원장 대사 결과와 어긋난 계좌 | FR-SUP-005 | 필요, 운영자 |
+| API-044 | POST | /admin/server-logs/search | 서버 로그 검색 | FR-SUP-005 | 필요, 조회·처리·관리자(체험 불가) |
 
 이하 상세 명세에서 Endpoint는 `/api/v1` 접두어를 생략하고 표기한다.
 
@@ -889,7 +893,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-036 GET /admin/summary
 
-미확인 이상거래, 승인을 기다리는 해제 요청, 정지된 계좌의 건수다.
+미확인 이상거래, 승인을 기다리는 해제 요청, 정지된 계좌의 건수다. `failedBatchJobs`는 마지막 실행이 실패하거나 중단된 잡의 수, `reconciliation`은 마지막 원장 대사의 상태(`OK`, `PROBLEM`, `NO_RECORD`)다.
 
 ### API-037 POST /admin/customers/search
 
@@ -936,7 +940,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-021 GET /admin/ctr-reports
 
-아직 구현하지 않았다. CtrReportQueue의 판별 결과를 조회하는 용도이며 `admin-logs` 작업에서 다룬다.
+쿼리 파라미터: `from`, `to`(거래일, 생략하면 전체), `cursor`, `size`. 배치가 적재한 판별 결과를 거래일의 최신순으로 준다. 실제 보고 기관에는 보내지 않는다. 체험 계정에는 이름과 계좌번호를 가려 준다.
 
 ### API-022 GET /admin/suspicious-transactions
 
@@ -945,6 +949,33 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 ### API-041 POST /admin/suspicious-transactions/{id}/assign, /conclude
 
 맡으면 누른 사람이 담당자가 된다. 결론은 `result`(`CLEARED`, `CONFIRMED`)와 `memo`(1~500자)이고 담당자나 관리자만 낸다. 그 밖의 처리 역할은 403, 이미 맡았거나 결론이 난 건은 409(COMMON_005)다. 결론을 내도 계좌 상태는 바뀌지 않는다.
+
+### API-042 GET /admin/batch/jobs, /admin/batch/executions
+
+잡마다 마지막 실행과 마지막 성공을 준다. 이력은 `job`, `cursor`, `size`를 받는다. 실패 이유는 예외 종류만 주고 메시지는 값이 섞일 수 있어 주지 않는다.
+
+| 상태 | 뜻 |
+|---|---|
+| RUNNING, STALLED | 실행 중, 시작한 지 30분이 넘도록 끝나지 않음 |
+| SUCCEEDED, FAILED | 성공, 실패 |
+| ABANDONED | 서버가 꺼져 끊긴 실행을 부팅 때 정리함 |
+| NOT_CHECKED | 성공으로 끝났지만 할 일을 건너뜀. 마지막 성공으로 세지 않는다 |
+
+### API-043 GET /admin/reconciliations, /admin/reconciliations/{reconciliationId}
+
+확인한 계좌와 어긋난 계좌의 수, 이체의 차변·대변·미반영 입금 합, 오래 반영되지 않은 입금 수를 준다. 상세는 어긋난 계좌를 최대 100건 준다.
+
+### API-044 POST /admin/server-logs/search
+
+본문: `source`(SERVER, REQUEST, BATCH, DATABASE), `minimumLevel`(ERROR, WARN), `requestId`, `keyword`(1~100자), `from`, `to`, `cursor`, `size`(최대 100, 기본 50). 기간을 생략하면 최근 1시간이고 최대 24시간이다. 검색어에 고객의 값이 들 수 있어 주소에 남지 않게 본문으로 받는다.
+
+고객의 값으로 보이는 글자는 가려서 준다. 검색할 때마다 `PERSONAL_DATA_VIEWED`를 남기고 검색어는 남기지 않는다.
+
+| 코드 | HTTP 상태 | 설명 |
+|---|---|---|
+| COMMON_001_VALIDATION_FAILED | 400 | 24시간을 넘거나 거꾸로 된 기간, 검색어 길이 |
+| COMMON_010_TOO_MANY_REQUESTS | 429 | 이미 2건이 검색 중 |
+| COMMON_011_SERVICE_UNAVAILABLE | 503 | 로그 저장소가 꺼졌거나 5초 안에 답하지 않음 |
 
 ## 9. 요청/응답 스키마와 ERD의 매핑
 
