@@ -45,6 +45,9 @@ public class LedgerReconciliationJobConfig {
                 accountRepository, ledgerEntryRepository, pendingCreditRepository),
             transactionManager)
         .transactionAttribute(snapshot)
+        // 운영은 인자 없이 실행해 매번 같은 JobInstance다. 이 설정이 없으면 한 번 성공한 뒤로는 스텝을 건너뛰고
+        // 검사하지 않은 채 성공으로 끝난다.
+        .allowStartIfComplete(true)
         .build();
   }
 }
