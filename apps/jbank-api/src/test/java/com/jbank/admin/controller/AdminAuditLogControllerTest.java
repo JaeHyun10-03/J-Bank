@@ -1,4 +1,4 @@
-package com.jbank.support.audit.controller;
+package com.jbank.admin.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -29,7 +29,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(AuditLogController.class)
+@WebMvcTest(AdminAuditLogController.class)
 @Import({
   SecurityConfig.class,
   OperatorSecurityConfig.class,
@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
 })
 @TestPropertySource(
     properties = "jbank.jwt.secret=test-secret-key-at-least-32-bytes-long-for-hs256")
-class AuditLogControllerTest {
+class AdminAuditLogControllerTest {
 
   @Autowired private MockMvc mockMvc;
   @MockitoBean private OperatorAuthService operatorAuthService;

@@ -1,4 +1,4 @@
-package com.jbank.support.fds.controller;
+package com.jbank.admin.controller;
 
 import com.jbank.global.response.ApiResponse;
 import com.jbank.global.response.PageResponse;
@@ -19,11 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "이상거래 탐지", description = "운영자용 이상거래 탐지 결과 조회 API")
 @RestController
 @RequestMapping("/api/v1/admin")
-public class SuspiciousTransactionController {
+public class AdminSuspiciousTransactionController {
 
   private final SuspiciousTransactionService suspiciousTransactionService;
 
-  public SuspiciousTransactionController(
+  public AdminSuspiciousTransactionController(
       SuspiciousTransactionService suspiciousTransactionService) {
     this.suspiciousTransactionService = suspiciousTransactionService;
   }

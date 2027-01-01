@@ -1,4 +1,4 @@
-package com.jbank.support.audit.controller;
+package com.jbank.admin.controller;
 
 import com.jbank.global.response.ApiResponse;
 import com.jbank.global.response.PageResponse;
@@ -18,11 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "감사 로그", description = "운영자용 감사 로그 조회 API")
 @RestController
 @RequestMapping("/api/v1/admin")
-public class AuditLogController {
+public class AdminAuditLogController {
 
   private final AuditLogService auditLogService;
 
-  public AuditLogController(AuditLogService auditLogService) {
+  public AdminAuditLogController(AuditLogService auditLogService) {
     this.auditLogService = auditLogService;
   }
 

@@ -85,4 +85,16 @@ class DependencyDirectionTest {
         .resideInAPackage(BASE + ".account..")
         .check(classes);
   }
+
+  // 운영자 화면용 조회는 여러 도메인을 함께 읽는다. 반대로 도메인이 운영자 화면을 알면 서로 물고 물린다.
+  @Test
+  void onlyAdminDependsOnAdmin() {
+    noClasses()
+        .that()
+        .resideOutsideOfPackage(BASE + ".admin..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage(BASE + ".admin..")
+        .check(classes);
+  }
 }
