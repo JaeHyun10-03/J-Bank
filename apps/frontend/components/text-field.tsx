@@ -89,3 +89,32 @@ export function SelectField({
     </FieldFrame>
   );
 }
+
+/** 입력칸과 같은 모양의 여러 줄 입력. 쓴 글자 수를 함께 보인다. */
+export function TextAreaField({
+  label,
+  error,
+  value,
+  maxLength,
+  className,
+  ...props
+}: Omit<FieldProps, "hint" | "trailing"> & {
+  value: string;
+  maxLength: number;
+} & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  return (
+    <FieldFrame id={id} label={label} error={error} hint={`${value.length}/${maxLength}자`}>
+      <textarea
+        id={id}
+        rows={3}
+        value={value}
+        maxLength={maxLength}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-note`}
+        className={cn(CONTROL, "block py-[14px]", className)}
+        {...props}
+      />
+    </FieldFrame>
+  );
+}
