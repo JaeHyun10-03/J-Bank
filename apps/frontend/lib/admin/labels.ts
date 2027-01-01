@@ -69,6 +69,22 @@ export const TRANSACTION_STATUS: Record<string, string> = {
   FAILED: "실패",
 };
 
+export const BATCH_JOB: Record<string, string> = {
+  INTEREST_MATURITY: "만기·이자 지급",
+  LEDGER_RECONCILIATION: "원장 대사",
+  CTR_DETECTION: "고액현금거래 탐지",
+  FDS_DETECTION: "이상거래 탐지",
+};
+
+export const BATCH_STATUS: Record<string, string> = {
+  RUNNING: "실행 중",
+  STALLED: "멈춘 것 같음",
+  SUCCEEDED: "성공",
+  NOT_CHECKED: "건너뜀",
+  FAILED: "실패",
+  ABANDONED: "중단됨",
+};
+
 export const ACTOR: Record<string, string> = {
   CUSTOMER: "고객",
   OPERATOR: "운영자",
