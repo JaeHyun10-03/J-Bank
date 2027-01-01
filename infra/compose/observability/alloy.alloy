@@ -2,6 +2,8 @@
 
 discovery.docker "containers" {
   host = "tcp://socket-proxy:2375"
+  // 기본값(1분)이면 그 전에 끝나는 배치 컨테이너는 찾지 못해 로그가 남지 않는다.
+  refresh_interval = "5s"
 }
 
 discovery.relabel "containers" {
