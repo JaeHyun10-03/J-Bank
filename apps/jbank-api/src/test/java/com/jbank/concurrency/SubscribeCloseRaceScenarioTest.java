@@ -6,6 +6,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountNumberGenerator;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.service.AccountService;
+import com.jbank.account.service.PendingReleaseCloser;
 import com.jbank.global.config.ClockConfig;
 import com.jbank.global.exception.DomainException;
 import com.jbank.global.exception.ErrorCode;
@@ -44,6 +45,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 @Import({
   ProductService.class,
   AccountService.class,
+  PendingReleaseCloser.class,
   ClockConfig.class,
   AccountNumberGenerator.class
 })

@@ -17,6 +17,7 @@ import com.jbank.account.dto.AccountStatusChangeResponse;
 import com.jbank.account.dto.CustomerAccountSummaryResponse;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.account.service.AccountService;
+import com.jbank.account.service.PendingReleaseCloser;
 import com.jbank.common.crypto.HmacKeyHolder;
 import com.jbank.common.crypto.PiiEncryptionKeyHolder;
 import com.jbank.customer.domain.Customer;
@@ -66,6 +67,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
   HmacKeyHolder.class,
   AccountNumberGenerator.class,
   AccountService.class,
+  PendingReleaseCloser.class,
   ClockConfig.class,
   AuditLogListener.class
 })

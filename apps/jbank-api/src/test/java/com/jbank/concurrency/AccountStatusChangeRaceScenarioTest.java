@@ -8,6 +8,7 @@ import com.jbank.account.domain.AccountNumberGenerator;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.dto.AccountStatusChangeRequest;
 import com.jbank.account.service.AccountService;
+import com.jbank.account.service.PendingReleaseCloser;
 import com.jbank.global.config.ClockConfig;
 import com.jbank.global.exception.ErrorCode;
 import java.math.BigDecimal;
@@ -26,7 +27,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 해지·상태 변경이 잔액 갱신과 겹칠 때 입금이 사라지지 않아야 한다(ADR 0012). 예전에는 락 없이 읽은 옛 잔액으로 전체 컬럼 UPDATE를 해 동시에 반영된 입금을
  * 덮어썼다.
  */
-@Import({AccountService.class, ClockConfig.class, AccountNumberGenerator.class})
+@Import({
+  AccountService.class,
+  PendingReleaseCloser.class,
+  ClockConfig.class,
+  AccountNumberGenerator.class
+})
 class AccountStatusChangeRaceScenarioTest extends AbstractConcurrencyTest {
 
   @Autowired private AccountService accountService;

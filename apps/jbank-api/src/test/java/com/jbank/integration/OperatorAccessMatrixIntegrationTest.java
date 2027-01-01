@@ -44,6 +44,11 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
               Map.entry("GET /api/v1/admin/customers/{customerId}", READ),
               Map.entry("GET /api/v1/admin/accounts/{accountId}", READ),
               Map.entry("GET /api/v1/admin/accounts/{accountId}/transactions", READ),
+              Map.entry("GET /api/v1/admin/release-requests", READ),
+              Map.entry("POST /api/v1/admin/accounts/{accountId}/release-requests", PROCESS),
+              Map.entry("POST /api/v1/admin/release-requests/{releaseRequestId}/approve", PROCESS),
+              Map.entry("POST /api/v1/admin/release-requests/{releaseRequestId}/reject", PROCESS),
+              Map.entry("POST /api/v1/admin/release-requests/{releaseRequestId}/cancel", PROCESS),
               Map.entry("GET /api/v1/admin/audit-logs", READ),
               Map.entry("GET /api/v1/admin/suspicious-transactions", READ),
               Map.entry("PATCH /api/v1/accounts/{accountId}/status", PROCESS)));
