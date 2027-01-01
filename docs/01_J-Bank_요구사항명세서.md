@@ -35,6 +35,7 @@
 | v1.5 | 2026-07-21 | 공동인증서/금융인증서/민간인증서 연동 불가 사유와 대안을 7.1절에 추가 |
 | v1.6 | 2026-07-26 | 지급정지 금액과 출금 가능 금액 개념을 용어 정의와 FR-TXN-002, FR-AUTH-003에 반영.  |
 | v1.7 | 2026-07-27 | 프로젝트명을 J-Bank로 변경. 7.1절의 모의 전자서명 모듈을 보류로 확정 |
+| v1.8 | 2027-01-01 | 해제 승인, 이상거래 처리, 감사로그 대상 확대, 운영자 화면(FR-SUP-005)과 API-033~041 반영 |
 
 ## 2. 시스템 개요
 
@@ -84,6 +85,7 @@
 | FR-SUP-001 | 감사 로그 기록 | Should | Phase 2 |
 | FR-SUP-003 | 이상거래 탐지 | Could | Phase 3 |
 | FR-SUP-004 | 고액현금거래 보고대상 판별(CTR 목업) | Could | Phase 3 |
+| FR-SUP-005 | 운영자 화면과 권한 | Should | Phase 3 |
 
 ### 3.1 계좌 관리
 
@@ -98,7 +100,7 @@
 - 설명: 등록된 고객이 신규 입출금 계좌를 개설한다. 계좌 신규개설은 CDD 의무 발생 사유이므로, FR-ACC-001의 고객확인 절차를 통과한 고객만 계좌를 개설할 수 있다.
 - 처리 절차: 고객 상태 및 CDD 완료 여부 확인(미완료 시 거절), 계좌번호 채번, 계좌 마스터 생성, 초기 입금액이 있으면 최초 원장 엔트리 생성 / Must, Phase 1
 
-**FR-ACC-003 계좌 상태 관리** — 운영자가 계좌 상태를 상태 머신 규칙에 따라 변경하고 상태별 거래 제한을 적용. 누가 바꿨는지 감사로그에 남긴다. / Must, Phase 1
+**FR-ACC-003 계좌 상태 관리** — 운영자가 계좌 상태를 상태 머신 규칙에 따라 변경하고 상태별 거래 제한을 적용. 누가 왜 바꿨는지 감사로그에 남긴다. 정지와 휴면은 사유를 적으면 바로 적용하고, 정상으로 되돌리는 일은 요청하지 않은 다른 운영자가 승인해야 한다. 정지하면 인증을 기다리던 이체도 나가지 않는다. 근거는 ADR 0019에 있다. / Must, Phase 1
 
 **FR-ACC-004 계좌 해지** — 잔액 0원, 지급정지 금액 0원, 가입 중인 상품이 없음을 확인한 후 계좌 상태를 해지로 변경하고 이후 거래 요청을 차단한다. 잔액이 0원이어도 지급정지 금액이 남아 있으면 2차 인증 대기 중인 거래가 존재한다는 뜻이므로 해지를 거절한다. 가입 중인 상품이 있으면 만기에 원금과 이자를 돌려받을 계좌가 없어지므로 거절한다. 이 계좌에서 나가는 예약·자동이체가 진행 중이면 먼저 취소하도록 거절한다. / Must, Phase 1
 
@@ -175,13 +177,18 @@
 
 ### 3.5 지원 기능(감사로그, 이상거래탐지)
 
-**FR-SUP-001 감사 로그 기록** — 모든 금전 거래와 계좌 상태 변경을 append-only로 기록한다. 서비스 코드에 로그 호출을 흩뿌리지 않고 도메인 이벤트를 발행해 별도 리스너가 저장하는 구조로 구현한다. / Should, Phase 2
+**FR-SUP-001 감사 로그 기록** — 모든 금전 거래, 계좌 상태 변경, 운영자의 처리와 개인정보 열람, 로그인 결과를 append-only로 기록한다. 금전 거래와 운영자 행동은 기록과 함께 커밋해, 기록 없이 반영되지 않는다. 서비스 코드에 로그 호출을 흩뿌리지 않고 도메인 이벤트를 발행해 별도 리스너가 저장하는 구조로 구현한다. / Should, Phase 2
 
-**FR-SUP-003 이상거래 탐지** — 룰 기반 FDS 간이 버전. / Could, Phase 3
+**FR-SUP-003 이상거래 탐지** — 룰 기반 FDS 간이 버전. 운영자가 걸린 거래를 맡아 정상 또는 의심 확정으로 결론을 낸다. 확정만으로 계좌를 정지하지 않는다. / Could, Phase 3
 
 **FR-SUP-004 고액현금거래 보고대상 판별(CTR 목업)**
 - 설명: 동일인 명의로 1거래일 동안 1천만원 이상의 현금이 입출금된 경우를 보고대상으로 판별한다. 실제로는 금융정보분석원(KoFIU) 전산망에 자동 보고해야 하나, 이 보고망은 감독당국 승인과 기관 간 계약을 거친 금융기관만 접속할 수 있어, 그런 승인 절차를 거치지 않은 개발 환경에서는 연동이 불가능하다. 보고대상 판별과 내부 큐 적재까지만 구현하고, 실제 전송은 로그 출력으로 대체한다.
 - 처리 절차: 동일인 명의 계좌의 1거래일 현금 입출금 합산 → 1천만원 이상 여부 판별 → 보고대상이면 큐 적재 후 로그 출력 / Could, Phase 3
+
+**FR-SUP-005 운영자 화면과 권한**
+- 설명: 운영자가 화면에서 고객과 계좌를 찾고, 정지와 해제, 이상거래 처리, 감사로그 확인을 한다.
+- 권한: 조회·처리·관리자·체험 네 역할이다. 체험은 비밀번호 없이 30분 동안 조회만 하고, 개인정보는 서버가 가린 값만 준다. 설정(`jbank.operator.demo-login`, 기본 꺼짐)을 켠 환경에서만 쓸 수 있다.
+- 주민등록번호는 어떤 역할에게도 주지 않는다. 고객의 정보를 연 사실은 감사로그에 남는다. / Should, Phase 3
 
 ## 4. 비기능 요구사항
 | NFR ID | 항목 | 요구사항 상세 | 적용 Phase |
@@ -237,6 +244,7 @@
 | API-020 | GET | /api/v1/admin/audit-logs | 감사 로그 조회 | FR-SUP-001 |
 | API-021 | GET | /api/v1/admin/ctr-reports | 고액현금거래 보고대상 조회 | FR-SUP-004 |
 | API-022 | GET | /api/v1/admin/suspicious-transactions | 이상거래 탐지 결과 조회 | FR-SUP-003 |
+| API-023, API-024 | POST | /api/v1/admin/auth/login, /logout | 운영자 로그인, 로그아웃 | FR-SUP-005 |
 | API-025 | POST | /api/v1/customers/phone-verifications | 가입 휴대폰 인증번호 발급 | FR-AUTH-004 |
 | API-026 | POST | /api/v1/customers/phone-verifications/{verificationId}/confirm | 가입 휴대폰 인증번호 확인 | FR-AUTH-004 |
 | API-027 | POST | /api/v1/transfers/recipient-lookups | 예금주 조회 | FR-TXN-007 |
@@ -245,6 +253,15 @@
 | API-030 | POST | /api/v1/scheduled-transfers/{scheduledTransferId}/otp-verifications | 고액 예약 인증 확인 | FR-TXN-008 |
 | API-031 | GET | /api/v1/scheduled-transfers, /{scheduledTransferId}, /{scheduledTransferId}/runs | 예약 목록·상세·회차 결과 조회 | FR-TXN-008 |
 | API-032 | POST | /api/v1/scheduled-transfers/{scheduledTransferId}/cancel | 예약·자동이체 취소 | FR-TXN-008 |
+| API-033 | POST | /api/v1/admin/auth/demo-login | 체험 로그인 | FR-SUP-005 |
+| API-034 | GET, POST | /api/v1/admin/me, /me/password | 내 정보, 비밀번호 변경 | FR-SUP-005 |
+| API-035 | GET, POST, PATCH | /api/v1/admin/operators, /{operatorId}/role, /status, /password-reset | 운영자 관리 | FR-SUP-005 |
+| API-036 | GET | /api/v1/admin/summary | 처리할 일의 건수 | FR-SUP-005 |
+| API-037 | POST | /api/v1/admin/customers/search | 고객 검색 | FR-SUP-005 |
+| API-038 | GET | /api/v1/admin/customers/{customerId} | 고객 상세 | FR-SUP-005 |
+| API-039 | GET | /api/v1/admin/accounts/{accountId}, /transactions | 계좌 상세와 거래내역 | FR-SUP-005 |
+| API-040 | GET, POST | /api/v1/admin/accounts/{accountId}/release-requests, /api/v1/admin/release-requests | 해제 요청·승인·반려·취소 | FR-ACC-003 |
+| API-041 | POST | /api/v1/admin/suspicious-transactions/{id}/assign, /conclude | 이상거래 맡기, 결론 | FR-SUP-003 |
 
 API별 요청/응답 스키마, 에러코드, 인증 요건 등 상세 명세는 별도 문서인 J-Bank_API설계.md를 참조한다.
 

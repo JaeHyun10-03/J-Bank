@@ -9,6 +9,7 @@
 | v1.2 | 2026-12-24 | 운영자 로그인·로그아웃(API-023·024)과 운영자 쿠키 추가, API-013 권한을 본인으로 정정, ACC_013 추가, API-008의 202 응답을 실제 구현에 맞추고 `demoOtpCode` 추가 |
 | v1.3 | 2026-12-24 | 인증·갱신 토큰에 종류 표시를 넣고 용도가 맞을 때만 받도록 2.2절과 API-014 보정 |
 | v1.4 | 2026-12-24 | 가입 휴대폰 인증(API-025·026), 예금주·최근 계좌 조회(API-027·028), 예약·자동이체(API-029~032) 추가. API-001에 `phoneVerificationId` 필수, API-010 응답 확장과 최신순 고정, `Idempotency-Key`를 UUID로 제한, COMMON_008·009와 ACC_014 추가 |
+| v1.5 | 2027-01-01 | 운영자 역할과 API-033~041 추가. API-004는 해제를 직접 하지 못하고(ACC_015), API-016은 정지된 계좌의 이체를 취소한다. API-020·022는 쪽 번호 대신 커서를 쓰고 기간 조건을 받는다(기존 응답과 호환되지 않음) |
 
 ## 관련 문서
 
@@ -56,7 +57,7 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 
 프론트엔드 프록시는 백엔드가 내려준 `Set-Cookie` 헤더를 브라우저로 중계할 때 `Domain` 속성을 제거하고 `Path`를 `/`로 정규화한다. 백엔드 도메인이 그대로 남으면 브라우저가 다른 사이트의 쿠키로 판단해 저장하지 않는다.
 
-운영자용 엔드포인트(`/api/v1/admin/**`와 `PATCH /accounts/{accountId}/status`)는 고객과 다른 운영자 계정으로만 호출할 수 있다(ADR 0016). 전용 필터체인이 인증(401 COMMON_002) → 역할(403 COMMON_003) → 위조 방지 토큰(403 COMMON_007) 순으로 판정한다. 고객 쿠키와 운영자 쿠키가 함께 있으면 경로에 맞는 쪽을 쓴다.
+운영자용 엔드포인트(`/api/v1/admin/**`와 `PATCH /accounts/{accountId}/status`)는 고객과 다른 운영자 계정으로만 호출할 수 있다(ADR 0016). 전용 필터체인이 인증(401 COMMON_002) → 비밀번호 변경 필요(403 AUTH_007) → 역할(403 COMMON_003) → 위조 방지 토큰(403 COMMON_007) 순으로 판정한다. 역할은 토큰에 넣지 않고 요청마다 DB에서 읽어, 역할 변경과 사용 중지가 다음 요청부터 적용된다(ADR 0019). 고객 쿠키와 운영자 쿠키가 함께 있으면 경로에 맞는 쪽을 쓴다.
 
 | 쿠키 | 수명 | 속성 | 용도 |
 |---|---|---|---|
@@ -116,7 +117,8 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 }
 ```
 
-고객별 계좌(API-017), 상품, 계약 목록은 순서를 고유 키로 고정한다. `sort`를 생략하면 계좌는 `accountId`, 상품은 `productCode`, 계약은 `contractId` 오름차순이다. `sort`를 주면 그 정렬을 따르되 값이 같은 행끼리는 고유 키 오름차순으로 정한다. ORDER BY가 없으면 PostgreSQL은 행이 갱신될 때 순서를 바꿔 돌려줄 수 있어, 첫 원소의 의미가 달라지고 페이지 사이에 중복·누락이 생기기 때문이다. 거래내역은 거래 ID 내림차순(최신순)이 기본이고, 다른 정렬을 요청해도 거래 ID 내림차순을 마지막 기준으로 붙인다. 감사로그와 이상거래 목록은 아직 이 규칙을 적용하지 않았다.
+고객별 계좌(API-017), 상품, 계약 목록은 순서를 고유 키로 고정한다. `sort`를 생략하면 계좌는 `accountId`, 상품은 `productCode`, 계약은 `contractId` 오름차순이다. `sort`를 주면 그 정렬을 따르되 값이 같은 행끼리는 고유 키 오름차순으로 정한다. ORDER BY가 없으면 PostgreSQL은 행이 갱신될 때 순서를 바꿔 돌려줄 수 있어, 첫 원소의 의미가 달라지고 페이지 사이에 중복·누락이 생기기 때문이다. 거래내역은 거래 ID 내림차순(최신순)이 기본이고, 다른 정렬을 요청해도 거래 ID 내림차순을 마지막 기준으로 붙인다. 
+운영자 목록(감사로그, 이상거래, 고객, 계좌 거래내역, 해제 요청)은 쪽 번호 대신 커서를 쓴다. 응답은 `content`와 `nextCursor`이고, `nextCursor`를 `cursor`로 그대로 돌려보내면 이어지는 행을 받는다. 마지막이면 `null`이다. 항상 최신순이며 `size`는 최대 100이다. 계속 쌓이는 기록을 쪽 번호로 읽으면 그사이 새 행이 들어와 같은 행이 두 번 나오고, 전체 건수를 세느라 표를 모두 읽게 되기 때문이다. 잘못된 커서는 400이다.
 
 ### 2.6 날짜와 금액 표현
 
@@ -133,7 +135,7 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | COMMON_005_CONFLICT | 409 | 상태 충돌(중복 요청, 동시성 충돌 등) |
 | COMMON_006_INTERNAL_ERROR | 500 | 서버 내부 오류 |
 | COMMON_007_CSRF_TOKEN_INVALID | 403 | 위조 방지 토큰 누락 또는 쿠키 값과 헤더 값 불일치 |
-| COMMON_008_TOO_MANY_REQUESTS | 429 | 인증번호 발급이나 예금주 조회의 횟수 제한 초과 |
+| COMMON_008_TOO_MANY_REQUESTS | 429 | 인증번호 발급, 예금주 조회, 체험 로그인·조회의 횟수 제한 초과 |
 | COMMON_009_SERVICE_UNAVAILABLE | 503 | Redis 장애로 인증이나 횟수 제한을 확인할 수 없음. 확인 없이 통과시키지 않는다 |
 
 해석할 수 없는 본문이나 경로 값(없는 날짜, 모르는 enum 값, 숫자가 아닌 번호)은 500이 아니라 400(COMMON_001)이다.
@@ -171,7 +173,7 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-001 | POST | /customers | 고객 등록 및 CDD | FR-ACC-001 | 불필요 |
 | API-002 | POST | /accounts | 계좌 개설 | FR-ACC-002 | 필요 |
 | API-003 | GET | /accounts/{accountId} | 계좌 상세 조회 | FR-ACC-005 | 필요 |
-| API-004 | PATCH | /accounts/{accountId}/status | 계좌 상태 변경 | FR-ACC-003 | 필요, 운영자 |
+| API-004 | PATCH | /accounts/{accountId}/status | 계좌 정지·휴면 전환 | FR-ACC-003 | 필요, 처리·관리자 |
 | API-005 | DELETE | /accounts/{accountId} | 계좌 해지 | FR-ACC-004 | 필요 |
 | API-006 | POST | /accounts/{accountId}/deposit | 입금 처리 | FR-TXN-001 | 필요 |
 | API-007 | POST | /accounts/{accountId}/withdraw | 출금 처리 | FR-TXN-002 | 필요 |
@@ -200,6 +202,15 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-030 | POST | /scheduled-transfers/{scheduledTransferId}/otp-verifications | 고액 예약 인증 확인 | FR-TXN-008 | 필요, 본인 |
 | API-031 | GET | /scheduled-transfers, /{scheduledTransferId}, /{scheduledTransferId}/runs | 예약 목록·상세·회차 결과 | FR-TXN-008 | 필요, 본인 |
 | API-032 | POST | /scheduled-transfers/{scheduledTransferId}/cancel | 예약·자동이체 취소 | FR-TXN-008 | 필요, 본인 |
+| API-033 | POST | /admin/auth/demo-login | 체험 로그인 | FR-SUP-005 | 불필요 |
+| API-034 | GET, POST | /admin/me, /admin/me/password | 내 정보, 비밀번호 변경 | FR-SUP-005 | 필요, 운영자 |
+| API-035 | GET, POST, PATCH | /admin/operators 아래 | 운영자 관리 | FR-SUP-005 | 필요, 관리자 |
+| API-036 | GET | /admin/summary | 처리할 일의 건수 | FR-SUP-005 | 필요, 운영자 |
+| API-037 | POST | /admin/customers/search | 고객 검색 | FR-SUP-005 | 필요, 운영자 |
+| API-038 | GET | /admin/customers/{customerId} | 고객 상세 | FR-SUP-005 | 필요, 운영자 |
+| API-039 | GET | /admin/accounts/{accountId}, /transactions | 계좌 상세와 거래내역 | FR-SUP-005 | 필요, 운영자 |
+| API-040 | GET, POST | /admin/accounts/{accountId}/release-requests, /admin/release-requests 아래 | 해제 요청·승인·반려·취소 | FR-ACC-003 | 조회는 운영자, 처리는 처리·관리자 |
+| API-041 | POST | /admin/suspicious-transactions/{id}/assign, /conclude | 이상거래 맡기, 결론 | FR-SUP-003 | 필요, 처리·관리자 |
 
 이하 상세 명세에서 Endpoint는 `/api/v1` 접두어를 생략하고 표기한다.
 
@@ -314,6 +325,8 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 | AUTH_004_OTP_MISMATCH | 400 | 입력한 OTP가 발급된 값과 다름 |
 | AUTH_005_OTP_EXPIRED | 410 | OTP 유효시간(3분) 경과 |
 | TXN_005_TRANSACTION_NOT_PENDING | 409 | 이미 완료되었거나 만료되어 취소된 거래, 또는 맞는 번호를 이미 받아 처리 중인 거래 |
+| ACC_009_ACCOUNT_STATUS_INVALID | 409 | 번호는 맞지만 보내는 계좌가 그사이 정지·휴면됨. 이체를 취소하고 지급정지를 푼다 |
+| TXN_004_COUNTERPARTY_ACCOUNT_INVALID | 409 | 번호는 맞지만 받는 계좌가 그사이 정지·휴면됨. 이체를 취소하고 지급정지를 푼다 |
 
 검증에 성공하면 대기 중이던 지급정지 금액이 실제 출금으로 확정된다. 실패 횟수가 한도를 넘거나 유효시간이 지나면 거래가 취소되고 지급정지가 해제된다. 지급정지 금액의 정의는 ERD 문서 2.2절에 있다.
 
@@ -490,7 +503,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-004 PATCH /accounts/{accountId}/status
 
-**설명**: FR-ACC-003. 운영자가 계좌 상태를 변경한다. 운영자 쿠키가 필요하며 고객이 호출하면 403이다.
+**설명**: FR-ACC-003. 처리·관리자가 계좌를 정지하거나 휴면으로 바꾼다. `reason`은 1~200자 필수이고 감사로그에 남는다. 정상으로 되돌리는 것은 API-040으로만 한다. 해제만 막으면 휴면을 거쳐 우회할 수 있어 휴면의 해제도 승인을 받는다.
 
 요청:
 ```json
@@ -516,8 +529,9 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 | 코드 | HTTP 상태 | 설명 |
 |---|---|---|
 | ACC_007_INVALID_STATUS_TRANSITION | 409 | 상태 머신 규칙상 허용되지 않는 전이(예: 해지 계좌를 다시 활성화) |
+| ACC_015_RELEASE_APPROVAL_REQUIRED | 409 | `targetStatus`가 `ACTIVE`. 해제는 승인을 받아야 한다 |
 
-변경 전후 상태와 행위자(`OPERATOR`와 운영자 번호)가 AuditLog에 자동으로 남는다. 고객이 직접 해지하면 `CUSTOMER`와 고객 번호로 남는다.
+변경 전후 상태, 사유, 행위자(`OPERATOR`와 운영자 번호)가 같은 트랜잭션에서 AuditLog에 남는다. 기록하지 못하면 상태도 바뀌지 않는다. 대기 중인 해제 요청이 있으면 함께 닫는다. 고객이 직접 해지하면 `CUSTOMER`와 고객 번호로 남는다.
 
 ### API-005 DELETE /accounts/{accountId}
 
@@ -820,7 +834,16 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ## 8. 운영자 API
 
-이 절의 엔드포인트는 로그인을 빼고 모두 `ROLE_OPERATOR` 권한이 있는 내부 사용자만 호출할 수 있다.
+| 역할 | 할 수 있는 일 |
+|---|---|
+| 조회(VIEWER) | 모든 조회, 내 비밀번호 변경 |
+| 처리(PROCESSOR) | 조회에 더해 계좌 정지·휴면 전환, 해제 요청·승인·반려·취소, 이상거래 처리 |
+| 관리자(ADMIN) | 처리에 더해 운영자 관리 |
+| 체험(DEMO) | 가린 값의 조회만. 내 비밀번호도 바꿀 수 없다 |
+
+권한 표에 없는 운영자 경로는 모두 거절한다. 세부 필드는 `contracts/openapi/openapi.yaml`에 있고, 여기에는 필드만 봐서 알 수 없는 규칙을 적는다.
+
+고객 검색, 고객·계좌 상세, 거래내역, 이상거래·해제 요청 목록은 조회할 때마다 `PERSONAL_DATA_VIEWED`를 남긴다. 기록하지 못하면 자료도 주지 않는다.
 
 ### API-023 POST /admin/auth/login
 
@@ -834,35 +857,92 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-024 POST /admin/auth/logout
 
-204. 운영자 쿠키 두 개를 만료시키고 그 운영자에게 발급된 토큰을 모두 무효로 한다.
+204. 운영자 쿠키 두 개를 만료시키고 그 운영자에게 발급된 토큰을 모두 무효로 한다. 체험은 여럿이 함께 쓰므로 자기 쿠키만 지운다.
+
+### API-033 POST /admin/auth/demo-login
+
+본문 없이 체험 쿠키 30분을 준다. 설정이 꺼져 있으면 404이고, 이미 준 체험 쿠키도 401이 된다. 전체 합쳐 로그인은 1분 60회, 체험 조회는 1분 300회를 넘으면 429(COMMON_008)다.
+
+체험 응답에서 이름은 첫 글자, 로그인ID는 앞 2자, 계좌번호와 전화번호는 끝 4자리, 생년월일은 연도만 보인다. 주소·직업·메모·사유와 감사로그 상세는 주지 않는다. 검색어가 있는 고객 검색과 행위자·대상·요청 번호를 지정한 감사로그 조회는 403이다. 값을 하나씩 넣어 보며 가린 값을 알아내는 것을 막는다.
+
+### API-034 GET /admin/me, POST /admin/me/password
+
+내 번호, 아이디, 역할, 비밀번호 변경 필요 여부를 준다. 비밀번호를 바꾸면 기존 토큰을 모두 폐기하므로 다시 로그인해야 한다.
+
+| 코드 | HTTP 상태 | 설명 |
+|---|---|---|
+| COMMON_001_VALIDATION_FAILED | 400 | 새 비밀번호가 12자 미만, 72바이트 초과, 지금과 같음 |
+| AUTH_008_CURRENT_PASSWORD_MISMATCH | 400 | 현재 비밀번호가 틀림. 로그인 실패와 같은 횟수로 센다 |
+| AUTH_002_ACCOUNT_LOCKED | 423 | 잠긴 상태 |
+
+### API-035 운영자 관리
+
+`GET·POST /admin/operators`, `PATCH /admin/operators/{operatorId}/role`, `PATCH …/status`, `POST …/password-reset`. 관리자만 쓴다. 추가하거나 초기화하면 본인이 임시 비밀번호를 바꿀 때까지 다른 요청이 403(AUTH_007)이다.
+
+| 코드 | HTTP 상태 | 설명 |
+|---|---|---|
+| COMMON_001_VALIDATION_FAILED | 400 | 비밀번호 길이, 체험 역할 지정, 체험 계정의 변경 |
+| ACC_011_DUPLICATE_LOGIN_ID | 409 | 이미 있는 아이디 |
+| COMMON_005_CONFLICT | 409 | 자기 자신의 역할·상태 변경이나 초기화(그래서 관리자는 항상 한 명 이상 남는다), 이미 그 역할이거나 그 상태 |
+
+### API-036 GET /admin/summary
+
+미확인 이상거래, 승인을 기다리는 해제 요청, 정지된 계좌의 건수다.
+
+### API-037 POST /admin/customers/search
+
+`searchType`은 고객번호·로그인ID·계좌번호(정확히 일치)와 이름(앞부분, 2자 이상)이다. 검색어가 없으면 최근 가입순이다. 이름과 계좌번호가 접속 기록의 주소에 남지 않게 GET 대신 본문으로 받는다. 전화번호는 암호화돼 있어 찾을 수 없다.
+
+### API-038 GET /admin/customers/{customerId}
+
+연락처·주소·등급 이력·계좌 목록을 준다. 주민등록번호는 가린 형태로도 주지 않는다.
+
+### API-039 GET /admin/accounts/{accountId}, /admin/accounts/{accountId}/transactions
+
+거래내역은 고객 화면과 달리 인증 대기와 취소된 이체도 양쪽 계좌에서 보인다.
+
+### API-040 해제 요청
+
+`POST /admin/accounts/{accountId}/release-requests`로 요청하고(`reason` 1~200자), `GET /admin/release-requests?status=`로 찾고, `POST /admin/release-requests/{id}/approve·reject·cancel`로 처리한다. 반려는 사유가 필요하고 취소는 요청한 사람만 한다.
+
+| 코드 | HTTP 상태 | 설명 |
+|---|---|---|
+| ACC_016_SELF_APPROVAL_NOT_ALLOWED | 403 | 요청한 사람이 승인 |
+| ACC_007_INVALID_STATUS_TRANSITION | 409 | 정지·휴면이 아닌 계좌 |
+| COMMON_005_CONFLICT | 409 | 이미 대기 중인 요청이 있음, 이미 처리된 요청, 요청한 사람이 더는 처리 권한이 없음(이때 요청을 닫는다) |
 
 ### API-020 GET /admin/audit-logs
 
-쿼리 파라미터: `page`, `size`, `eventType`, `actorId`, `from`, `to`
+쿼리 파라미터: `eventType`, `actorType`, `actorId`, `targetType`, `targetId`, `requestId`, `from`, `to`, `cursor`, `size`. 기간을 생략하면 최근 7일이고 최대 92일이다.
 
 응답 원소 예시:
 ```json
 {
-  "logId": "LOG-2026-0088213",
+  "logId": 88213,
   "eventType": "ACCOUNT_STATUS_CHANGED",
   "actorType": "OPERATOR",
-  "actorId": "OP-0007",
+  "actorId": "7",
   "targetType": "ACCOUNT",
-  "targetId": "ACCT-2026-000045",
-  "detail": { "previousStatus": "ACTIVE", "targetStatus": "SUSPENDED" },
-  "occurredAt": "2026-07-21T11:00:00+09:00"
+  "targetId": "45",
+  "detail": { "previousStatus": "ACTIVE", "newStatus": "SUSPENDED", "reason": "도난 신고" },
+  "occurredAt": "2027-01-01T11:00:00+09:00",
+  "requestId": "7b7f9b17-9325-4789-999a-8298d59f95c7"
 }
 ```
 
+`requestId`는 응답 헤더 `X-Request-Id`와 같은 값이라, 고객이 알려준 번호로 그 요청이 한 일을 찾을 수 있다. 이벤트 종류는 ADR 0019에 있다.
+
 ### API-021 GET /admin/ctr-reports
 
-쿼리 파라미터: `page`, `size`, `status`(PENDING/LOGGED), `transactionDate`
-
-응답 원소는 CtrReportQueue 테이블의 컬럼을 그대로 노출한다. 요구사항명세서 7.1절에 명시했듯, 실제 전송 구간은 로그 출력으로 대체하므로 이 API는 판별 결과 조회 용도로만 사용한다.
+아직 구현하지 않았다. CtrReportQueue의 판별 결과를 조회하는 용도이며 `admin-logs` 작업에서 다룬다.
 
 ### API-022 GET /admin/suspicious-transactions
 
-FR-SUP-003의 간이 룰 기반 탐지 결과를 조회한다. Phase 3 구현 범위이며, 초기에는 단일 거래 임계금액 초과, 짧은 시간 내 반복 이체 같은 단순 규칙만 적용한다.
+쿼리 파라미터: `ruleType`, `status`, `from`, `to`, `cursor`, `size`. 오래된 미확인 건이 숨지 않게 기간을 생략하면 전체다. 탐지 규칙은 단일 거래 임계금액 초과, 짧은 시간 내 반복 이체, 심야 고액 이체다.
+
+### API-041 POST /admin/suspicious-transactions/{id}/assign, /conclude
+
+맡으면 누른 사람이 담당자가 된다. 결론은 `result`(`CLEARED`, `CONFIRMED`)와 `memo`(1~500자)이고 담당자나 관리자만 낸다. 그 밖의 처리 역할은 403, 이미 맡았거나 결론이 난 건은 409(COMMON_005)다. 결론을 내도 계좌 상태는 바뀌지 않는다.
 
 ## 9. 요청/응답 스키마와 ERD의 매핑
 

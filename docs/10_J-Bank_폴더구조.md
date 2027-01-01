@@ -10,6 +10,7 @@
 | v1.0 | 2026-07-26 | 최초 작성 - 모노레포, 백엔드 Gradle 멀티모듈, packages/api-client 분리 |
 | v2.0 | 2026-07-26 | 설계 문서 정합성 보정. 백엔드를 단일 모듈 + 패키지 경계로 전환, auth·support 도메인과 batch 진입점 추가, perf 트랙 신설, api-client 패키지와 turbo/pnpm 워크스페이스 제거, openapi.yaml의 성격을 원본에서 스냅샷으로 재정의 |
 | v2.1 | 2026-09-17 | EKS·Helm·ArgoCD 제거, EC2 단일 인스턴스 + Compose 배포 구성 반영(ADR 0010). infra 트리·compose 프로파일 표 갱신 |
+| v2.2 | 2027-01-01 | 운영자 화면용 `admin` 패키지와 프론트 `app/admin`·`components/admin`·`lib/admin` 추가 |
 
 ## 관련 문서
 
@@ -94,6 +95,9 @@ j-bank/
 │   │       │   │   │   ├── ctr/                 # 고액현금거래 보고대상 큐
 │   │       │   │   │   └── fds/                 # 간이 이상거래 규칙
 │   │       │   │   │
+│   │       │   │   ├── admin/                   # 운영자 화면 API. 여러 도메인을 함께 읽고 체험 응답을 가린다
+│   │       │   │   │   └── (controller/service/repository/dto)
+│   │       │   │   │
 │   │       │   │   └── batch/                   # Spring Batch 잡 정의, 도메인 조율
 │   │       │   │       ├── interest/            # 이자 계산과 만기 처리
 │   │       │   │       ├── reconciliation/      # 원장 정합성 대사
@@ -127,6 +131,9 @@ j-bank/
 │       │   ├── layout.tsx
 │       │   ├── page.tsx                         # 홈, 계좌 목록
 │       │   ├── not-found.tsx
+│       │   ├── admin/                       # 운영자 화면. 고객과 쿠키·요청 도구·캐시를 나눈다
+│       │   │   ├── login/
+│       │   │   └── (console)/               # 로그인 뒤의 공통 틀과 메뉴
 │       │   ├── login/
 │       │   ├── signup/
 │       │   │   └── edd/
@@ -275,6 +282,7 @@ ArchUnit으로 강제하고 아키텍처 결정 기록에 근거를 남긴다. W
 | auth | customer | 인증 주체가 고객이다 |
 | batch | product, ledger, support, account | 잡이 도메인 서비스를 호출한다 |
 | support | common만 | 도메인 이벤트를 구독하는 방향으로만 연결된다 |
+| admin | 모든 도메인 | 고객·계좌·거래·이상거래를 한 화면에 모아 읽는다. 반대로 어떤 도메인도 `admin`을 알지 못한다 |
 
 명시되지 않은 조합은 전부 금지한다. 특히 다음 세 가지를 규칙으로 못박는다.
 
