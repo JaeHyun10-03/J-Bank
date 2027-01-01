@@ -72,6 +72,7 @@ public class OperatorSecurityConfig {
                         ADMIN + "/accounts/{accountId}",
                         ADMIN + "/accounts/{accountId}/transactions",
                         ADMIN + "/release-requests",
+                        ADMIN + "/summary",
                         ADMIN + "/audit-logs",
                         ADMIN + "/suspicious-transactions")
                     .hasAnyRole(READ)
@@ -85,7 +86,9 @@ public class OperatorSecurityConfig {
                         ADMIN + "/accounts/{accountId}/release-requests",
                         ADMIN + "/release-requests/{releaseRequestId}/approve",
                         ADMIN + "/release-requests/{releaseRequestId}/reject",
-                        ADMIN + "/release-requests/{releaseRequestId}/cancel")
+                        ADMIN + "/release-requests/{releaseRequestId}/cancel",
+                        ADMIN + "/suspicious-transactions/{suspiciousTransactionId}/assign",
+                        ADMIN + "/suspicious-transactions/{suspiciousTransactionId}/conclude")
                     .hasAnyRole(PROCESS)
                     // 운영자 관리
                     .requestMatchers(HttpMethod.GET, ADMIN + "/operators")

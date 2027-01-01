@@ -25,5 +25,7 @@ public interface AccountReleaseRequestRepository
   Optional<AccountReleaseRequest> findByAccountIdAndStatus(
       Long accountId, ReleaseRequestStatus status);
 
+  long countByStatus(ReleaseRequestStatus status);
+
   boolean existsByAccountIdAndStatus(Long accountId, ReleaseRequestStatus status);
 }

@@ -21,6 +21,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
   List<Account> findByCustomerId(Long customerId);
 
+  // 정지 계좌만 담은 부분 인덱스(V27)를 쓰도록 상태를 값이 아니라 SQL에 적는다.
+  @Query(value = "select count(*) from accounts where status = 'SUSPENDED'", nativeQuery = true)
+  long countSuspended();
+
   Page<Account> findByCustomerId(Long customerId, Pageable pageable);
 
   Page<Account> findByCustomerIdAndStatusIn(
