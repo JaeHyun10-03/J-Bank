@@ -37,7 +37,13 @@ record LogCursor(long from, long at, Set<String> seen) {
       if (seen.size() > MAX_SEEN) {
         throw new IllegalArgumentException();
       }
-      return new LogCursor(Long.parseLong(parts[0]), Long.parseLong(parts[1]), seen);
+      long from = Long.parseLong(parts[0]);
+      long at = Long.parseLong(parts[1]);
+      // 조작한 값으로 기간을 계산하면 뺄셈이 넘쳐 24시간 제한을 통과할 수 있다.
+      if (from < 0 || at < from) {
+        throw new IllegalArgumentException();
+      }
+      return new LogCursor(from, at, seen);
     } catch (RuntimeException e) {
       throw new DomainException(
           ErrorCode.COMMON_001_VALIDATION_FAILED, "다음 위치(cursor) 값이 올바르지 않습니다");
