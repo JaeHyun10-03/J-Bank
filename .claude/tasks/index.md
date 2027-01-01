@@ -3,7 +3,7 @@
 상태는 workflow.py 명령으로 갱신합니다.
 
 - [admin-console](admin-console/task.md): done
-- [admin-logs](admin-logs/task.md): waiting
+- [admin-logs](admin-logs/task.md): implementing
 - [async-credit](async-credit/task.md): done
 - [core-defect-fixes](core-defect-fixes/task.md): done
 - [customer-screens](customer-screens/task.md): done

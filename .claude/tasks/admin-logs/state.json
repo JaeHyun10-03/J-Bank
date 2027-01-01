@@ -1,10 +1,10 @@
 {
   "id": "admin-logs",
-  "phase": "waiting",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-01T13:10:05.947198+00:00",
+  "updated_at": "2027-01-01T13:11:24.611206+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T12:06:30.637243+00:00",
@@ -31,5 +31,6 @@
       "plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550"
     }
   ],
-  "reason": "사용자 승인 대기: 범위와 커밋 계획"
+  "approved_plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550",
+  "started": true
 }
