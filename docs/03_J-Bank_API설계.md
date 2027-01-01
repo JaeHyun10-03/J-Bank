@@ -138,8 +138,8 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | COMMON_007_CSRF_TOKEN_INVALID | 403 | 위조 방지 토큰 누락 또는 쿠키 값과 헤더 값 불일치 |
 | COMMON_008_METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드(`Allow` 헤더 참고) |
 | COMMON_009_UNSUPPORTED_MEDIA_TYPE | 415 | 지원하지 않는 Content-Type. 요청 본문은 `application/json`만 받는다 |
-| COMMON_010_TOO_MANY_REQUESTS | 429 | 인증번호 발급, 예금주 조회, 체험 로그인·조회의 횟수 제한 초과 |
-| COMMON_011_SERVICE_UNAVAILABLE | 503 | Redis 장애로 인증이나 횟수 제한을 확인할 수 없음. 확인 없이 통과시키지 않는다 |
+| COMMON_010_TOO_MANY_REQUESTS | 429 | 인증번호 발급, 예금주 조회, 체험 로그인·조회의 횟수 제한 초과, 서버 로그 검색의 동시 실행 한도 초과 |
+| COMMON_011_SERVICE_UNAVAILABLE | 503 | Redis 장애로 인증이나 횟수 제한을 확인할 수 없음. 확인 없이 통과시키지 않는다. 로그 저장소가 응답하지 않아 서버 로그를 찾을 수 없음 |
 
 해석할 수 없는 본문이나 경로 값(없는 날짜, 모르는 enum 값, 숫자가 아닌 번호)은 500이 아니라 400(COMMON_001)이다.
 
@@ -746,7 +746,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 | TXN_002_SAME_ACCOUNT_TRANSFER | 400 | 두 계좌가 같음 |
 | TXN_003, TXN_004 | 404, 409 | 받는 계좌가 없거나 거래할 수 없음 |
 | SCH_001_LIMIT_EXCEEDED | 409 | 진행 중인 예약이 20건 |
-| COMMON_008, COMMON_009 | 429, 503 | API-027과 같은 횟수 제한, Redis 장애 |
+| COMMON_010, COMMON_011 | 429, 503 | API-027과 같은 횟수 제한, Redis 장애 |
 
 ### API-030 POST /scheduled-transfers/{scheduledTransferId}/otp-verifications
 
@@ -867,7 +867,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-033 POST /admin/auth/demo-login
 
-본문 없이 체험 쿠키 30분을 준다. 설정이 꺼져 있으면 404이고, 이미 준 체험 쿠키도 401이 된다. 전체 합쳐 로그인은 1분 60회, 체험 조회는 1분 300회를 넘으면 429(COMMON_008)다.
+본문 없이 체험 쿠키 30분을 준다. 설정이 꺼져 있으면 404이고, 이미 준 체험 쿠키도 401이 된다. 전체 합쳐 로그인은 1분 60회, 체험 조회는 1분 300회를 넘으면 429(COMMON_010)다.
 
 체험 응답에서 이름은 첫 글자, 로그인ID는 앞 2자, 계좌번호와 전화번호는 끝 4자리, 생년월일은 연도만 보인다. 주소·직업·메모·사유와 감사로그 상세는 주지 않는다. 검색어가 있는 고객 검색과 행위자·대상·요청 번호를 지정한 감사로그 조회는 403이다. 값을 하나씩 넣어 보며 가린 값을 알아내는 것을 막는다.
 
