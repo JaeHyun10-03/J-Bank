@@ -192,7 +192,12 @@ class DemoOperatorIntegrationTest extends AbstractAdminIntegrationTest {
 
     JsonNode summary = ok(demo, get(ADMIN + "/summary"));
     assertFields(
-        summary, "openSuspiciousTransactions", "pendingReleaseRequests", "suspendedAccounts");
+        summary,
+        "openSuspiciousTransactions",
+        "pendingReleaseRequests",
+        "suspendedAccounts",
+        "failedBatchJobs",
+        "reconciliation");
 
     String everything =
         List.of(customers, customer, account, transactions, releases, suspicious, audits, summary)
