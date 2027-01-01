@@ -85,6 +85,11 @@ export const BATCH_STATUS: Record<string, string> = {
   ABANDONED: "중단됨",
 };
 
+export const CTR_STATUS: Record<string, string> = {
+  PENDING: "대기",
+  LOGGED: "기록함(보내지 않음)",
+};
+
 export const ACTOR: Record<string, string> = {
   CUSTOMER: "고객",
   OPERATOR: "운영자",
@@ -148,6 +153,7 @@ const VIEWED_SCREEN: Record<string, string> = {
   ACCOUNT_TRANSACTIONS: "계좌 거래내역",
   SUSPICIOUS_TRANSACTIONS: "이상거래",
   RELEASE_REQUESTS: "해제 요청",
+  CTR_REPORTS: "고액현금거래",
 };
 
 const OPERATOR_CHANGE: Record<string, string> = {

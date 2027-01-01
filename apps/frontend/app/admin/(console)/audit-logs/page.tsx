@@ -30,6 +30,7 @@ const TARGET_LIST: Record<string, string> = {
   CUSTOMER_SEARCH: "고객 검색",
   SUSPICIOUS_TRANSACTIONS: "이상거래",
   RELEASE_REQUESTS: "해제 요청",
+  CTR_REPORTS: "고액현금거래",
 };
 
 function periodError(from: string, to: string): string | null {
