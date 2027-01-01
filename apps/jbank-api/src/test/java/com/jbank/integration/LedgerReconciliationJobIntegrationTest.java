@@ -199,8 +199,58 @@ class LedgerReconciliationJobIntegrationTest {
                     .contains("계좌 잔액 불일치: accountId=" + account.getAccountId()));
   }
 
+  // 입금은 대변만, 출금은 차변만 쓴다(현금의 상대 계정이 아직 없다). 이것을 불일치로 보면 진짜 불일치가 묻힌다.
   @Test
-  void 전체_차변_대변_합이_다르면_불일치를_로그로_남긴다() throws Exception {
+  void 입금_출금_이자가_섞인_정상_장부에서는_불일치가_없다() throws Exception {
+    Long customerId = saveCustomer();
+    Account a = saveAccount(customerId, new BigDecimal("650.00"));
+    Account b = saveAccount(customerId, new BigDecimal("105.00"));
+    record(TransactionType.DEPOSIT, null, a, "1000.00");
+    record(TransactionType.WITHDRAWAL, a, null, "250.00");
+    record(TransactionType.TRANSFER, a, b, "100.00");
+    record(TransactionType.INTEREST, null, b, "5.00");
+
+    jobLauncherTestUtils.launchJob(
+        new JobParametersBuilder().addString("runDate", "2026-08-19").toJobParameters());
+
+    assertThat(appender.list).noneMatch(event -> event.getLevel() == Level.WARN);
+  }
+
+  @Test
+  void 이체의_한쪽_원장이_빠지면_입금_출금이_섞여_있어도_찾는다() throws Exception {
+    Long customerId = saveCustomer();
+    Account a = saveAccount(customerId, new BigDecimal("900.00"));
+    Account b = saveAccount(customerId, BigDecimal.ZERO);
+    record(TransactionType.DEPOSIT, null, a, "1000.00");
+    Transaction transfer =
+        saveTransaction(TransactionType.TRANSFER, a, b, new BigDecimal("100.00"));
+    saveLedgerEntry(a, transfer, EntryType.DEBIT, new BigDecimal("100.00"));
+
+    jobLauncherTestUtils.launchJob(
+        new JobParametersBuilder().addString("runDate", "2026-08-20").toJobParameters());
+
+    assertThat(appender.list)
+        .filteredOn(event -> event.getLevel() == Level.WARN)
+        .singleElement()
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .asString()
+        .contains("이체 차변/대변 합 불일치", "차변합=100.00", "대변합=0");
+  }
+
+  /** 거래와 그 원장을 함께 남긴다. 보낸 계좌가 있으면 차변, 받은 계좌가 있으면 대변이다. */
+  private void record(TransactionType type, Account from, Account to, String amount) {
+    BigDecimal value = new BigDecimal(amount);
+    Transaction transaction = saveTransaction(type, from, to, value);
+    if (from != null) {
+      saveLedgerEntry(from, transaction, EntryType.DEBIT, value);
+    }
+    if (to != null) {
+      saveLedgerEntry(to, transaction, EntryType.CREDIT, value);
+    }
+  }
+
+  @Test
+  void 이체의_차변_대변_합이_다르면_불일치를_로그로_남긴다() throws Exception {
     Long customerId = saveCustomer();
     Account account = saveAccount(customerId, new BigDecimal("700.00"));
     Transaction transaction = saveCompletedTransaction(null, account, new BigDecimal("700.00"));
@@ -213,7 +263,7 @@ class LedgerReconciliationJobIntegrationTest {
         .anyMatch(
             event ->
                 event.getLevel() == Level.WARN
-                    && event.getFormattedMessage().contains("전체 차변/대변 합 불일치"));
+                    && event.getFormattedMessage().contains("이체 차변/대변 합 불일치"));
   }
 
   @Test
@@ -342,11 +392,16 @@ class LedgerReconciliationJobIntegrationTest {
   }
 
   private Transaction saveCompletedTransaction(Account from, Account to, BigDecimal amount) {
+    return saveTransaction(TransactionType.TRANSFER, from, to, amount);
+  }
+
+  private Transaction saveTransaction(
+      TransactionType type, Account from, Account to, BigDecimal amount) {
     Transaction transaction =
         new Transaction(
-            TransactionType.TRANSFER,
+            type,
             from == null ? null : from.getAccountId(),
-            to.getAccountId(),
+            to == null ? null : to.getAccountId(),
             amount,
             "RECON-" + System.nanoTime(),
             "정합성 대사 테스트");
