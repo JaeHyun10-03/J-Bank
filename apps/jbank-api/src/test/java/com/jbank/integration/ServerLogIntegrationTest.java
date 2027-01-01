@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -226,6 +227,43 @@ class ServerLogIntegrationTest extends AbstractAdminIntegrationTest {
     assertThat(received).containsExactlyInAnyOrderElementsOf(expected);
     assertThat(received.getFirst()).isEqualTo("새줄");
     assertThat(received.getLast()).isEqualTo("옛줄");
+  }
+
+  @Test
+  void 여러_시간에_걸친_줄도_최신순으로_빠짐없이_준다() throws Exception {
+    long hour = TimeUnit.HOURS.toNanos(1);
+    long lastHour = now / hour * hour;
+    // 저장소를 한 시간씩 나눠 읽는다. 정시와 그 바로 앞뒤가 빠지거나 두 번 나오기 쉽다.
+    // 3시간이 넘은 기간은 저장소가 디스크에서만 읽어, 방금 넣은 줄을 찾지 못한다.
+    List<Long> times =
+        List.of(
+            lastHour - 1,
+            lastHour - hour + 1,
+            lastHour - hour,
+            lastHour - hour - 1,
+            lastHour - hour - 2);
+    List<String> expected = new ArrayList<>();
+    for (int i = 0; i < times.size(); i++) {
+      push("api", "c" + i + mark, times.get(i), "줄" + i + " " + mark);
+      expected.add("줄" + i);
+    }
+    OffsetDateTime to = Instant.ofEpochSecond(lastHour / 1_000_000_000).atOffset(ZoneOffset.UTC);
+    Map<String, Object> day = Map.of("from", to.minusHours(24), "to", to);
+
+    assertThat(found(day)).isEqualTo(expected);
+
+    List<String> received = new ArrayList<>();
+    String cursor = null;
+    do {
+      Map<String, Object> condition = new HashMap<>(day);
+      condition.put("size", 2);
+      condition.put("cursor", cursor);
+      JsonNode page = search(condition);
+      page.path("content")
+          .forEach(line -> received.add(line.path("message").asText().split(" ")[0]));
+      cursor = page.path("nextCursor").isNull() ? null : page.path("nextCursor").asText();
+    } while (cursor != null);
+    assertThat(received).isEqualTo(expected);
   }
 
   @Test

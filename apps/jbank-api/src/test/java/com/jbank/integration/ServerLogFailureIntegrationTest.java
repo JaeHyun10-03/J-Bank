@@ -10,6 +10,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,7 @@ class ServerLogFailureIntegrationTest extends AbstractAdminIntegrationTest {
   private static volatile String responseBody;
   private static volatile boolean slowBody;
   private static volatile CountDownLatch gate;
+  private static volatile long delayMillis;
 
   @Autowired private HikariDataSource dataSource;
 
@@ -62,6 +65,7 @@ class ServerLogFailureIntegrationTest extends AbstractAdminIntegrationTest {
           exchange.getRequestBody().readAllBytes();
           byte[] body = responseBody.getBytes(StandardCharsets.UTF_8);
           try {
+            Thread.sleep(delayMillis);
             if (!slowBody) {
               gate.await();
             }
@@ -96,6 +100,7 @@ class ServerLogFailureIntegrationTest extends AbstractAdminIntegrationTest {
     responseBody = EMPTY;
     slowBody = false;
     gate = new CountDownLatch(0);
+    delayMillis = 0;
   }
 
   @ParameterizedTest
@@ -153,6 +158,20 @@ class ServerLogFailureIntegrationTest extends AbstractAdminIntegrationTest {
     for (CompletableFuture<String> result : next) {
       assertThat(result.get(5, TimeUnit.SECONDS)).isEqualTo("200");
     }
+  }
+
+  @Test
+  void 나눠_읽는_시간을_모두_합쳐_5초에_끊는다() throws Exception {
+    delayMillis = 400;
+    OffsetDateTime to = OffsetDateTime.parse("2027-01-01T00:00:00Z");
+    long startedAt = System.nanoTime();
+
+    assertThat(outcome(viewer, body(post(PATH), Map.of("from", to.minusHours(24), "to", to))))
+        .isEqualTo(UNAVAILABLE);
+
+    assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt))
+        .isBetween(4_500L, 6_500L);
+    assertThat(CALLS).hasValueBetween(2, 23);
   }
 
   private void awaitCalls(int expected) throws InterruptedException {
