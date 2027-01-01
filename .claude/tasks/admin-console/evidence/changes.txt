@@ -194,7 +194,7 @@ M	infra/compose/docker-compose.yml
 
 # 작업 시작 HEAD부터 현재 파일까지의 통계
  apps/frontend/__tests__/admin-access.test.ts       |   60 +
- apps/frontend/__tests__/admin-shell.test.tsx       |  243 ++++
+ apps/frontend/__tests__/admin-shell.test.tsx       |  270 ++++
  apps/frontend/__tests__/admin-work.test.tsx        |  315 +++++
  .../frontend/__tests__/scheduled-transfer.test.tsx |    7 +-
  apps/frontend/__tests__/transfer.test.tsx          |   22 +
@@ -204,7 +204,7 @@ M	infra/compose/docker-compose.yml
  .../(console)/customers/[customerId]/page.tsx      |  114 ++
  .../app/admin/(console)/customers/page.tsx         |  154 +++
  apps/frontend/app/admin/(console)/layout.tsx       |   11 +
- .../app/admin/(console)/operators/page.tsx         |  298 +++++
+ .../app/admin/(console)/operators/page.tsx         |  299 +++++
  apps/frontend/app/admin/(console)/page.tsx         |   57 +
  .../frontend/app/admin/(console)/password/page.tsx |   91 ++
  .../frontend/app/admin/(console)/releases/page.tsx |   93 ++
@@ -215,14 +215,14 @@ M	infra/compose/docker-compose.yml
  apps/frontend/components/admin/case-actions.tsx    |  104 ++
  apps/frontend/components/admin/parts.tsx           |  288 ++++
  apps/frontend/components/admin/period-fields.tsx   |   40 +
- apps/frontend/components/admin/reason-dialog.tsx   |   66 +
+ apps/frontend/components/admin/reason-dialog.tsx   |   69 +
  apps/frontend/components/admin/release-actions.tsx |   90 ++
  apps/frontend/components/bottom-sheet.tsx          |   36 +-
  apps/frontend/components/text-field.tsx            |   32 +-
  apps/frontend/e2e/admin.spec.ts                    |  227 ++++
  apps/frontend/e2e/helpers.ts                       |   22 +-
  apps/frontend/lib/admin/client.ts                  |   51 +
- apps/frontend/lib/admin/errors.ts                  |   37 +
+ apps/frontend/lib/admin/errors.ts                  |   41 +
  apps/frontend/lib/admin/format.ts                  |   46 +
  apps/frontend/lib/admin/labels.ts                  |  172 +++
  apps/frontend/lib/admin/next-path.ts               |   26 +
@@ -315,7 +315,7 @@ M	infra/compose/docker-compose.yml
  .../com/jbank/support/audit/domain/AuditLog.java   |   11 +-
  .../jbank/support/audit/dto/AuditLogResponse.java  |    6 +-
  .../jbank/support/audit/dto/AuditLogSearch.java    |   15 +
- .../support/audit/service/AuditLogService.java     |   78 +-
+ .../support/audit/service/AuditLogService.java     |   79 +-
  .../SuspiciousTransactionController.java           |   52 -
  .../support/fds/domain/SuspiciousCaseStatus.java   |   15 +
  .../support/fds/domain/SuspiciousTransaction.java  |   67 +
@@ -346,14 +346,14 @@ M	infra/compose/docker-compose.yml
  .../integration/AbstractRoleIntegrationTest.java   |    2 +-
  .../integration/AccountReleaseIntegrationTest.java |  428 ++++++
  .../integration/AccountServiceIntegrationTest.java |    2 +
- .../integration/AdminAuditLogIntegrationTest.java  |  206 +++
+ .../integration/AdminAuditLogIntegrationTest.java  |  207 +++
  .../integration/AdminCustomerIntegrationTest.java  |  260 ++++
  .../integration/AdminMigrationIntegrationTest.java |  169 +++
  .../integration/AdminQueryPlanIntegrationTest.java |  255 ++++
  .../integration/AuditTrailIntegrationTest.java     |  513 +++++++
  .../DemoOperatorDisabledIntegrationTest.java       |   34 +
  .../integration/DemoOperatorIntegrationTest.java   |  376 ++++++
- .../OperatorAccessMatrixIntegrationTest.java       |  219 +++
+ .../OperatorAccessMatrixIntegrationTest.java       |  308 +++++
  .../jbank/integration/OperatorBootstrapTest.java   |   15 +
  .../OperatorManagementIntegrationTest.java         |  262 ++++
  .../SuspendPendingTransferIntegrationTest.java     |  263 ++++
@@ -369,15 +369,15 @@ M	infra/compose/docker-compose.yml
  ...241\234\354\232\260\354\260\250\355\212\270.md" |   33 +-
  ...270\260\354\210\240\354\212\244\355\203\235.md" |    3 +-
  ...217\264\353\215\224\352\265\254\354\241\260.md" |    8 +
- ...260\234\354\204\240\352\263\274\354\240\234.md" |   28 +-
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |   32 +-
  docs/adr/0016-operator-account.md                  |    2 +-
- docs/adr/0019-admin-roles-and-release-approval.md  |   65 +
+ docs/adr/0019-admin-roles-and-release-approval.md  |   82 ++
  ...225\264\354\240\234\354\212\271\354\235\270.md" |   39 +
  docs/devlog/README.md                              |    1 +
  docs/runbook/admin-rollback-restore.sql            |   10 +
  docs/runbook/admin-rollback.sql                    |   20 +
- docs/runbook/admin.md                              |   67 +
+ docs/runbook/admin.md                              |   68 +
  infra/compose/.env.example                         |    2 +
  infra/compose/docker-compose.yml                   |    1 +
- 186 files changed, 13901 insertions(+), 796 deletions(-)
+ 186 files changed, 14049 insertions(+), 796 deletions(-)
 

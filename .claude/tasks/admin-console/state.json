@@ -1,10 +1,10 @@
 {
   "id": "admin-console",
-  "phase": "implementing",
+  "phase": "reviewing",
   "spec_protocol": 1,
   "base_head": "2d15f1bcd2567a3e14984ca35e02fd69abaf61a8",
   "base_status": "",
-  "updated_at": "2027-01-01T10:38:36.212986+00:00",
+  "updated_at": "2027-01-01T10:50:36.071489+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T06:49:46.001520+00:00",
@@ -49,6 +49,6 @@
   ],
   "approved_plan_snapshot": "17d4d58c04181ef052e1517f641540a345b9544a7731116b70d31d7f30e102bb",
   "started": true,
-  "verify_attempts": 1,
+  "verify_attempts": 2,
   "review_attempts": 1
 }
