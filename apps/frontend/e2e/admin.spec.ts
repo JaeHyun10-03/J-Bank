@@ -162,6 +162,8 @@ test.describe("어드민", () => {
     await admin.getByLabel("의심 거래로 확정해요").check();
     await admin.getByLabel("처리 메모").fill("본인이 보낸 적 없다고 함");
     await admin.getByRole("button", { name: "결론 저장" }).click();
+    // 저장이 끝나야 창이 닫힌다. 그 전에는 사람도 뒤의 목록을 만질 수 없다.
+    await expect(admin.getByRole("dialog")).toHaveCount(0);
     await admin.getByLabel("처리 상태").selectOption("CONFIRMED");
     await expect(row).toContainText("본인이 보낸 적 없다고 함");
     await expect(row.getByRole("button")).toHaveCount(0);

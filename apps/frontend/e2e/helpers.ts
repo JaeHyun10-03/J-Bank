@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { Page, expect } from "@playwright/test";
 import Redis from "ioredis";
 
@@ -206,4 +206,24 @@ export async function adminLogin(page: Page, loginId: string, password: string) 
   await page.getByLabel("비밀번호").fill(password);
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(page.getByText(`${loginId} ·`)).toBeVisible();
+}
+
+/**
+ * 운영과 같이 api 이미지를 일회성 컨테이너로 띄워 배치 하나를 끝까지 돌린다. 다른 DB나 이미지를 쓰려면
+ * docker compose의 COMPOSE_FILE로 덮어쓸 파일을 더한다.
+ */
+export function runBatch(jobName: string, ...parameters: string[]) {
+  execFileSync(
+    "docker",
+    [
+      "compose", "--profile", "core", "--profile", "api", "run", "--rm", "--no-deps", "api",
+      "java", "-jar", "/app/app.jar",
+      "--spring.profiles.active=dev,batch", `--spring.batch.job.name=${jobName}`, ...parameters,
+    ],
+    {
+      cwd: "../../infra/compose",
+      env: { COMPOSE_FILE: "docker-compose.yml", ...process.env },
+      stdio: "pipe",
+    },
+  );
 }
