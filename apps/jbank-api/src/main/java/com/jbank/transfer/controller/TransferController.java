@@ -84,7 +84,9 @@ public class TransferController {
           """
           임계금액 초과로 인증 대기(PENDING_OTP) 상태인 이체 건의 OTP를 검증합니다(FR-AUTH-003).
           성공하면 지급정지가 확정 출금으로 전환되며 이체가 완료됩니다. 실패 횟수가 한도를
-          넘거나 유효시간(3분)이 지나면 거래가 취소되고 지급정지가 해제됩니다.
+          넘거나 유효시간(3분)이 지나면 거래가 취소되고 지급정지가 해제됩니다. 번호가 맞아도 그 사이
+          보내는 계좌가 정지·휴면이 됐으면 409(ACC_009), 받는 계좌가 그렇게 됐으면 409(TXN_004)이며
+          거래를 취소합니다.
           """)
   @PostMapping("/{transactionId}/otp-verifications")
   public ResponseEntity<ApiResponse<TransferResponse>> verifyOtp(

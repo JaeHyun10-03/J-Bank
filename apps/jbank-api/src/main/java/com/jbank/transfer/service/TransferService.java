@@ -166,11 +166,19 @@ public class TransferService {
       throw new TransactionException(ErrorCode.TXN_005_TRANSACTION_NOT_PENDING);
     }
 
-    // 즉시 이체와 같은 락 모드(송금 NO KEY UPDATE, 수신 KEY SHARE). 수신 계좌 상태는 다시 보지 않는다 —
-    // 인증 대기 이체가 들어올 계좌는 해지가 거절되므로(ACC_012) 여기서 해지된 계좌를 만날 수 없다.
+    // 즉시 이체와 같은 락 모드(송금 NO KEY UPDATE, 수신 KEY SHARE). 둘 다 정지의 FOR UPDATE와 충돌하므로
+    // 정지가 먼저 커밋되면 아래에서 막히고, 이 이체가 먼저면 정지가 기다린다.
     LockedAccounts accounts =
         lockAccounts(transaction.getFromAccountId(), transaction.getToAccountId());
     Account from = accounts.from();
+    // 이체를 요청한 뒤 정지·휴면이 된 계좌에서 돈이 나가거나 그 계좌로 들어가지 않게 한다. 거래 취소는 이
+    // 트랜잭션이 되돌려진 뒤 OtpVerificationService가 따로 한다.
+    if (from.getStatus() != AccountStatus.ACTIVE) {
+      throw new AccountException(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
+    }
+    if (accounts.to().getStatus() != AccountStatus.ACTIVE) {
+      throw new TransactionException(ErrorCode.TXN_004_COUNTERPARTY_ACCOUNT_INVALID);
+    }
 
     from.release(transaction.getAmount());
     // 인증번호를 넣은 사람이 보내는 계좌의 주인인지는 OtpVerificationService가 먼저 확인했다.
