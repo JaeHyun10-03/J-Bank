@@ -25,7 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /** 500이 나면 원인을 찾을 수 있는 오류 로그가 정확히 한 건 남고, 거기에 입력값이 없는지 확인한다. */
-@ExtendWith(OutputCaptureExtension.class)
+@ExtendWith({OutputCaptureExtension.class, ProductionWebLogLevel.class})
 class UnexpectedErrorLogIntegrationTest extends AbstractRoleIntegrationTest {
 
   @MockitoSpyBean private ProductService productService;

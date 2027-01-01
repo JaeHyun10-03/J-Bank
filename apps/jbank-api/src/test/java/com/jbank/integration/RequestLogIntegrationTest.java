@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /** 모든 응답에 요청 번호가 있고, 요청마다 기록이 한 줄 남으며, 그 줄에 입력값이 없는지 확인한다. */
 @TestPropertySource(properties = "jbank.operator.demo-login=true")
-@ExtendWith(OutputCaptureExtension.class)
+@ExtendWith({OutputCaptureExtension.class, ProductionWebLogLevel.class})
 class RequestLogIntegrationTest extends AbstractAdminIntegrationTest {
 
   private static final String UNKNOWN = "알 수 없음";
