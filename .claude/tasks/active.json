@@ -1,10 +1,10 @@
 {
   "id": "admin-console",
-  "phase": "waiting",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "2d15f1bcd2567a3e14984ca35e02fd69abaf61a8",
   "base_status": "",
-  "updated_at": "2027-01-01T09:07:50.905007+00:00",
+  "updated_at": "2027-01-01T09:16:31.116935+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T06:49:46.001520+00:00",
@@ -29,7 +29,16 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "e236ba2320c702e64acb83066526890d64f18e8df15b84ec52e7671f1bf38e25"
+    },
+    {
+      "at": "2027-01-01T09:15:44.800189+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "17d4d58c04181ef052e1517f641540a345b9544a7731116b70d31d7f30e102bb"
     }
   ],
-  "reason": "사용자의 명세·커밋 계획 승인 대기"
+  "approved_plan_snapshot": "17d4d58c04181ef052e1517f641540a345b9544a7731116b70d31d7f30e102bb",
+  "started": true
 }
