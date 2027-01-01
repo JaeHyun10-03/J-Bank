@@ -72,10 +72,12 @@ tags:
   description: 정지·휴면 계좌를 정상으로 되돌리는 요청과 승인 API
 - name: 거래
   description: 입금·출금·잔액·거래내역 API
-- name: 운영자 요약
-  description: 처리할 일의 건수
+- name: 고액현금거래
+  description: 운영자용 고액현금거래 보고대상 조회 API
 - name: 예약·자동이체
   description: 정한 날에 한 번 또는 매달 보내는 이체 API
+- name: 운영자 요약
+  description: 처리할 일의 건수와 경고
 - name: 고객
   description: 고객 등록(CDD)과 강화된 고객확인(EDD) API
 - name: 운영자 인증
@@ -88,8 +90,12 @@ tags:
   description: 로그인·토큰 재발급·로그아웃 API
 - name: 계좌
   description: 계좌 개설·조회·상태변경·해지 API
+- name: 배치 현황
+  description: 운영자용 배치 실행과 원장 대사 결과 조회 API
 - name: 상품
   description: 예적금 상품 목록·가입 API
+- name: 서버 로그
+  description: 운영자용 서버·배치·DB 로그 검색 API
 paths:
   /api/v1/transfers:
     post:
@@ -515,6 +521,30 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseAdminSuspiciousTransaction"
+  /api/v1/admin/server-logs/search:
+    post:
+      tags:
+      - 서버 로그
+      summary: 서버 로그 검색
+      description: |
+        최신순입니다. 기간은 최대 24시간이고 로그는 15일 동안 보관합니다. 고객의 값으로 보이는 글자는 가려서 줍니다.
+        검색할 때마다 열람을 기록합니다(검색어는 기록하지 않음). 체험 계정은 쓸 수 없습니다.
+        동시에 2건까지 검색하며 넘으면 429, 로그 저장소를 쓸 수 없으면 503입니다.
+        다음 쪽은 조건을 그대로 두고 응답의 nextCursor를 cursor에 넣어 받습니다.
+      operationId: searchServerLogs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServerLogSearchRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCursorPageServerLogLine"
   /api/v1/admin/release-requests/{releaseRequestId}/reject:
     post:
       tags:
@@ -1152,7 +1182,7 @@ paths:
       tags:
       - 운영자 요약
       summary: 요약
-      description: "미확인 이상거래, 승인을 기다리는 해제 요청, 정지 계좌의 수입니다."
+      description: "미확인 이상거래, 승인을 기다리는 해제 요청, 정지 계좌의 수와, 실패한 배치와 마지막 원장 대사의 상태입니다."
       operationId: getSummary
       responses:
         "200":
@@ -1200,6 +1230,57 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseCursorPageAdminReleaseRequest"
+  /api/v1/admin/reconciliations:
+    get:
+      tags:
+      - 배치 현황
+      summary: 원장 대사 결과
+      description: 최신순입니다. 차변·대변은 이체 거래만 더한 값입니다. 다음 쪽은 응답의 nextCursor를 cursor에 넣어
+        받습니다.
+      operationId: getReconciliations
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          maximum: 100
+          minimum: 1
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCursorPageAdminReconciliation"
+  /api/v1/admin/reconciliations/{reconciliationId}:
+    get:
+      tags:
+      - 배치 현황
+      summary: 원장 대사 상세
+      description: 어긋난 계좌를 계좌 번호 순으로 최대 100건 줍니다.
+      operationId: getReconciliation
+      parameters:
+      - name: reconciliationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseAdminReconciliationDetail"
   /api/v1/admin/me:
     get:
       tags:
@@ -1235,6 +1316,104 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseAdminCustomerDetail"
+  /api/v1/admin/ctr-reports:
+    get:
+      tags:
+      - 고액현금거래
+      summary: 고액현금거래 보고대상 조회(API-021)
+      description: |
+        거래일의 최신순입니다. from, to는 거래일이고 생략하면 전체입니다. 시작이 끝보다 늦으면 400입니다.
+        실제 보고 기관에는 전송하지 않습니다. 다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+      operationId: getCtrReports
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          maximum: 100
+          minimum: 1
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCursorPageAdminCtrReport"
+  /api/v1/admin/batch/jobs:
+    get:
+      tags:
+      - 배치 현황
+      summary: 배치 잡 현황
+      description: |
+        잡마다 마지막 실행과 마지막 성공을 줍니다. 실행한 적이 없는 잡도 나옵니다.
+        NOT_CHECKED는 성공으로 끝났지만 할 일을 건너뛴 실행이고 마지막 성공에 넣지 않습니다.
+      operationId: getBatchJobs
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListAdminBatchJob"
+  /api/v1/admin/batch/executions:
+    get:
+      tags:
+      - 배치 현황
+      summary: 배치 실행 이력
+      description: 최신순입니다. job을 생략하면 모든 잡입니다. 다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+      operationId: getBatchExecutions
+      parameters:
+      - name: job
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - INTEREST_MATURITY
+          - LEDGER_RECONCILIATION
+          - CTR_DETECTION
+          - FDS_DETECTION
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          maximum: 100
+          minimum: 1
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCursorPageAdminBatchExecution"
   /api/v1/admin/audit-logs:
     get:
       tags:
@@ -2016,6 +2195,104 @@ components:
           $ref: "#/components/schemas/AdminSuspiciousTransaction"
         error:
           $ref: "#/components/schemas/ErrorDetail"
+    ServerLogSearchRequest:
+      type: object
+      properties:
+        source:
+          type: string
+          description: 생략하면 전부
+          enum:
+          - SERVER
+          - REQUEST
+          - BATCH
+          - DATABASE
+        minimumLevel:
+          type: string
+          description: 생략하면 전부
+          enum:
+          - ERROR
+          - WARN
+        requestId:
+          maxLength: 100
+          minLength: 1
+          type: string
+          description: 이 요청이 남긴 로그만. DB 로그에는 요청 번호가 없다
+        keyword:
+          maxLength: 100
+          minLength: 1
+          type: string
+          description: 글자 그대로 찾는다
+        from:
+          type: string
+          description: 생략하면 끝에서 1시간 전
+          format: date-time
+        to:
+          type: string
+          description: 이 시각은 포함하지 않는다. 생략하면 지금
+          format: date-time
+        cursor:
+          type: string
+        size:
+          maximum: 100
+          minimum: 1
+          type: integer
+          format: int32
+          default: 50
+    ApiResponseCursorPageServerLogLine:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/CursorPageServerLogLine"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    CursorPageServerLogLine:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServerLogLine"
+        nextCursor:
+          type: string
+          description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
+    ServerLogLine:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum:
+          - SERVER
+          - REQUEST
+          - BATCH
+          - DATABASE
+        level:
+          type: string
+          description: 등급을 알 수 없는 줄은 null
+          enum:
+          - ERROR
+          - WARN
+          - INFO
+          - DEBUG
+          - TRACE
+        message:
+          type: string
+        logger:
+          type: string
+        requestId:
+          type: string
+        errorType:
+          type: string
+          description: 예외의 종류
+        stackTrace:
+          type: string
+        truncated:
+          type: boolean
+          description: 메시지나 스택이 길어 뒤를 잘랐는가
     ReasonRequest:
       required:
       - reason
@@ -2674,6 +2951,17 @@ components:
         suspendedAccounts:
           type: integer
           format: int64
+        failedBatchJobs:
+          type: integer
+          description: 마지막 실행이 실패하거나 중단된 배치 잡의 수
+          format: int64
+        reconciliation:
+          type: string
+          description: 마지막 원장 대사의 상태
+          enum:
+          - NO_RECORD
+          - OK
+          - PROBLEM
     ApiResponseAdminSummary:
       type: object
       properties:
@@ -2702,6 +2990,84 @@ components:
         nextCursor:
           type: string
           description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
+    AdminReconciliation:
+      type: object
+      properties:
+        reconciliationId:
+          type: string
+        finishedAt:
+          type: string
+          format: date-time
+        checkedAccounts:
+          type: integer
+          format: int32
+        mismatchedAccounts:
+          type: integer
+          format: int32
+        transferDebitTotal:
+          type: number
+        transferCreditTotal:
+          type: number
+        unappliedCreditTotal:
+          type: number
+        transferBalanced:
+          type: boolean
+          description: 이체의 차변 합이 대변 합과 미반영 입금의 합과 같은가
+        staleCreditCount:
+          type: integer
+          description: 1분 넘게 반영되지 않은 입금의 수
+          format: int64
+        problem:
+          type: boolean
+          description: 확인이 필요한 결과인가
+    ApiResponseCursorPageAdminReconciliation:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/CursorPageAdminReconciliation"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    CursorPageAdminReconciliation:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminReconciliation"
+        nextCursor:
+          type: string
+          description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
+    AdminReconciliationDetail:
+      type: object
+      properties:
+        result:
+          $ref: "#/components/schemas/AdminReconciliation"
+        mismatches:
+          type: array
+          description: 어긋난 계좌. 계좌 번호 순으로 최대 100건
+          items:
+            $ref: "#/components/schemas/Mismatch"
+    ApiResponseAdminReconciliationDetail:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/AdminReconciliationDetail"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    Mismatch:
+      type: object
+      properties:
+        accountId:
+          type: string
+        cachedBalance:
+          type: number
+        ledgerBalance:
+          type: number
+      description: 어긋난 계좌. 계좌 번호 순으로 최대 100건
     ApiResponseListOperatorResponse:
       type: object
       properties:
@@ -2845,6 +3211,137 @@ components:
           $ref: "#/components/schemas/AdminCustomerDetail"
         error:
           $ref: "#/components/schemas/ErrorDetail"
+    AdminCtrReport:
+      type: object
+      properties:
+        reportId:
+          type: string
+        customerId:
+          type: string
+        customerName:
+          type: string
+        accountId:
+          type: string
+        accountNumber:
+          type: string
+        transactionDate:
+          type: string
+          format: date
+        totalCashAmount:
+          type: number
+          description: 그 계좌의 하루 입금·출금 합계
+        status:
+          type: string
+          description: LOGGED는 실제 전송 대신 로그로 남긴 상태
+          enum:
+          - PENDING
+          - LOGGED
+        createdAt:
+          type: string
+          format: date-time
+    ApiResponseCursorPageAdminCtrReport:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/CursorPageAdminCtrReport"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    CursorPageAdminCtrReport:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminCtrReport"
+        nextCursor:
+          type: string
+          description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
+    AdminBatchExecution:
+      type: object
+      properties:
+        executionId:
+          type: string
+        job:
+          type: string
+          enum:
+          - INTEREST_MATURITY
+          - LEDGER_RECONCILIATION
+          - CTR_DETECTION
+          - FDS_DETECTION
+        status:
+          type: string
+          enum:
+          - RUNNING
+          - STALLED
+          - SUCCEEDED
+          - NOT_CHECKED
+          - FAILED
+          - ABANDONED
+        runDate:
+          type: string
+          description: 기준일(YYYY-MM-DD). 기준일 없이 도는 잡은 null
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          description: 끝나지 않았으면 null
+          format: date-time
+        errorType:
+          type: string
+          description: 실패한 예외의 종류. 메시지에는 고객의 값이 섞일 수 있어 주지 않는다
+      description: 실행한 적이 없으면 null
+    AdminBatchJob:
+      type: object
+      properties:
+        job:
+          type: string
+          enum:
+          - INTEREST_MATURITY
+          - LEDGER_RECONCILIATION
+          - CTR_DETECTION
+          - FDS_DETECTION
+        lastExecution:
+          $ref: "#/components/schemas/AdminBatchExecution"
+        lastSuccessRunDate:
+          type: string
+          description: 성공한 실행 중 가장 늦은 기준일. 없으면 null
+        lastSucceededAt:
+          type: string
+          description: 마지막으로 성공한 시각. 없으면 null
+          format: date-time
+    ApiResponseListAdminBatchJob:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminBatchJob"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    ApiResponseCursorPageAdminBatchExecution:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/CursorPageAdminBatchExecution"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    CursorPageAdminBatchExecution:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminBatchExecution"
+        nextCursor:
+          type: string
+          description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
     ApiResponseCursorPageAuditLogResponse:
       type: object
       properties:

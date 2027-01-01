@@ -353,6 +353,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/server-logs/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 서버 로그 검색
+         * @description 최신순입니다. 기간은 최대 24시간이고 로그는 15일 동안 보관합니다. 고객의 값으로 보이는 글자는 가려서 줍니다.
+         *     검색할 때마다 열람을 기록합니다(검색어는 기록하지 않음). 체험 계정은 쓸 수 없습니다.
+         *     동시에 2건까지 검색하며 넘으면 429, 로그 저장소를 쓸 수 없으면 503입니다.
+         *     다음 쪽은 조건을 그대로 두고 응답의 nextCursor를 cursor에 넣어 받습니다.
+         */
+        post: operations["searchServerLogs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/release-requests/{releaseRequestId}/reject": {
         parameters: {
             query?: never;
@@ -859,7 +882,7 @@ export interface paths {
         };
         /**
          * 요약
-         * @description 미확인 이상거래, 승인을 기다리는 해제 요청, 정지 계좌의 수입니다.
+         * @description 미확인 이상거래, 승인을 기다리는 해제 요청, 정지 계좌의 수와, 실패한 배치와 마지막 원장 대사의 상태입니다.
          */
         get: operations["getSummary"];
         put?: never;
@@ -882,6 +905,46 @@ export interface paths {
          * @description 최신순입니다. status를 생략하면 전체입니다.
          */
         get: operations["getReleaseRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reconciliations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 원장 대사 결과
+         * @description 최신순입니다. 차변·대변은 이체 거래만 더한 값입니다. 다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+         */
+        get: operations["getReconciliations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reconciliations/{reconciliationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 원장 대사 상세
+         * @description 어긋난 계좌를 계좌 번호 순으로 최대 100건 줍니다.
+         */
+        get: operations["getReconciliation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -922,6 +985,68 @@ export interface paths {
          * @description 연락처·주소·등급 이력·계좌 목록을 줍니다. 주민등록번호는 주지 않습니다.
          */
         get: operations["getCustomer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ctr-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 고액현금거래 보고대상 조회(API-021)
+         * @description 거래일의 최신순입니다. from, to는 거래일이고 생략하면 전체입니다. 시작이 끝보다 늦으면 400입니다.
+         *     실제 보고 기관에는 전송하지 않습니다. 다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+         */
+        get: operations["getCtrReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/batch/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 배치 잡 현황
+         * @description 잡마다 마지막 실행과 마지막 성공을 줍니다. 실행한 적이 없는 잡도 나옵니다.
+         *     NOT_CHECKED는 성공으로 끝났지만 할 일을 건너뛴 실행이고 마지막 성공에 넣지 않습니다.
+         */
+        get: operations["getBatchJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/batch/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 배치 실행 이력
+         * @description 최신순입니다. job을 생략하면 모든 잡입니다. 다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+         */
+        get: operations["getBatchExecutions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1337,6 +1462,67 @@ export interface components {
             data?: components["schemas"]["AdminSuspiciousTransaction"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        ServerLogSearchRequest: {
+            /**
+             * @description 생략하면 전부
+             * @enum {string}
+             */
+            source?: "SERVER" | "REQUEST" | "BATCH" | "DATABASE";
+            /**
+             * @description 생략하면 전부
+             * @enum {string}
+             */
+            minimumLevel?: "ERROR" | "WARN";
+            /** @description 이 요청이 남긴 로그만. DB 로그에는 요청 번호가 없다 */
+            requestId?: string;
+            /** @description 글자 그대로 찾는다 */
+            keyword?: string;
+            /**
+             * Format: date-time
+             * @description 생략하면 끝에서 1시간 전
+             */
+            from?: string;
+            /**
+             * Format: date-time
+             * @description 이 시각은 포함하지 않는다. 생략하면 지금
+             */
+            to?: string;
+            cursor?: string;
+            /**
+             * Format: int32
+             * @default 50
+             */
+            size: number;
+        };
+        ApiResponseCursorPageServerLogLine: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageServerLogLine"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageServerLogLine: {
+            content?: components["schemas"]["ServerLogLine"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
+        ServerLogLine: {
+            /** Format: date-time */
+            at?: string;
+            /** @enum {string} */
+            source?: "SERVER" | "REQUEST" | "BATCH" | "DATABASE";
+            /**
+             * @description 등급을 알 수 없는 줄은 null
+             * @enum {string}
+             */
+            level?: "ERROR" | "WARN" | "INFO" | "DEBUG" | "TRACE";
+            message?: string;
+            logger?: string;
+            requestId?: string;
+            /** @description 예외의 종류 */
+            errorType?: string;
+            stackTrace?: string;
+            /** @description 메시지나 스택이 길어 뒤를 잘랐는가 */
+            truncated?: boolean;
+        };
         ReasonRequest: {
             reason: string;
         };
@@ -1659,6 +1845,16 @@ export interface components {
             pendingReleaseRequests?: number;
             /** Format: int64 */
             suspendedAccounts?: number;
+            /**
+             * Format: int64
+             * @description 마지막 실행이 실패하거나 중단된 배치 잡의 수
+             */
+            failedBatchJobs?: number;
+            /**
+             * @description 마지막 원장 대사의 상태
+             * @enum {string}
+             */
+            reconciliation?: "NO_RECORD" | "OK" | "PROBLEM";
         };
         ApiResponseAdminSummary: {
             success?: boolean;
@@ -1674,6 +1870,53 @@ export interface components {
             content?: components["schemas"]["AdminReleaseRequest"][];
             /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
             nextCursor?: string;
+        };
+        AdminReconciliation: {
+            reconciliationId?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: int32 */
+            checkedAccounts?: number;
+            /** Format: int32 */
+            mismatchedAccounts?: number;
+            transferDebitTotal?: number;
+            transferCreditTotal?: number;
+            unappliedCreditTotal?: number;
+            /** @description 이체의 차변 합이 대변 합과 미반영 입금의 합과 같은가 */
+            transferBalanced?: boolean;
+            /**
+             * Format: int64
+             * @description 1분 넘게 반영되지 않은 입금의 수
+             */
+            staleCreditCount?: number;
+            /** @description 확인이 필요한 결과인가 */
+            problem?: boolean;
+        };
+        ApiResponseCursorPageAdminReconciliation: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminReconciliation"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminReconciliation: {
+            content?: components["schemas"]["AdminReconciliation"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
+        AdminReconciliationDetail: {
+            result?: components["schemas"]["AdminReconciliation"];
+            /** @description 어긋난 계좌. 계좌 번호 순으로 최대 100건 */
+            mismatches?: components["schemas"]["Mismatch"][];
+        };
+        ApiResponseAdminReconciliationDetail: {
+            success?: boolean;
+            data?: components["schemas"]["AdminReconciliationDetail"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        /** @description 어긋난 계좌. 계좌 번호 순으로 최대 100건 */
+        Mismatch: {
+            accountId?: string;
+            cachedBalance?: number;
+            ledgerBalance?: number;
         };
         ApiResponseListOperatorResponse: {
             success?: boolean;
@@ -1740,6 +1983,80 @@ export interface components {
             success?: boolean;
             data?: components["schemas"]["AdminCustomerDetail"];
             error?: components["schemas"]["ErrorDetail"];
+        };
+        AdminCtrReport: {
+            reportId?: string;
+            customerId?: string;
+            customerName?: string;
+            accountId?: string;
+            accountNumber?: string;
+            /** Format: date */
+            transactionDate?: string;
+            /** @description 그 계좌의 하루 입금·출금 합계 */
+            totalCashAmount?: number;
+            /**
+             * @description LOGGED는 실제 전송 대신 로그로 남긴 상태
+             * @enum {string}
+             */
+            status?: "PENDING" | "LOGGED";
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponseCursorPageAdminCtrReport: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminCtrReport"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminCtrReport: {
+            content?: components["schemas"]["AdminCtrReport"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
+        /** @description 실행한 적이 없으면 null */
+        AdminBatchExecution: {
+            executionId?: string;
+            /** @enum {string} */
+            job?: "INTEREST_MATURITY" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
+            /** @enum {string} */
+            status?: "RUNNING" | "STALLED" | "SUCCEEDED" | "NOT_CHECKED" | "FAILED" | "ABANDONED";
+            /** @description 기준일(YYYY-MM-DD). 기준일 없이 도는 잡은 null */
+            runDate?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description 끝나지 않았으면 null
+             */
+            endedAt?: string;
+            /** @description 실패한 예외의 종류. 메시지에는 고객의 값이 섞일 수 있어 주지 않는다 */
+            errorType?: string;
+        };
+        AdminBatchJob: {
+            /** @enum {string} */
+            job?: "INTEREST_MATURITY" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
+            lastExecution?: components["schemas"]["AdminBatchExecution"];
+            /** @description 성공한 실행 중 가장 늦은 기준일. 없으면 null */
+            lastSuccessRunDate?: string;
+            /**
+             * Format: date-time
+             * @description 마지막으로 성공한 시각. 없으면 null
+             */
+            lastSucceededAt?: string;
+        };
+        ApiResponseListAdminBatchJob: {
+            success?: boolean;
+            data?: components["schemas"]["AdminBatchJob"][];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        ApiResponseCursorPageAdminBatchExecution: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminBatchExecution"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminBatchExecution: {
+            content?: components["schemas"]["AdminBatchExecution"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
         };
         ApiResponseCursorPageAuditLogResponse: {
             success?: boolean;
@@ -2324,6 +2641,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAdminSuspiciousTransaction"];
+                };
+            };
+        };
+    };
+    searchServerLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerLogSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageServerLogLine"];
                 };
             };
         };
@@ -2969,6 +3310,51 @@ export interface operations {
             };
         };
     };
+    getReconciliations: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminReconciliation"];
+                };
+            };
+        };
+    };
+    getReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reconciliationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminReconciliationDetail"];
+                };
+            };
+        };
+    };
     getProfile: {
         parameters: {
             query?: never;
@@ -3007,6 +3393,75 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAdminCustomerDetail"];
+                };
+            };
+        };
+    };
+    getCtrReports: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminCtrReport"];
+                };
+            };
+        };
+    };
+    getBatchJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListAdminBatchJob"];
+                };
+            };
+        };
+    };
+    getBatchExecutions: {
+        parameters: {
+            query?: {
+                job?: "INTEREST_MATURITY" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminBatchExecution"];
                 };
             };
         };
