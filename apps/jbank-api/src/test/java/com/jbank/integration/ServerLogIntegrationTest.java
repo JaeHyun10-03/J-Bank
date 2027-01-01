@@ -9,12 +9,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -266,6 +268,11 @@ class ServerLogIntegrationTest extends AbstractAdminIntegrationTest {
     assertThat(received).isEqualTo(expected);
   }
 
+  private static String cursorOf(long from, long at) {
+    return Base64.getUrlEncoder()
+        .encodeToString((from + "|" + at + "|a").getBytes(StandardCharsets.UTF_8));
+  }
+
   @Test
   void 입력의_경계를_지킨다() throws Exception {
     OffsetDateTime to = OffsetDateTime.parse("2027-01-01T00:00:00Z");
@@ -292,6 +299,9 @@ class ServerLogIntegrationTest extends AbstractAdminIntegrationTest {
             Map.of("from", "1900-01-01T00:00:00Z", "to", "1900-01-01T01:00:00Z"),
             Map.of("cursor", "%%%"),
             Map.of("cursor", "MQ"),
+            // 24시간 제한의 뺄셈이 넘치게 만든 값과, 마지막 줄이 시작보다 앞선 값.
+            Map.of("cursor", cursorOf(Long.MIN_VALUE + 1, 1)),
+            Map.of("cursor", cursorOf(2, 1)),
             Map.of("source", "GRAFANA"),
             Map.of("requestId", ""))) {
       assertThat(outcome(viewer, body(post(PATH), rejected)))
