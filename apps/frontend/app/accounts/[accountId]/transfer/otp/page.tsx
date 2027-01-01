@@ -28,6 +28,18 @@ const EXPIRED = "AUTH_005_OTP_EXPIRED";
 /** 이미 완료됐거나 취소된 이체. 어느 쪽인지는 이 코드만으로 알 수 없다. */
 const NOT_PENDING = "TXN_005_TRANSACTION_NOT_PENDING";
 
+/**
+ * 인증을 기다리는 사이 계좌가 정지·휴면이 돼 서버가 취소한 이체. 이미 보내진 이체에는 오지 않는 코드라,
+ * 앞 요청의 결과를 몰랐더라도 취소됐다고 말할 수 있다.
+ */
+const CANCELLED: Record<string, string> = {
+  ACC_009_ACCOUNT_STATUS_INVALID:
+    "보내는 계좌를 지금 쓸 수 없어 이체가 취소됐어요. 돈은 빠져나가지 않았어요.",
+  // 받는 사람의 계좌 상태는 남의 정보라 이유를 알리지 않는다.
+  TXN_004_COUNTERPARTY_ACCOUNT_INVALID:
+    "받는 계좌로 지금 보낼 수 없어 이체가 취소됐어요. 돈은 빠져나가지 않았어요.",
+};
+
 export default function TransferOtpPage() {
   const { accountId } = useParams<{ accountId: string }>();
   const router = useRouter();
@@ -47,6 +59,7 @@ export default function TransferOtpPage() {
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  const [cancelledMessage, setCancelledMessage] = useState<string | null>(null);
   const [result, setResult] = useState<TransferResult | null>(null);
 
   const onScreen = useOnScreen();
@@ -102,6 +115,15 @@ export default function TransferOtpPage() {
     } catch (error) {
       if (!onScreen.current) return;
       const code = getApiError(error)?.code;
+      const cancelled = code ? CANCELLED[code] : undefined;
+      if (cancelled) {
+        setUncertain(false);
+        forgetUnresolved(sent);
+        refreshAfterTransfer(accountId);
+        setCancelledMessage(cancelled);
+        setEnded(true);
+        return;
+      }
       if (!isOutcomeUnknown(error) && code !== NOT_PENDING && !wasUncertain) {
         setUncertain(false);
         forgetUnresolved(sent);
@@ -145,9 +167,10 @@ export default function TransferOtpPage() {
         expired={ended}
         error={errorMessage}
         expiredMessage={
-          uncertain
+          cancelledMessage ??
+          (uncertain
             ? "이 이체는 이미 보내졌거나 취소됐어요. 다시 보내기 전에 거래내역에서 결과를 확인해주세요."
-            : "인증이 끝나 이체가 취소됐어요. 돈은 빠져나가지 않았어요. 이체를 다시 시도해주세요."
+            : "인증이 끝나 이체가 취소됐어요. 돈은 빠져나가지 않았어요. 이체를 다시 시도해주세요.")
         }
         restartLabel={uncertain ? "거래내역 확인하기" : "이체 다시 시도하기"}
         onRestart={uncertain ? checkHistory : startOver}
