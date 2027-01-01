@@ -38,6 +38,11 @@ public class AdminCtrReportService {
       LocalDate from, LocalDate to, String encodedCursor, int size, OperatorViewer viewer) {
     LocalDate start = from == null ? EARLIEST : from;
     LocalDate end = to == null ? LATEST : to;
+    // DB가 담지 못하는 날짜를 그대로 넘기면 500이 된다.
+    if (start.isBefore(EARLIEST) || end.isAfter(LATEST)) {
+      throw new DomainException(
+          ErrorCode.COMMON_001_VALIDATION_FAILED, "조회할 수 없는 날짜입니다. 기간을 확인해주세요");
+    }
     if (start.isAfter(end)) {
       throw new DomainException(
           ErrorCode.COMMON_001_VALIDATION_FAILED, "조회 시작이 끝보다 늦습니다. 기간을 확인해주세요");
