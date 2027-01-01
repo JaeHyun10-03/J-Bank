@@ -1,13 +1,16 @@
 package com.jbank.admin.controller;
 
+import com.jbank.global.paging.CursorPage;
 import com.jbank.global.response.ApiResponse;
-import com.jbank.global.response.PageResponse;
+import com.jbank.support.audit.domain.ActorType;
 import com.jbank.support.audit.dto.AuditLogResponse;
+import com.jbank.support.audit.dto.AuditLogSearch;
 import com.jbank.support.audit.service.AuditLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.time.OffsetDateTime;
-import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,20 +33,27 @@ public class AdminAuditLogController {
       summary = "감사 로그 조회",
       description =
           """
-          eventType, actorId, from, to는 선택입니다. 운영자 로그인이 필요하며 고객이
-          호출하면 403이 납니다.
+          최신순입니다. 조건은 모두 선택이며 함께 쓰면 모두 만족하는 것만 줍니다. 기간을 생략하면 최근 7일이고,
+          92일을 넘거나 시작이 끝보다 늦으면 400입니다. requestId는 응답 헤더 X-Request-Id와 같은 값입니다.
+          다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다. 운영자 로그인이 필요합니다.
           """)
   @GetMapping("/audit-logs")
-  public ResponseEntity<ApiResponse<PageResponse<AuditLogResponse>>> getAuditLogs(
+  public ResponseEntity<ApiResponse<CursorPage<AuditLogResponse>>> getAuditLogs(
       @RequestParam(required = false) String eventType,
+      @RequestParam(required = false) ActorType actorType,
       @RequestParam(required = false) String actorId,
+      @RequestParam(required = false) String targetType,
+      @RequestParam(required = false) String targetId,
+      @RequestParam(required = false) String requestId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           OffsetDateTime from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           OffsetDateTime to,
-      Pageable pageable) {
-    PageResponse<AuditLogResponse> response =
-        auditLogService.getLogs(eventType, actorId, from, to, pageable);
-    return ResponseEntity.ok(ApiResponse.success(response));
+      @RequestParam(required = false) String cursor,
+      @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size) {
+    AuditLogSearch search =
+        new AuditLogSearch(
+            eventType, actorType, actorId, targetType, targetId, requestId, from, to);
+    return ResponseEntity.ok(ApiResponse.success(auditLogService.search(search, cursor, size)));
   }
 }
