@@ -62,4 +62,9 @@ class CustomerContractControllerTest {
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.error.code").value("COMMON_003_FORBIDDEN"));
   }
+
+  @Test
+  void 인증이_없으면_401이다() throws Exception {
+    mockMvc.perform(get("/api/v1/customers/1/contracts")).andExpect(status().isUnauthorized());
+  }
 }

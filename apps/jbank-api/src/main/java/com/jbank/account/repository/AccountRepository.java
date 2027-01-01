@@ -4,6 +4,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountStatus;
 import io.micrometer.core.annotation.Timed;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -21,7 +22,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
   Page<Account> findByCustomerId(Long customerId, Pageable pageable);
 
-  Page<Account> findByCustomerIdAndStatus(Long customerId, AccountStatus status, Pageable pageable);
+  Page<Account> findByCustomerIdAndStatusIn(
+      Long customerId, Collection<AccountStatus> statuses, Pageable pageable);
 
   // 이체 시 두 계좌번호를 오름차순 정렬한 뒤 이 메서드를 그 순서대로 호출해 교착상태를 막는다(FR-TXN-003).
   @Timed(

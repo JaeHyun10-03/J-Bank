@@ -1,0 +1,38 @@
+{
+  "id": "list-order-fix",
+  "phase": "done",
+  "spec_protocol": 1,
+  "base_head": "80543b09b1e121c14f075c1fb7506f65a76d00dc",
+  "base_status": "",
+  "updated_at": "2026-12-24T06:49:57.484226+00:00",
+  "verifier_calls": [
+    {
+      "at": "2026-12-24T06:17:57.605118+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "459cb178f0e1b933e92e4ebd751bffd78fe9ccb593fc3dbcac1b2c7a415db0d3"
+    },
+    {
+      "at": "2026-12-24T06:19:57.368784+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "76f64bb0c553030eda471923e7a4d0d5bff5f2db8a985f5fb66a0344f7e2eaeb"
+    },
+    {
+      "at": "2026-12-24T06:47:45.085783+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "ddc80f1b51fe32f73ffcaf3eba6f48f8505979b064e82d19ef4a568bf164c773",
+      "plan_snapshot": null
+    }
+  ],
+  "approved_plan_snapshot": "76f64bb0c553030eda471923e7a4d0d5bff5f2db8a985f5fb66a0344f7e2eaeb",
+  "started": true,
+  "verify_attempts": 1,
+  "review_attempts": 1
+}
