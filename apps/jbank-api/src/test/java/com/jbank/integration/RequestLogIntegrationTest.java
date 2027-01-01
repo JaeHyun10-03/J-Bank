@@ -67,6 +67,9 @@ class RequestLogIntegrationTest extends AbstractAdminIntegrationTest {
         "PATCH /api/v1/accounts/{accountId}/status 409");
 
     assertThat(logs(output)).doesNotContain("MARK");
+    // 고객이 낸 400·404·409는 서버의 오류가 아니다. 오류로 남으면 진짜 장애를 찾기 어렵다.
+    assertThat(logs(output).lines().map(this::read))
+        .noneMatch(line -> line.at("/log/level").asText().equals("ERROR"));
   }
 
   @Test
