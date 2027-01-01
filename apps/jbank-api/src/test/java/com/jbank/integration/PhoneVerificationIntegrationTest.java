@@ -153,7 +153,7 @@ class PhoneVerificationIntegrationTest extends AbstractRoleIntegrationTest {
     String spaced = phone.replaceFirst("(\\d{3})(\\d{4})(\\d{4})", " $1 $2 $3 ");
 
     for (String same : List.of(phone, dashed, spaced)) {
-      assertError(send(ISSUE, Map.of("phone", same)), 429, "COMMON_008_TOO_MANY_REQUESTS");
+      assertError(send(ISSUE, Map.of("phone", same)), 429, "COMMON_010_TOO_MANY_REQUESTS");
     }
     // 다른 번호는 막지 않는다.
     issue(nextPhone());
@@ -166,7 +166,7 @@ class PhoneVerificationIntegrationTest extends AbstractRoleIntegrationTest {
       issue(phone);
       skipResendInterval();
     }
-    assertError(send(ISSUE, Map.of("phone", phone)), 429, "COMMON_008_TOO_MANY_REQUESTS");
+    assertError(send(ISSUE, Map.of("phone", phone)), 429, "COMMON_010_TOO_MANY_REQUESTS");
   }
 
   @Test

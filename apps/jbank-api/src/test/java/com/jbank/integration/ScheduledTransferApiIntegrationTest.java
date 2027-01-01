@@ -172,8 +172,8 @@ class ScheduledTransferApiIntegrationTest extends AbstractScheduledTransferTest 
       assertThat(register(once("1000", "2027-03-03")).getStatus()).isEqualTo(201);
       assertThat(register(missing).getStatus()).isEqualTo(404);
     }
-    assertError(register(once("1000", "2027-03-03")), 429, "COMMON_008_TOO_MANY_REQUESTS");
-    assertError(lookup(), 429, "COMMON_008_TOO_MANY_REQUESTS");
+    assertError(register(once("1000", "2027-03-03")), 429, "COMMON_010_TOO_MANY_REQUESTS");
+    assertError(lookup(), 429, "COMMON_010_TOO_MANY_REQUESTS");
     assertThat(mine()).isEqualTo(10);
   }
 

@@ -55,10 +55,10 @@ public class DemoRequestLimitFilter extends OncePerRequestFilter {
     try {
       return operatorAuthService.tryAcquireDemoRequest()
           ? null
-          : ErrorCode.COMMON_008_TOO_MANY_REQUESTS;
+          : ErrorCode.COMMON_010_TOO_MANY_REQUESTS;
     } catch (RedisException e) {
       logger.error("체험 요청 횟수를 셀 수 없습니다", e);
-      return ErrorCode.COMMON_009_SERVICE_UNAVAILABLE;
+      return ErrorCode.COMMON_011_SERVICE_UNAVAILABLE;
     }
   }
 

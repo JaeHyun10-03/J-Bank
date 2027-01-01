@@ -71,7 +71,7 @@ class RecipientLookupIntegrationTest extends AbstractRoleIntegrationTest {
       assertThat(lookup("999-000000-0").getStatus()).isEqualTo(404);
     }
 
-    assertRejected(lookup(active.getAccountNumber()), 429, "COMMON_008_TOO_MANY_REQUESTS");
+    assertRejected(lookup(active.getAccountNumber()), 429, "COMMON_010_TOO_MANY_REQUESTS");
 
     session = loginCustomer(saveCustomer(KycGrade.GENERAL));
     assertThat(lookup(active.getAccountNumber()).getStatus()).isEqualTo(200);

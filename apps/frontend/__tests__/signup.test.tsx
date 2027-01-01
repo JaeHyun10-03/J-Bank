@@ -90,7 +90,7 @@ describe("휴대폰번호", () => {
 
   it("횟수 제한에 걸리면 이유를 보이고 넘어가지 않는다", async () => {
     fillUntilPhone();
-    post.mockRejectedValue(apiError(429, "COMMON_008_TOO_MANY_REQUESTS"));
+    post.mockRejectedValue(apiError(429, "COMMON_010_TOO_MANY_REQUESTS"));
     renderWithClient(<SignupPhonePage />);
     await userEvent.type(screen.getByLabelText("휴대폰번호"), "01012345678");
     await userEvent.click(screen.getByRole("button", { name: "인증번호 받기" }));
@@ -234,7 +234,7 @@ describe("간편비밀번호와 가입", () => {
     ["ACC_001_DUPLICATE_RESIDENT_REG_NO", "로그인하러 가기", "link"],
     ["ACC_011_DUPLICATE_LOGIN_ID", "로그인하러 가기", "link"],
     ["AUTH_006_PHONE_VERIFICATION_REQUIRED", "휴대폰 인증 다시 받기", "button"],
-    ["COMMON_009_SERVICE_UNAVAILABLE", "다시 시도하기", "button"],
+    ["COMMON_011_SERVICE_UNAVAILABLE", "다시 시도하기", "button"],
   ])("%s로 거절되면 '%s'를 보인다", async (code, label, role) => {
     fillUntilPin();
     post.mockRejectedValueOnce(apiError(409, code));

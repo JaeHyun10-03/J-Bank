@@ -25,7 +25,7 @@ public class RecipientLookupLimit {
   /** 결과를 알려주기 전에 부른다. 실패할 요청도 횟수에 들어가야 한다. */
   public void acquire(Long customerId) {
     if (!rateLimiter.tryAcquire("recipient-lookup:" + customerId, MAX_LOOKUPS, WINDOW)) {
-      throw new TransactionException(ErrorCode.COMMON_008_TOO_MANY_REQUESTS);
+      throw new TransactionException(ErrorCode.COMMON_010_TOO_MANY_REQUESTS);
     }
   }
 }

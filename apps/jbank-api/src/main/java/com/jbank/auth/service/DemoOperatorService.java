@@ -58,7 +58,7 @@ public class DemoOperatorService {
       throw new AuthException(ErrorCode.COMMON_004_NOT_FOUND);
     }
     if (!rateLimiter.tryAcquire("demo-operator-login", MAX_LOGINS, WINDOW)) {
-      throw new AuthException(ErrorCode.COMMON_008_TOO_MANY_REQUESTS);
+      throw new AuthException(ErrorCode.COMMON_010_TOO_MANY_REQUESTS);
     }
     Operator demo = operatorRepository.findByRole(OperatorRole.DEMO).orElseGet(this::create);
     if (demo.getStatus() != OperatorStatus.ACTIVE) {

@@ -226,7 +226,7 @@ class DemoOperatorIntegrationTest extends AbstractAdminIntegrationTest {
           outcome(mockMvc.perform(post(ADMIN + "/auth/demo-login")).andReturn().getResponse()));
     }
     assertThat(results.subList(0, 60)).containsOnly("200");
-    assertThat(results.get(60)).isEqualTo("429 COMMON_008_TOO_MANY_REQUESTS");
+    assertThat(results.get(60)).isEqualTo("429 COMMON_010_TOO_MANY_REQUESTS");
   }
 
   @Test
@@ -239,7 +239,7 @@ class DemoOperatorIntegrationTest extends AbstractAdminIntegrationTest {
       assertThat(call(session, get(ADMIN + "/me")).getStatus()).isEqualTo(200);
     }
     assertThat(outcome(first, get(ADMIN + "/summary")))
-        .isEqualTo("429 COMMON_008_TOO_MANY_REQUESTS");
+        .isEqualTo("429 COMMON_010_TOO_MANY_REQUESTS");
     assertThat(outcome(operator, get(ADMIN + "/summary"))).isEqualTo("200");
     assertThat(outcome(first, post(ADMIN + "/auth/logout"))).isEqualTo("204");
   }

@@ -123,6 +123,7 @@ class CustomerAccountControllerTest {
     then(accountService).should().listByCustomer(eq(1L), eq(List.of()), any());
   }
 
+  // API 설계 문서 2.7절: 형식이 틀린 쿼리는 클라이언트 오류다. 목록으로 받는 상태 필터에도 적용되는지 확인한다.
   @Test
   void 없는_상태를_주면_400이고_조회하지_않는다() throws Exception {
     mockMvc

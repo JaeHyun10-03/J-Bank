@@ -80,7 +80,7 @@ public class PhoneVerificationService {
         || !rateLimiter.tryAcquire(
             "signup:hourly:" + phoneHash, MAX_ISSUES_PER_WINDOW, ISSUE_WINDOW)) {
       throw new CustomerException(
-          ErrorCode.COMMON_008_TOO_MANY_REQUESTS, "인증번호를 너무 자주 요청했습니다. 잠시 뒤 다시 시도해주세요");
+          ErrorCode.COMMON_010_TOO_MANY_REQUESTS, "인증번호를 너무 자주 요청했습니다. 잠시 뒤 다시 시도해주세요");
     }
 
     String verificationId = UUID.randomUUID().toString();

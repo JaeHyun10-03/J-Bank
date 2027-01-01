@@ -134,8 +134,8 @@ describe("받는 계좌의 예금주", () => {
   it.each([
     [404, "TXN_003_COUNTERPARTY_ACCOUNT_NOT_FOUND", /계좌번호를 다시 확인/, false],
     [409, "TXN_004_COUNTERPARTY_ACCOUNT_INVALID", /상대 계좌를 이용할 수 없습니다/, false],
-    [429, "COMMON_008_TOO_MANY_REQUESTS", /잠시 후 다시/, true],
-    [503, "COMMON_009_SERVICE_UNAVAILABLE", /잠시 후 다시/, true],
+    [429, "COMMON_010_TOO_MANY_REQUESTS", /잠시 후 다시/, true],
+    [503, "COMMON_011_SERVICE_UNAVAILABLE", /잠시 후 다시/, true],
   ])("조회가 %s로 실패하면 넘어갈 수 없다", async (status, code, message, retryable) => {
     post.mockRejectedValue(apiError(status, code));
     show(<TransferInputPage />);
@@ -220,7 +220,7 @@ describe("송금 확인", () => {
     const again = show(<TransferConfirmPage />);
     expect(screen.getByText(/앞서 결과를 확인하지 못한 같은 요청/)).toBeTruthy();
     // 429는 앞서 끊긴 이체가 처리됐는지 알려주지 않으므로 그 뒤에도 키를 버리지 않는다.
-    post.mockRejectedValueOnce(apiError(429, "COMMON_008_TOO_MANY_REQUESTS"));
+    post.mockRejectedValueOnce(apiError(429, "COMMON_010_TOO_MANY_REQUESTS"));
     await userEvent.click(screen.getByRole("button", { name: "보내기" }));
     await screen.findByText(/요청이 많습니다/);
     again.unmount();
@@ -528,7 +528,7 @@ describe("메모", () => {
     expect(memo().disabled).toBe(true);
 
     // 429는 앞 요청의 결과를 알려주지 않으므로 계속 잠근다.
-    post.mockRejectedValueOnce(apiError(429, "COMMON_008_TOO_MANY_REQUESTS"));
+    post.mockRejectedValueOnce(apiError(429, "COMMON_010_TOO_MANY_REQUESTS"));
     await send();
     await screen.findByText(/요청이 많습니다/);
     expect(memo().disabled).toBe(true);

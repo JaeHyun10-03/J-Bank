@@ -73,7 +73,7 @@ class RedisOutageIntegrationTest extends AbstractRoleIntegrationTest {
       for (CompletableFuture<MockHttpServletResponse> future : responses) {
         MockHttpServletResponse response = future.join();
         assertThat(response.getStatus()).isEqualTo(503);
-        assertThat(response.getContentAsString()).contains("COMMON_009_SERVICE_UNAVAILABLE");
+        assertThat(response.getContentAsString()).contains("COMMON_011_SERVICE_UNAVAILABLE");
       }
     } finally {
       unpause();

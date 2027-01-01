@@ -135,8 +135,10 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | COMMON_005_CONFLICT | 409 | 상태 충돌(중복 요청, 동시성 충돌 등) |
 | COMMON_006_INTERNAL_ERROR | 500 | 서버 내부 오류 |
 | COMMON_007_CSRF_TOKEN_INVALID | 403 | 위조 방지 토큰 누락 또는 쿠키 값과 헤더 값 불일치 |
-| COMMON_008_TOO_MANY_REQUESTS | 429 | 인증번호 발급, 예금주 조회, 체험 로그인·조회의 횟수 제한 초과 |
-| COMMON_009_SERVICE_UNAVAILABLE | 503 | Redis 장애로 인증이나 횟수 제한을 확인할 수 없음. 확인 없이 통과시키지 않는다 |
+| COMMON_008_METHOD_NOT_ALLOWED | 405 | 지원하지 않는 HTTP 메서드(`Allow` 헤더 참고) |
+| COMMON_009_UNSUPPORTED_MEDIA_TYPE | 415 | 지원하지 않는 Content-Type. 요청 본문은 `application/json`만 받는다 |
+| COMMON_010_TOO_MANY_REQUESTS | 429 | 인증번호 발급, 예금주 조회, 체험 로그인·조회의 횟수 제한 초과 |
+| COMMON_011_SERVICE_UNAVAILABLE | 503 | Redis 장애로 인증이나 횟수 제한을 확인할 수 없음. 확인 없이 통과시키지 않는다 |
 
 해석할 수 없는 본문이나 경로 값(없는 날짜, 모르는 enum 값, 숫자가 아닌 번호)은 500이 아니라 400(COMMON_001)이다.
 
@@ -352,8 +354,8 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 | 코드 | HTTP 상태 | 설명 |
 |---|---|---|
 | COMMON_001_VALIDATION_FAILED | 400 | 휴대폰번호 형식 오류 |
-| COMMON_008_TOO_MANY_REQUESTS | 429 | 30초 안의 재요청 또는 같은 번호의 1시간 6번째 요청 |
-| COMMON_009_SERVICE_UNAVAILABLE | 503 | Redis 장애 |
+| COMMON_010_TOO_MANY_REQUESTS | 429 | 30초 안의 재요청 또는 같은 번호의 1시간 6번째 요청 |
+| COMMON_011_SERVICE_UNAVAILABLE | 503 | Redis 장애 |
 
 ### API-026 POST /customers/phone-verifications/{verificationId}/confirm
 
@@ -363,7 +365,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 |---|---|---|
 | AUTH_004_OTP_MISMATCH | 400 | 번호가 다름(4번째까지). 다시 입력할 수 있다 |
 | AUTH_006_PHONE_VERIFICATION_REQUIRED | 400 | 5번째 오입력, 만료, 없는 ID. 새 번호를 받아야 한다 |
-| COMMON_009_SERVICE_UNAVAILABLE | 503 | Redis 장애 |
+| COMMON_011_SERVICE_UNAVAILABLE | 503 | Redis 장애 |
 
 ## 5. 고객/계좌 API
 
@@ -704,8 +706,8 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 |---|---|---|
 | TXN_003_COUNTERPARTY_ACCOUNT_NOT_FOUND | 404 | 없는 계좌 |
 | TXN_004_COUNTERPARTY_ACCOUNT_INVALID | 409 | 정지 또는 해지된 계좌. 이름은 주지 않는다 |
-| COMMON_008_TOO_MANY_REQUESTS | 429 | 고객당 10분에 30회 초과. 실패한 조회와 API-029 등록도 함께 센다 |
-| COMMON_009_SERVICE_UNAVAILABLE | 503 | Redis 장애 |
+| COMMON_010_TOO_MANY_REQUESTS | 429 | 고객당 10분에 30회 초과. 실패한 조회와 API-029 등록도 함께 센다 |
+| COMMON_011_SERVICE_UNAVAILABLE | 503 | Redis 장애 |
 
 ### API-028 GET /transfers/recent-recipients
 

@@ -2,6 +2,10 @@ server:
   shutdown: graceful
 
 spring:
+  servlet:
+    multipart:
+      # 파일 업로드 API가 없다. 켜 두면 형식이 깨진 multipart가 415가 아니라 해석 오류로 끝난다.
+      enabled: false
   lifecycle:
     timeout-per-shutdown-phase: 20s
   application:
