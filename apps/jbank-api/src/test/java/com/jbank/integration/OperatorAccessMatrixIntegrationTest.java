@@ -61,6 +61,8 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
                   PROCESS),
               Map.entry("GET /api/v1/admin/audit-logs", READ),
               Map.entry("GET /api/v1/admin/batch/jobs", READ),
+              // 체험 계정에는 로그를 열지 않는다.
+              Map.entry("POST /api/v1/admin/server-logs/search", "VPA"),
               Map.entry("GET /api/v1/admin/ctr-reports", READ),
               Map.entry("GET /api/v1/admin/batch/executions", READ),
               Map.entry("GET /api/v1/admin/reconciliations", READ),
