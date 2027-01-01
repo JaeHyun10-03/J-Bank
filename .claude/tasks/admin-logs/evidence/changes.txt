@@ -172,7 +172,7 @@ M	infra/compose/observability/alloy.alloy
  .../java/com/jbank/admin/dto/ServerLogSource.java  |  13 +
  .../main/java/com/jbank/admin/log/LogCursor.java   |  52 +++
  .../java/com/jbank/admin/log/LogLineParser.java    | 121 +++++
- .../src/main/java/com/jbank/admin/log/LogMask.java | 174 +++++++
+ .../src/main/java/com/jbank/admin/log/LogMask.java | 179 ++++++++
  .../main/java/com/jbank/admin/log/LokiClient.java  | 150 ++++++
  .../main/java/com/jbank/admin/log/LokiQuery.java   |  76 ++++
  .../main/java/com/jbank/admin/log/RawLogLine.java  |   8 +
@@ -180,7 +180,7 @@ M	infra/compose/observability/alloy.alloy
  .../admin/repository/AdminBatchRepository.java     | 157 +++++++
  .../admin/repository/AdminCtrReportRepository.java |  32 ++
  .../com/jbank/admin/service/AdminBatchService.java | 101 +++++
- .../jbank/admin/service/AdminCtrReportService.java |  71 +++
+ .../jbank/admin/service/AdminCtrReportService.java |  75 +++
  .../jbank/admin/service/AdminSummaryService.java   |  11 +-
  .../java/com/jbank/admin/service/DemoView.java     |  14 +
  .../jbank/auth/config/DemoRequestLimitFilter.java  |   4 +-
@@ -210,13 +210,13 @@ M	infra/compose/observability/alloy.alloy
  .../migration/V30__create_reconciliation_runs.sql  |  23 +
  .../db/migration/V31__index_ctr_report_date.sql    |   3 +
  .../controller/CustomerAccountControllerTest.java  |   1 +
- .../test/java/com/jbank/admin/log/LogMaskTest.java | 186 ++++++++
+ .../test/java/com/jbank/admin/log/LogMaskTest.java | 204 +++++++++
  .../java/com/jbank/admin/log/LokiClientTest.java   |  37 ++
  .../LedgerReconciliationTaskletTest.java           |  13 +-
  .../config/ValueFreeJsonMessageConverterTest.java  |  92 ++++
  .../exception/GlobalExceptionHandlerTest.java      |  24 +
  .../integration/AdminBatchIntegrationTest.java     | 284 ++++++++++++
- .../integration/AdminCtrReportIntegrationTest.java | 126 ++++++
+ .../integration/AdminCtrReportIntegrationTest.java | 131 ++++++
  .../integration/AdminMigrationIntegrationTest.java |  51 +++
  .../integration/AdminQueryPlanIntegrationTest.java |  12 +-
  .../CtrDetectionJobIntegrationTest.java            |  40 ++
@@ -233,7 +233,7 @@ M	infra/compose/observability/alloy.alloy
  .../integration/RequestLogIntegrationTest.java     | 162 +++++++
  .../ScheduledTransferApiIntegrationTest.java       |   4 +-
  .../ServerLogFailureIntegrationTest.java           | 200 ++++++++
- .../integration/ServerLogIntegrationTest.java      | 461 +++++++++++++++++++
+ .../integration/ServerLogIntegrationTest.java      | 488 ++++++++++++++++++++
  .../UnexpectedErrorLogIntegrationTest.java         | 120 +++++
  contracts/openapi/openapi.yaml                     | 503 ++++++++++++++++++++-
  docs/02_J-Bank_ERD.md                              |  18 +-
@@ -253,5 +253,5 @@ M	infra/compose/observability/alloy.alloy
  infra/compose/docker-compose.prod.yml              |   2 +
  infra/compose/docker-compose.yml                   |   2 +
  infra/compose/observability/alloy.alloy            |   2 +
- 123 files changed, 7350 insertions(+), 150 deletions(-)
+ 123 files changed, 7409 insertions(+), 150 deletions(-)
 

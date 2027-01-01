@@ -1,10 +1,10 @@
 {
   "id": "admin-logs",
-  "phase": "implementing",
+  "phase": "waiting",
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-01T14:51:21.567506+00:00",
+  "updated_at": "2027-01-01T15:07:21.273181+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T12:06:30.637243+00:00",
@@ -49,6 +49,7 @@
   ],
   "approved_plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550",
   "started": true,
-  "verify_attempts": 3,
-  "review_attempts": 2
+  "verify_attempts": 4,
+  "review_attempts": 2,
+  "reason": "e2e의 자동이체 시험은 09:00 KST 이후에만 실행된다. 그 뒤 e2e 2회와 결과 검증 3회차를 진행한다."
 }
