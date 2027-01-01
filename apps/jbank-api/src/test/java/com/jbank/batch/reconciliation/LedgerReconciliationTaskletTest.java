@@ -1,6 +1,8 @@
 package com.jbank.batch.reconciliation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -11,6 +13,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.ledger.domain.EntryType;
 import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.support.reconciliation.repository.ReconciliationRunRepository;
 import com.jbank.transfer.repository.PendingCreditRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,12 +28,14 @@ class LedgerReconciliationTaskletTest {
   private final AccountRepository accounts = mock(AccountRepository.class);
   private final LedgerEntryRepository ledger = mock(LedgerEntryRepository.class);
   private final PendingCreditRepository pending = mock(PendingCreditRepository.class);
+  private final ReconciliationRunRepository runs = mock(ReconciliationRunRepository.class);
   private final LedgerReconciliationTasklet tasklet =
-      new LedgerReconciliationTasklet(accounts, ledger, pending);
+      new LedgerReconciliationTasklet(accounts, ledger, pending, runs);
   private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
 
   @BeforeEach
   void setUp() {
+    when(runs.save(any())).then(returnsFirstArg());
     when(accounts.findAll()).thenReturn(List.of());
     when(ledger.sumBalanceByAccount()).thenReturn(List.of());
     appender.start();

@@ -3,6 +3,7 @@ package com.jbank.batch.reconciliation;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.batch.lock.SingleInstanceJobExecutionListener;
 import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.support.reconciliation.repository.ReconciliationRunRepository;
 import com.jbank.transfer.repository.PendingCreditRepository;
 import org.redisson.api.RedissonClient;
 import org.springframework.batch.core.Job;
@@ -35,14 +36,18 @@ public class LedgerReconciliationJobConfig {
       PlatformTransactionManager transactionManager,
       AccountRepository accountRepository,
       LedgerEntryRepository ledgerEntryRepository,
-      PendingCreditRepository pendingCreditRepository) {
+      PendingCreditRepository pendingCreditRepository,
+      ReconciliationRunRepository reconciliationRunRepository) {
     // 여러 집계 쿼리가 같은 시점을 보게 한다 — 사이에 입금 반영이 끼면 차변/대변·잔액 비교가 오탐한다.
     DefaultTransactionAttribute snapshot = new DefaultTransactionAttribute();
     snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     return new StepBuilder("ledgerReconciliationStep", jobRepository)
         .tasklet(
             new LedgerReconciliationTasklet(
-                accountRepository, ledgerEntryRepository, pendingCreditRepository),
+                accountRepository,
+                ledgerEntryRepository,
+                pendingCreditRepository,
+                reconciliationRunRepository),
             transactionManager)
         .transactionAttribute(snapshot)
         // 운영은 인자 없이 실행해 매번 같은 JobInstance다. 이 설정이 없으면 한 번 성공한 뒤로는 스텝을 건너뛰고
