@@ -230,6 +230,33 @@ describe("운영자와 비밀번호", () => {
     expect(calls.some((call) => call.method === "post")).toBe(false);
   });
 
+  it("이미 있는 아이디면 이유를 알리고 목록을 다시 받는다", async () => {
+    server["get /admin/operators"] = () => [row("1", "ADMIN")];
+    server["post /admin/operators"] = fail(409, "ACC_011_DUPLICATE_LOGIN_ID");
+    open("/admin/operators", <AdminOperatorsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "운영자 추가" }));
+    await userEvent.type(screen.getByLabelText("아이디"), "op-1");
+    await userEvent.type(screen.getByLabelText("임시 비밀번호"), "temporary-pass-1");
+    const before = calls.filter((call) => call.url === "/admin/operators" && call.method === "get").length;
+    await userEvent.click(screen.getByRole("button", { name: "추가하기" }));
+    expect(await within(screen.getByRole("dialog")).findByText(/이미 있는 아이디예요/)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.url === "/admin/operators" && call.method === "get").length,
+      ).toBe(before + 1),
+    );
+  });
+
+  it("역할을 바꾸지 않았으면 보낼 수 없다", async () => {
+    server["get /admin/operators"] = () => [row("2", "VIEWER")];
+    open("/admin/operators", <AdminOperatorsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "역할 변경" }));
+    const send = screen.getByRole("button", { name: "역할 바꾸기" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    await userEvent.selectOptions(screen.getByLabelText("역할"), "PROCESSOR");
+    expect(send.disabled).toBe(false);
+  });
+
   it("새 비밀번호가 지금과 같거나 확인과 다르면 보내지 않는다", async () => {
     open("/admin/password", <AdminPasswordPage />);
     await userEvent.type(await screen.findByLabelText("현재 비밀번호"), "same-password-1");
