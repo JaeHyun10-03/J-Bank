@@ -3,6 +3,7 @@ package com.jbank.admin.service;
 import com.jbank.account.domain.Account;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.admin.dto.AdminSuspiciousTransaction;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.auth.domain.Operator;
 import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.repository.OperatorRepository;
@@ -54,11 +55,14 @@ public class AdminSuspiciousTransactionService {
   // 조회와 열람 기록을 한 트랜잭션으로 묶는다. 기록하지 못하면 자료도 나가지 않는다.
   @Transactional
   public CursorPage<AdminSuspiciousTransaction> search(
-      SuspiciousTransactionSearch search, String cursor, int size, Long operatorId) {
+      SuspiciousTransactionSearch search, String cursor, int size, OperatorViewer viewer) {
     CursorPage<SuspiciousTransaction> page =
         suspiciousTransactionService.search(search, cursor, size);
-    personalDataAccess.recordList(operatorId, "SUSPICIOUS_TRANSACTIONS", page.content().size());
-    return new CursorPage<>(toResponses(page.content()), page.nextCursor());
+    return personalDataAccess.list(
+        viewer,
+        "SUSPICIOUS_TRANSACTIONS",
+        new CursorPage<>(toResponses(page.content()), page.nextCursor()),
+        DemoView::suspiciousTransaction);
   }
 
   /** 미확인 건을 맡는다. 행을 잠그고 확인하므로 동시에 눌러도 한 명만 담당자가 된다. */

@@ -51,8 +51,8 @@ public class CsrfDoubleSubmitFilter extends OncePerRequestFilter {
   }
 
   /** 운영자 필터체인용. 로그인 전에는 CSRF 쿠키가 없으므로 로그인 경로만 예외로 둔다. */
-  static CsrfDoubleSubmitFilter forOperator(ObjectMapper objectMapper, String loginPath) {
-    return new CsrfDoubleSubmitFilter(objectMapper, OPERATOR_COOKIE_NAME, Set.of(loginPath));
+  static CsrfDoubleSubmitFilter forOperator(ObjectMapper objectMapper, String... loginPaths) {
+    return new CsrfDoubleSubmitFilter(objectMapper, OPERATOR_COOKIE_NAME, Set.of(loginPaths));
   }
 
   @Override

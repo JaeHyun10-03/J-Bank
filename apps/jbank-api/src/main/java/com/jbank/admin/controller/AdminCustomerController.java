@@ -6,10 +6,11 @@ import com.jbank.admin.dto.AdminCustomerSearchRequest;
 import com.jbank.admin.dto.AdminCustomerSummary;
 import com.jbank.admin.dto.AdminTransaction;
 import com.jbank.admin.service.AdminCustomerService;
-import com.jbank.auth.config.CurrentOperatorId;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.global.paging.CursorPage;
 import com.jbank.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -43,24 +44,25 @@ public class AdminCustomerController {
           """)
   @PostMapping("/customers/search")
   public ResponseEntity<ApiResponse<CursorPage<AdminCustomerSummary>>> searchCustomers(
-      @Valid @RequestBody AdminCustomerSearchRequest request, @CurrentOperatorId Long operatorId) {
-    return ResponseEntity.ok(ApiResponse.success(adminCustomerService.search(request, operatorId)));
+      @Valid @RequestBody AdminCustomerSearchRequest request,
+      @Parameter(hidden = true) OperatorViewer viewer) {
+    return ResponseEntity.ok(ApiResponse.success(adminCustomerService.search(request, viewer)));
   }
 
   @Operation(summary = "고객 상세", description = "연락처·주소·등급 이력·계좌 목록을 줍니다. 주민등록번호는 주지 않습니다.")
   @GetMapping("/customers/{customerId}")
   public ResponseEntity<ApiResponse<AdminCustomerDetail>> getCustomer(
-      @PathVariable Long customerId, @CurrentOperatorId Long operatorId) {
+      @PathVariable Long customerId, @Parameter(hidden = true) OperatorViewer viewer) {
     return ResponseEntity.ok(
-        ApiResponse.success(adminCustomerService.getCustomer(customerId, operatorId)));
+        ApiResponse.success(adminCustomerService.getCustomer(customerId, viewer)));
   }
 
   @Operation(summary = "계좌 상세(운영자)")
   @GetMapping("/accounts/{accountId}")
   public ResponseEntity<ApiResponse<AdminAccountDetail>> getAdminAccount(
-      @PathVariable Long accountId, @CurrentOperatorId Long operatorId) {
+      @PathVariable Long accountId, @Parameter(hidden = true) OperatorViewer viewer) {
     return ResponseEntity.ok(
-        ApiResponse.success(adminCustomerService.getAccount(accountId, operatorId)));
+        ApiResponse.success(adminCustomerService.getAccount(accountId, viewer)));
   }
 
   @Operation(
@@ -71,9 +73,8 @@ public class AdminCustomerController {
       @PathVariable Long accountId,
       @RequestParam(required = false) String cursor,
       @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size,
-      @CurrentOperatorId Long operatorId) {
+      @Parameter(hidden = true) OperatorViewer viewer) {
     return ResponseEntity.ok(
-        ApiResponse.success(
-            adminCustomerService.getTransactions(accountId, cursor, size, operatorId)));
+        ApiResponse.success(adminCustomerService.getTransactions(accountId, cursor, size, viewer)));
   }
 }

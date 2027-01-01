@@ -4,12 +4,14 @@ import com.jbank.admin.dto.AdminSuspiciousTransaction;
 import com.jbank.admin.dto.SuspiciousConclusionRequest;
 import com.jbank.admin.service.AdminSuspiciousTransactionService;
 import com.jbank.auth.config.CurrentOperatorId;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.global.paging.CursorPage;
 import com.jbank.global.response.ApiResponse;
 import com.jbank.support.fds.domain.FdsRuleType;
 import com.jbank.support.fds.domain.SuspiciousCaseStatus;
 import com.jbank.support.fds.dto.SuspiciousTransactionSearch;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -56,14 +58,14 @@ public class AdminSuspiciousTransactionController {
               OffsetDateTime to,
           @RequestParam(required = false) String cursor,
           @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size,
-          @CurrentOperatorId Long operatorId) {
+          @Parameter(hidden = true) OperatorViewer viewer) {
     return ResponseEntity.ok(
         ApiResponse.success(
             suspiciousTransactionService.search(
                 new SuspiciousTransactionSearch(ruleType, status, from, to),
                 cursor,
                 size,
-                operatorId)));
+                viewer)));
   }
 
   @Operation(summary = "이상거래 맡기", description = "미확인 건의 담당자가 됩니다. 이미 누가 맡았거나 처리된 건이면 409입니다.")

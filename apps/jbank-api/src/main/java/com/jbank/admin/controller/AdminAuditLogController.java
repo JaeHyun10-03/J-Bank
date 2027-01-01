@@ -1,12 +1,14 @@
 package com.jbank.admin.controller;
 
+import com.jbank.admin.service.AdminAuditLogService;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.global.paging.CursorPage;
 import com.jbank.global.response.ApiResponse;
 import com.jbank.support.audit.domain.ActorType;
 import com.jbank.support.audit.dto.AuditLogResponse;
 import com.jbank.support.audit.dto.AuditLogSearch;
-import com.jbank.support.audit.service.AuditLogService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -23,10 +25,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin")
 public class AdminAuditLogController {
 
-  private final AuditLogService auditLogService;
+  private final AdminAuditLogService adminAuditLogService;
 
-  public AdminAuditLogController(AuditLogService auditLogService) {
-    this.auditLogService = auditLogService;
+  public AdminAuditLogController(AdminAuditLogService adminAuditLogService) {
+    this.adminAuditLogService = adminAuditLogService;
   }
 
   @Operation(
@@ -50,10 +52,12 @@ public class AdminAuditLogController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           OffsetDateTime to,
       @RequestParam(required = false) String cursor,
-      @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size) {
+      @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size,
+      @Parameter(hidden = true) OperatorViewer viewer) {
     AuditLogSearch search =
         new AuditLogSearch(
             eventType, actorType, actorId, targetType, targetId, requestId, from, to);
-    return ResponseEntity.ok(ApiResponse.success(auditLogService.search(search, cursor, size)));
+    return ResponseEntity.ok(
+        ApiResponse.success(adminAuditLogService.search(search, cursor, size, viewer)));
   }
 }

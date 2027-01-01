@@ -4,7 +4,7 @@ import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.CustomerStatus;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
-import java.time.LocalDate;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -14,7 +14,7 @@ public record AdminCustomerDetail(
     String name,
     String loginId,
     CustomerStatus status,
-    LocalDate birthDate,
+    @Schema(description = "생년월일(YYYY-MM-DD). 체험 계정에는 연도만") String birthDate,
     String phone,
     String address,
     String occupation,
@@ -33,7 +33,7 @@ public record AdminCustomerDetail(
         customer.getName(),
         customer.getLoginId(),
         customer.getStatus(),
-        customer.getBirthDate(),
+        customer.getBirthDate() == null ? null : customer.getBirthDate().toString(),
         customer.getPhone(),
         customer.getAddress(),
         customer.getOccupation(),

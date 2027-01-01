@@ -27,6 +27,8 @@ public class OperatorSecurityConfig {
 
   private static final String ADMIN = "/api/v1/admin";
   private static final String LOGIN_PATH = ADMIN + "/auth/login";
+  private static final String DEMO_LOGIN_PATH = ADMIN + "/auth/demo-login";
+  private static final String LOGOUT_PATH = ADMIN + "/auth/logout";
 
   /** 임시 비밀번호를 아직 바꾸지 않은 운영자에게 역할 대신 주는 권한. */
   static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
@@ -55,12 +57,12 @@ public class OperatorSecurityConfig {
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(
             auth ->
-                auth.requestMatchers(HttpMethod.POST, LOGIN_PATH)
+                auth.requestMatchers(HttpMethod.POST, LOGIN_PATH, DEMO_LOGIN_PATH)
                     .permitAll()
                     // 비밀번호를 바꿔야 하는 운영자도 쓸 수 있는 경로
                     .requestMatchers(HttpMethod.GET, ADMIN + "/me")
                     .hasRole("OPERATOR")
-                    .requestMatchers(HttpMethod.POST, ADMIN + "/auth/logout")
+                    .requestMatchers(HttpMethod.POST, LOGOUT_PATH)
                     .hasRole("OPERATOR")
                     .requestMatchers(HttpMethod.POST, ADMIN + "/me/password")
                     .hasAnyAuthority(
@@ -118,8 +120,11 @@ public class OperatorSecurityConfig {
         .addFilterAfter(
             new OperatorAuthenticationFilter(operatorAuthService), JwtAuthenticationFilter.class)
         .addFilterAfter(
-            CsrfDoubleSubmitFilter.forOperator(objectMapper, LOGIN_PATH),
-            AuthorizationFilter.class);
+            CsrfDoubleSubmitFilter.forOperator(objectMapper, LOGIN_PATH, DEMO_LOGIN_PATH),
+            AuthorizationFilter.class)
+        .addFilterAfter(
+            new DemoRequestLimitFilter(operatorAuthService, objectMapper, LOGOUT_PATH),
+            CsrfDoubleSubmitFilter.class);
     return http.build();
   }
 }

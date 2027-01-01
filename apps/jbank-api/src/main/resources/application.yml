@@ -21,6 +21,8 @@ jbank:
   operator:
     login-id: ${JBANK_OPERATOR_LOGIN_ID:}
     password: ${JBANK_OPERATOR_PASSWORD:}
+    # true면 누구나 비밀번호 없이 가린 자료를 볼 수 있다. 시연 환경에서만 켠다.
+    demo-login: ${JBANK_OPERATOR_DEMO_LOGIN:false}
   batch:
     interest:
       rounding-mode: DOWN

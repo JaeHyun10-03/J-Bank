@@ -20,6 +20,8 @@ public interface OperatorRepository extends JpaRepository<Operator, Long> {
   Optional<Operator> findByOperatorIdAndStatusAndTokenVersion(
       Long operatorId, OperatorStatus status, long tokenVersion);
 
+  Optional<Operator> findByRole(OperatorRole role);
+
   boolean existsByRoleNot(OperatorRole role);
 
   // 읽고 더해 저장하면 동시 로그아웃에서 증가가 사라질 수 있어 UPDATE 한 문장으로 올린다.

@@ -1,6 +1,7 @@
 package com.jbank.auth.service;
 
 import com.jbank.auth.AuthException;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.auth.domain.Operator;
 import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.domain.OperatorStatus;
@@ -36,6 +37,7 @@ public class OperatorAuthService {
   private final JwtTokenProvider jwtTokenProvider;
   private final LoginAttemptService loginAttemptService;
   private final LoginAuditor loginAuditor;
+  private final DemoOperatorService demoOperatorService;
   private final ApplicationEventPublisher eventPublisher;
   private final TransactionTemplate transactionTemplate;
   // 없는 로그인ID에도 같은 비용의 비교를 하려고 쓰는 값. 응답 시간으로 ID 존재를 알 수 없게 한다.
@@ -47,6 +49,7 @@ public class OperatorAuthService {
       JwtTokenProvider jwtTokenProvider,
       LoginAttemptService loginAttemptService,
       LoginAuditor loginAuditor,
+      DemoOperatorService demoOperatorService,
       ApplicationEventPublisher eventPublisher,
       TransactionTemplate transactionTemplate) {
     this.operatorRepository = operatorRepository;
@@ -54,6 +57,7 @@ public class OperatorAuthService {
     this.jwtTokenProvider = jwtTokenProvider;
     this.loginAttemptService = loginAttemptService;
     this.loginAuditor = loginAuditor;
+    this.demoOperatorService = demoOperatorService;
     this.eventPublisher = eventPublisher;
     this.transactionTemplate = transactionTemplate;
     this.unknownOperatorHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -66,7 +70,11 @@ public class OperatorAuthService {
       throw new AuthException(ErrorCode.AUTH_002_ACCOUNT_LOCKED);
     }
 
-    Optional<Operator> found = operatorRepository.findByLoginId(loginId);
+    // 체험 계정은 비밀번호로 들어올 수 없다. 없는 아이디와 똑같이 다뤄 응답·시간·기록으로 구분되지 않게 한다.
+    Optional<Operator> found =
+        operatorRepository
+            .findByLoginId(loginId)
+            .filter(operator -> operator.getRole() != OperatorRole.DEMO);
     boolean passwordMatches =
         passwordEncoder.matches(
             request.password(), found.map(Operator::getPasswordHash).orElse(unknownOperatorHash));
@@ -102,9 +110,13 @@ public class OperatorAuthService {
         token);
   }
 
-  /** 이 운영자에게 발급된 토큰을 모두 무효로 한다. 다른 기기의 로그인도 함께 끝난다. */
-  public void logout(Long operatorId) {
-    operatorRepository.revokeTokens(operatorId);
+  /**
+   * 이 운영자에게 발급된 토큰을 모두 무효로 한다. 다른 기기의 로그인도 함께 끝난다. 체험 계정은 여러 방문자가 함께 쓰므로 그대로 두고, 나가는 사람의 쿠키만 지운다.
+   */
+  public void logout(OperatorViewer viewer) {
+    if (!viewer.demo()) {
+      operatorRepository.revokeTokens(viewer.operatorId());
+    }
   }
 
   /** 현재 비밀번호를 확인하고 바꾼다. 로그인한 사람이 현재 비밀번호를 추측하지 못하게 로그인 실패와 같은 횟수로 센다. 바꾸면 이 운영자의 토큰을 모두 폐기한다. */
@@ -161,9 +173,9 @@ public class OperatorAuthService {
     }
   }
 
-  public OperatorProfileResponse getProfile(Long operatorId) {
+  public OperatorProfileResponse getProfile(OperatorViewer viewer) {
     return operatorRepository
-        .findById(operatorId)
+        .findById(viewer.operatorId())
         .map(OperatorProfileResponse::from)
         .orElseThrow(() -> new AuthException(ErrorCode.COMMON_004_NOT_FOUND));
   }
@@ -176,12 +188,18 @@ public class OperatorAuthService {
             token ->
                 operatorRepository.findByOperatorIdAndStatusAndTokenVersion(
                     token.operatorId(), OperatorStatus.ACTIVE, token.tokenVersion()))
+        .or(() -> demoOperatorService.authenticate(operatorToken))
         .map(
             operator ->
                 new OperatorPrincipal(
                     operator.getOperatorId(),
                     operator.getRole(),
                     operator.isPasswordChangeRequired()));
+  }
+
+  /** 체험 계정의 요청을 하나 센다. 한도를 넘었으면 false. */
+  public boolean tryAcquireDemoRequest() {
+    return demoOperatorService.tryAcquireRequest();
   }
 
   /** 이번 요청의 운영자. 토큰이 아니라 DB에서 지금 읽은 값이다. */

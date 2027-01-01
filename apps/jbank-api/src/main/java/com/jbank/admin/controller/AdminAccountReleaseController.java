@@ -5,9 +5,11 @@ import com.jbank.admin.dto.AdminReleaseRequest;
 import com.jbank.admin.dto.ReasonRequest;
 import com.jbank.admin.service.AdminAccountReleaseService;
 import com.jbank.auth.config.CurrentOperatorId;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.global.paging.CursorPage;
 import com.jbank.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -39,9 +41,9 @@ public class AdminAccountReleaseController {
       @RequestParam(required = false) ReleaseRequestStatus status,
       @RequestParam(required = false) String cursor,
       @RequestParam(defaultValue = "20") @Min(1) @Max(CursorPage.MAX_SIZE) int size,
-      @CurrentOperatorId Long operatorId) {
+      @Parameter(hidden = true) OperatorViewer viewer) {
     return ResponseEntity.ok(
-        ApiResponse.success(adminAccountReleaseService.list(status, cursor, size, operatorId)));
+        ApiResponse.success(adminAccountReleaseService.list(status, cursor, size, viewer)));
   }
 
   @Operation(

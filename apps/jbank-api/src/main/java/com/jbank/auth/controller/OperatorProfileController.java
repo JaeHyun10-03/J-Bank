@@ -1,12 +1,14 @@
 package com.jbank.auth.controller;
 
 import com.jbank.auth.config.CurrentOperatorId;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.auth.dto.OperatorPasswordChangeRequest;
 import com.jbank.auth.dto.OperatorProfileResponse;
 import com.jbank.auth.jwt.AuthCookieFactory;
 import com.jbank.auth.service.OperatorAuthService;
 import com.jbank.global.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -35,8 +37,8 @@ public class OperatorProfileController {
   @Operation(summary = "내 운영자 정보", description = "지금의 역할과 비밀번호를 바꿔야 하는지를 줍니다.")
   @GetMapping
   public ResponseEntity<ApiResponse<OperatorProfileResponse>> getProfile(
-      @CurrentOperatorId Long operatorId) {
-    return ResponseEntity.ok(ApiResponse.success(operatorAuthService.getProfile(operatorId)));
+      @Parameter(hidden = true) OperatorViewer viewer) {
+    return ResponseEntity.ok(ApiResponse.success(operatorAuthService.getProfile(viewer)));
   }
 
   @Operation(

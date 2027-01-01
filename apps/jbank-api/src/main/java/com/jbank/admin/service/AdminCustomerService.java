@@ -12,6 +12,7 @@ import com.jbank.admin.dto.AdminReleaseRequest;
 import com.jbank.admin.dto.AdminTransaction;
 import com.jbank.admin.repository.AdminCustomerRepository;
 import com.jbank.admin.repository.AdminReleaseRequestRepository;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.CustomerRiskAssessmentHistory;
 import com.jbank.customer.repository.CustomerRepository;
@@ -75,7 +76,11 @@ public class AdminCustomerService {
 
   @Transactional
   public CursorPage<AdminCustomerSummary> search(
-      AdminCustomerSearchRequest request, Long operatorId) {
+      AdminCustomerSearchRequest request, OperatorViewer viewer) {
+    // 값을 넣어 보고 나오는지로 가린 이름이나 계좌번호를 알아낼 수 없게 한다.
+    if (viewer.demo() && request.hasKeyword()) {
+      throw new DomainException(ErrorCode.COMMON_003_FORBIDDEN, "체험 계정은 검색할 수 없습니다");
+    }
     int size = request.sizeOrDefault();
     CursorPage<AdminCustomerSummary> page =
         CursorPage.of(
@@ -83,8 +88,7 @@ public class AdminCustomerService {
             size,
             customer -> Cursor.of(Long.parseLong(customer.customerId())),
             Function.identity());
-    personalDataAccess.recordList(operatorId, "CUSTOMER_SEARCH", page.content().size());
-    return page;
+    return personalDataAccess.list(viewer, "CUSTOMER_SEARCH", page, DemoView::customerSummary);
   }
 
   private List<AdminCustomerSummary> find(
@@ -113,7 +117,7 @@ public class AdminCustomerService {
   }
 
   @Transactional
-  public AdminCustomerDetail getCustomer(Long customerId, Long operatorId) {
+  public AdminCustomerDetail getCustomer(Long customerId, OperatorViewer viewer) {
     Customer customer = customerRepository.findById(customerId).orElseThrow(this::notFound);
     List<AdminGradeHistory> history =
         historyRepository.findByCustomerId(customerId).stream()
@@ -125,26 +129,36 @@ public class AdminCustomerService {
             .sorted(Comparator.comparing(Account::getAccountId))
             .map(AdminAccountSummary::from)
             .toList();
-    personalDataAccess.recordDetail(operatorId, "CUSTOMER_DETAIL", "CUSTOMER", customerId, 1);
-    return AdminCustomerDetail.of(customer, history, accounts);
+    return personalDataAccess.detail(
+        viewer,
+        "CUSTOMER_DETAIL",
+        "CUSTOMER",
+        customerId,
+        AdminCustomerDetail.of(customer, history, accounts),
+        DemoView::customerDetail);
   }
 
   @Transactional
-  public AdminAccountDetail getAccount(Long accountId, Long operatorId) {
+  public AdminAccountDetail getAccount(Long accountId, OperatorViewer viewer) {
     Account account = accountRepository.findById(accountId).orElseThrow(this::notFound);
     String customerName =
         customerRepository.findNameById(account.getCustomerId()).orElseThrow(this::notFound);
-    personalDataAccess.recordDetail(operatorId, "ACCOUNT_DETAIL", "ACCOUNT", accountId, 1);
     AdminReleaseRequest latestReleaseRequest =
         adminReleaseRequestRepository.findNewestByAccount(accountId, Limit.of(1)).stream()
             .findFirst()
             .orElse(null);
-    return AdminAccountDetail.of(account, customerName, latestReleaseRequest);
+    return personalDataAccess.detail(
+        viewer,
+        "ACCOUNT_DETAIL",
+        "ACCOUNT",
+        accountId,
+        AdminAccountDetail.of(account, customerName, latestReleaseRequest),
+        DemoView::accountDetail);
   }
 
   @Transactional
   public CursorPage<AdminTransaction> getTransactions(
-      Long accountId, String cursor, int size, Long operatorId) {
+      Long accountId, String cursor, int size, OperatorViewer viewer) {
     if (!accountRepository.existsById(accountId)) {
       throw notFound();
     }
@@ -158,9 +172,8 @@ public class AdminCustomerService {
             size,
             row -> Cursor.of(row.getTransactionId()),
             row -> toTransaction(accountId, row, counterparties, balances));
-    personalDataAccess.recordDetail(
-        operatorId, "ACCOUNT_TRANSACTIONS", "ACCOUNT", accountId, page.content().size());
-    return page;
+    return personalDataAccess.list(
+        viewer, "ACCOUNT_TRANSACTIONS", "ACCOUNT", accountId, page, DemoView::transaction);
   }
 
   // 거래마다 조회하지 않도록 한 쪽 분량의 상대 계좌와 거래 뒤 잔액을 한 번에 읽는다.

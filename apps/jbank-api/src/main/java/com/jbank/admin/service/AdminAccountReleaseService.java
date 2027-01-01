@@ -9,6 +9,7 @@ import com.jbank.account.repository.AccountRepository;
 import com.jbank.account.service.PendingReleaseCloser;
 import com.jbank.admin.dto.AdminReleaseRequest;
 import com.jbank.admin.repository.AdminReleaseRequestRepository;
+import com.jbank.auth.config.OperatorViewer;
 import com.jbank.auth.domain.OperatorRole;
 import com.jbank.auth.domain.OperatorStatus;
 import com.jbank.auth.repository.OperatorRepository;
@@ -67,7 +68,7 @@ public class AdminAccountReleaseService {
 
   @Transactional
   public CursorPage<AdminReleaseRequest> list(
-      ReleaseRequestStatus status, String encodedCursor, int size, Long operatorId) {
+      ReleaseRequestStatus status, String encodedCursor, int size, OperatorViewer viewer) {
     Cursor cursor = Cursor.parseId(encodedCursor);
     Long before = cursor == null ? Long.MAX_VALUE : cursor.id();
     Limit limit = Limit.of(size + 1);
@@ -81,8 +82,7 @@ public class AdminAccountReleaseService {
             size,
             row -> Cursor.of(Long.parseLong(row.releaseRequestId())),
             Function.identity());
-    personalDataAccess.recordList(operatorId, "RELEASE_REQUESTS", page.content().size());
-    return page;
+    return personalDataAccess.list(viewer, "RELEASE_REQUESTS", page, DemoView::releaseRequest);
   }
 
   @Transactional

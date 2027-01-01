@@ -26,6 +26,8 @@ public class JwtTokenProvider {
   private static final String ACCESS_TOKEN_TYPE = "ACCESS";
   private static final String REFRESH_TOKEN_TYPE = "REFRESH";
   private static final String OPERATOR_TOKEN_TYPE = "OPERATOR";
+  // 체험을 모르는 이전 버전이나 체험을 끈 서버가 거절하도록 운영자 토큰과 종류를 나눈다.
+  private static final String DEMO_TOKEN_TYPE = "DEMO";
 
   // 로그아웃·비활성 뒤 이전 운영자 토큰을 거절하는 데 쓴다.
   private static final String TOKEN_VERSION_CLAIM = "token_version";
@@ -72,10 +74,18 @@ public class JwtTokenProvider {
   }
 
   public String createOperatorToken(Long operatorId, long tokenVersion) {
+    return createOperatorToken(operatorId, tokenVersion, OPERATOR_TOKEN_TYPE);
+  }
+
+  public String createDemoToken(Long operatorId, long tokenVersion) {
+    return createOperatorToken(operatorId, tokenVersion, DEMO_TOKEN_TYPE);
+  }
+
+  private String createOperatorToken(Long operatorId, long tokenVersion, String tokenType) {
     Instant now = Instant.now();
     return Jwts.builder()
         .subject(String.valueOf(operatorId))
-        .claim(TOKEN_TYPE_CLAIM, OPERATOR_TOKEN_TYPE)
+        .claim(TOKEN_TYPE_CLAIM, tokenType)
         .claim(TOKEN_VERSION_CLAIM, tokenVersion)
         .issuedAt(Date.from(now))
         .expiration(Date.from(now.plus(OPERATOR_TOKEN_TTL)))
@@ -85,8 +95,16 @@ public class JwtTokenProvider {
 
   /** 운영자 토큰만 읽는다. 고객 토큰이면 빈 값이다. 로그아웃·비활성 여부는 여기서 알 수 없어 호출자가 DB로 확인한다. */
   public Optional<OperatorToken> parseOperatorToken(String token) {
+    return parseOperatorToken(token, OPERATOR_TOKEN_TYPE);
+  }
+
+  public Optional<OperatorToken> parseDemoToken(String token) {
+    return parseOperatorToken(token, DEMO_TOKEN_TYPE);
+  }
+
+  private Optional<OperatorToken> parseOperatorToken(String token, String tokenType) {
     return parseSigned(token)
-        .filter(claims -> OPERATOR_TOKEN_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM)))
+        .filter(claims -> tokenType.equals(claims.get(TOKEN_TYPE_CLAIM)))
         .map(
             claims ->
                 new OperatorToken(
