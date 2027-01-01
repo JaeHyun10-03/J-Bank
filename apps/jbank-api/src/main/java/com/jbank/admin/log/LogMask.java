@@ -91,8 +91,13 @@ final class LogMask {
   private static Masked maskLine(String line, boolean database) {
     Matcher json = JSON_INPUT.matcher(line);
     if (json.find()) {
-      return new Masked(line.substring(0, json.end()) + MASK, true);
+      // 이 문구는 고객이 넣은 값 안에도 있을 수 있다. 앞부분에도 나머지 규칙을 모두 적용한다.
+      return new Masked(maskValues(line.substring(0, json.end()), database).text() + MASK, true);
     }
+    return maskValues(line, database);
+  }
+
+  private static Masked maskValues(String line, boolean database) {
     Masked detail = maskDetailValue(line);
     Masked input = maskInputValue(detail.text());
     Masked quoted = maskQuoted(input.text(), database);
