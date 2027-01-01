@@ -8,8 +8,10 @@ import com.jbank.admin.dto.AdminCustomerDetail;
 import com.jbank.admin.dto.AdminCustomerSearchRequest;
 import com.jbank.admin.dto.AdminCustomerSummary;
 import com.jbank.admin.dto.AdminGradeHistory;
+import com.jbank.admin.dto.AdminReleaseRequest;
 import com.jbank.admin.dto.AdminTransaction;
 import com.jbank.admin.repository.AdminCustomerRepository;
+import com.jbank.admin.repository.AdminReleaseRequestRepository;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.CustomerRiskAssessmentHistory;
 import com.jbank.customer.repository.CustomerRepository;
@@ -49,6 +51,7 @@ public class AdminCustomerService {
   private final AccountRepository accountRepository;
   private final TransactionRepository transactionRepository;
   private final LedgerEntryRepository ledgerEntryRepository;
+  private final AdminReleaseRequestRepository adminReleaseRequestRepository;
   private final PersonalDataAccess personalDataAccess;
 
   public AdminCustomerService(
@@ -58,6 +61,7 @@ public class AdminCustomerService {
       AccountRepository accountRepository,
       TransactionRepository transactionRepository,
       LedgerEntryRepository ledgerEntryRepository,
+      AdminReleaseRequestRepository adminReleaseRequestRepository,
       PersonalDataAccess personalDataAccess) {
     this.adminCustomerRepository = adminCustomerRepository;
     this.customerRepository = customerRepository;
@@ -65,6 +69,7 @@ public class AdminCustomerService {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
     this.ledgerEntryRepository = ledgerEntryRepository;
+    this.adminReleaseRequestRepository = adminReleaseRequestRepository;
     this.personalDataAccess = personalDataAccess;
   }
 
@@ -130,7 +135,11 @@ public class AdminCustomerService {
     String customerName =
         customerRepository.findNameById(account.getCustomerId()).orElseThrow(this::notFound);
     personalDataAccess.recordDetail(operatorId, "ACCOUNT_DETAIL", "ACCOUNT", accountId, 1);
-    return AdminAccountDetail.of(account, customerName);
+    AdminReleaseRequest latestReleaseRequest =
+        adminReleaseRequestRepository.findNewestByAccount(accountId, Limit.of(1)).stream()
+            .findFirst()
+            .orElse(null);
+    return AdminAccountDetail.of(account, customerName, latestReleaseRequest);
   }
 
   @Transactional

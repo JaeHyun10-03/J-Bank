@@ -62,7 +62,8 @@ public class AccountController {
       summary = "계좌 상태변경",
       description =
           """
-          ACTIVE↔SUSPENDED, ACTIVE/SUSPENDED→DORMANT, DORMANT→ACTIVE만 허용합니다.
+          ACTIVE→SUSPENDED, ACTIVE/SUSPENDED→DORMANT만 허용하고 사유(1~200자)가 필요합니다.
+          정상으로 되돌리려면 해제 요청과 다른 운영자의 승인이 필요합니다(409 ACC_015).
           CLOSED로의 전환은 이 API로 할 수 없습니다(해지 API를 쓰세요). 허용되지 않는
           전이는 409(ACC_007)가 납니다. 운영자 로그인이 필요하며 고객이 호출하면
           403이 납니다.

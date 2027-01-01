@@ -8,6 +8,7 @@ import com.jbank.global.filter.RequestTraceIdFilter;
 import com.jbank.support.audit.domain.ActorType;
 import com.jbank.support.audit.domain.AuditLog;
 import com.jbank.support.audit.repository.AuditLogRepository;
+import java.util.HashMap;
 import java.util.Map;
 import org.slf4j.MDC;
 import org.springframework.context.event.EventListener;
@@ -59,6 +60,9 @@ public class AuditLogListener {
 
   @EventListener
   public void onAccountStatusChanged(AccountStatusChangedEvent event) {
+    Map<String, Object> detail = new HashMap<>(event.context());
+    detail.put("previousStatus", event.previousStatus());
+    detail.put("newStatus", event.newStatus());
     auditLogRepository.save(
         new AuditLog(
             "ACCOUNT_STATUS_CHANGED",
@@ -66,7 +70,7 @@ public class AuditLogListener {
             event.actorId(),
             "ACCOUNT",
             String.valueOf(event.accountId()),
-            Map.of("previousStatus", event.previousStatus(), "newStatus", event.newStatus()),
+            detail,
             event.occurredAt(),
             requestId()));
   }

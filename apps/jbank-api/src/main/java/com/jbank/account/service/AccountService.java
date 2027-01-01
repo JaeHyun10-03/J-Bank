@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -42,6 +43,7 @@ public class AccountService {
   private final CustomerRepository customerRepository;
   private final CustomerRiskAssessmentHistoryRepository historyRepository;
   private final AccountNumberGenerator accountNumberGenerator;
+  private final PendingReleaseCloser pendingReleaseCloser;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
@@ -50,12 +52,14 @@ public class AccountService {
       CustomerRepository customerRepository,
       CustomerRiskAssessmentHistoryRepository historyRepository,
       AccountNumberGenerator accountNumberGenerator,
+      PendingReleaseCloser pendingReleaseCloser,
       ApplicationEventPublisher eventPublisher,
       Clock clock) {
     this.accountRepository = accountRepository;
     this.customerRepository = customerRepository;
     this.historyRepository = historyRepository;
     this.accountNumberGenerator = accountNumberGenerator;
+    this.pendingReleaseCloser = pendingReleaseCloser;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
   }
@@ -127,10 +131,15 @@ public class AccountService {
             .orElseThrow(() -> new AccountException(ErrorCode.COMMON_004_NOT_FOUND));
 
     AccountStatus previousStatus = account.getStatus();
+    if (request.targetStatus() == AccountStatus.ACTIVE
+        && (previousStatus == AccountStatus.SUSPENDED || previousStatus == AccountStatus.DORMANT)) {
+      throw new AccountException(ErrorCode.ACC_015_RELEASE_APPROVAL_REQUIRED);
+    }
     if (!isTransitionAllowed(previousStatus, request.targetStatus())) {
       throw new AccountException(ErrorCode.ACC_007_INVALID_STATUS_TRANSITION);
     }
     account.changeStatus(request.targetStatus());
+    pendingReleaseCloser.closeByAccountChange(accountId);
     eventPublisher.publishEvent(
         new AccountStatusChangedEvent(
             accountId,
@@ -138,6 +147,7 @@ public class AccountService {
             request.targetStatus().name(),
             ACTOR_OPERATOR,
             String.valueOf(operatorId),
+            Map.of("reason", request.reason().strip()),
             OffsetDateTime.now()));
 
     return new AccountStatusChangeResponse(
@@ -178,6 +188,7 @@ public class AccountService {
 
     AccountStatus previousStatus = account.getStatus();
     account.close();
+    pendingReleaseCloser.closeByAccountChange(accountId);
     eventPublisher.publishEvent(
         new AccountStatusChangedEvent(
             accountId,
@@ -185,6 +196,7 @@ public class AccountService {
             account.getStatus().name(),
             ACTOR_CUSTOMER,
             String.valueOf(requestingCustomerId),
+            Map.of(),
             OffsetDateTime.now()));
     return new AccountCloseResponse(
         String.valueOf(accountId), account.getStatus(), account.getClosedAt());
@@ -241,15 +253,15 @@ public class AccountService {
   }
 
   // 해지(CLOSED)는 API-005 전용이라 이 경로로는 진입/이탈 모두 허용하지 않는다.
+  // 정상으로 되돌리는 것은 다른 운영자의 승인이 필요해 여기서 허용하지 않는다(AdminAccountReleaseService).
   private static boolean isTransitionAllowed(AccountStatus from, AccountStatus to) {
     if (from == to || to == AccountStatus.CLOSED || from == AccountStatus.CLOSED) {
       return false;
     }
     return switch (from) {
       case ACTIVE -> to == AccountStatus.SUSPENDED || to == AccountStatus.DORMANT;
-      case SUSPENDED -> to == AccountStatus.ACTIVE || to == AccountStatus.DORMANT;
-      case DORMANT -> to == AccountStatus.ACTIVE;
-      case CLOSED -> false;
+      case SUSPENDED -> to == AccountStatus.DORMANT;
+      case DORMANT, CLOSED -> false;
     };
   }
 }

@@ -3,6 +3,7 @@ package com.jbank.admin.dto;
 import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.domain.AccountType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
@@ -17,9 +18,11 @@ public record AdminAccountDetail(
     OffsetDateTime openedAt,
     OffsetDateTime closedAt,
     String customerId,
-    String customerName) {
+    String customerName,
+    @Schema(description = "가장 최근의 해제 요청. 없으면 null") AdminReleaseRequest latestReleaseRequest) {
 
-  public static AdminAccountDetail of(Account account, String customerName) {
+  public static AdminAccountDetail of(
+      Account account, String customerName, AdminReleaseRequest latestReleaseRequest) {
     return new AdminAccountDetail(
         String.valueOf(account.getAccountId()),
         account.getAccountNumber(),
@@ -31,7 +34,8 @@ public record AdminAccountDetail(
         account.getOpenedAt(),
         account.getClosedAt(),
         String.valueOf(account.getCustomerId()),
-        customerName);
+        customerName,
+        latestReleaseRequest);
   }
 
   @Override

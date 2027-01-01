@@ -27,6 +27,8 @@ public enum ErrorCode {
   ACC_012_PENDING_CREDIT_EXISTS(HttpStatus.CONFLICT, "처리 중인 입금이 있어 해지할 수 없습니다"),
   ACC_013_ACTIVE_CONTRACT_EXISTS(HttpStatus.CONFLICT, "가입 중인 상품이 있어 해지할 수 없습니다"),
   ACC_014_SCHEDULED_TRANSFER_EXISTS(HttpStatus.CONFLICT, "진행 중인 예약·자동이체가 있어 해지할 수 없습니다. 먼저 취소해주세요"),
+  ACC_015_RELEASE_APPROVAL_REQUIRED(HttpStatus.CONFLICT, "정상으로 되돌리려면 해제 요청과 다른 운영자의 승인이 필요합니다"),
+  ACC_016_SELF_APPROVAL_NOT_ALLOWED(HttpStatus.FORBIDDEN, "본인이 요청한 해제는 승인할 수 없습니다"),
 
   TXN_001_INSUFFICIENT_BALANCE(HttpStatus.CONFLICT, "출금 가능 금액을 초과했습니다"),
   TXN_002_SAME_ACCOUNT_TRANSFER(HttpStatus.BAD_REQUEST, "출금계좌와 입금계좌가 동일합니다"),
