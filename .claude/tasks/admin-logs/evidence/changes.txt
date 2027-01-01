@@ -102,6 +102,7 @@ M	apps/jbank-api/src/test/java/com/jbank/integration/LedgerReconciliationJobInte
 A	apps/jbank-api/src/test/java/com/jbank/integration/MalformedRequestIntegrationTest.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/OperatorAccessMatrixIntegrationTest.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/PhoneVerificationIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ProductionWebLogLevel.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/RecipientLookupIntegrationTest.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/RedisOutageIntegrationTest.java
 A	apps/jbank-api/src/test/java/com/jbank/integration/RequestLogIntegrationTest.java
@@ -219,13 +220,14 @@ M	infra/compose/observability/alloy.alloy
  .../integration/AdminMigrationIntegrationTest.java |  51 +++
  .../integration/AdminQueryPlanIntegrationTest.java |  12 +-
  .../CtrDetectionJobIntegrationTest.java            |  40 ++
- .../integration/DemoOperatorIntegrationTest.java   |   4 +-
+ .../integration/DemoOperatorIntegrationTest.java   |  11 +-
  .../integration/FilterErrorIntegrationTest.java    | 155 +++++++
  .../InterestMaturityJobIntegrationTest.java        |  44 ++
  .../LedgerReconciliationJobIntegrationTest.java    | 178 +++++++-
  .../MalformedRequestIntegrationTest.java           | 349 ++++++++++++++
  .../OperatorAccessMatrixIntegrationTest.java       |  10 +-
  .../PhoneVerificationIntegrationTest.java          |   4 +-
+ .../jbank/integration/ProductionWebLogLevel.java   |  32 ++
  .../RecipientLookupIntegrationTest.java            |   2 +-
  .../integration/RedisOutageIntegrationTest.java    |   2 +-
  .../integration/RequestLogIntegrationTest.java     | 159 +++++++
@@ -251,5 +253,5 @@ M	infra/compose/observability/alloy.alloy
  infra/compose/docker-compose.prod.yml              |   2 +
  infra/compose/docker-compose.yml                   |   2 +
  infra/compose/observability/alloy.alloy            |   2 +
- 122 files changed, 7272 insertions(+), 146 deletions(-)
+ 123 files changed, 7310 insertions(+), 147 deletions(-)
 
