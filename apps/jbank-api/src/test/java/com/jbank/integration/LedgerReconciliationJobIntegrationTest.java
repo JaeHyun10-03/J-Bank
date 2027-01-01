@@ -31,6 +31,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -47,6 +48,7 @@ import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteException;
 import org.springframework.batch.test.JobLauncherTestUtils;
 import org.springframework.batch.test.context.SpringBatchTest;
@@ -112,6 +114,9 @@ class LedgerReconciliationJobIntegrationTest {
   @BeforeEach
   void setUp() {
     jobLauncherTestUtils.setJob(ledgerReconciliationJob);
+    // 대사는 전체 원장을 본다. 앞 시험이 일부러 어긋나게 남긴 자료가 결과를 바꾸지 않게 비운다.
+    jdbcTemplate.execute(
+        "truncate pending_credits, ledger_entries, transactions, accounts cascade");
     appender = new ListAppender<>();
     appender.start();
     ((Logger) LoggerFactory.getLogger(LedgerReconciliationTasklet.class)).addAppender(appender);
@@ -166,6 +171,32 @@ class LedgerReconciliationJobIntegrationTest {
                     .getJobLauncher()
                     .run(jobLauncherTestUtils.getJob(), parameters))
         .isInstanceOf(JobInstanceAlreadyCompleteException.class);
+  }
+
+  // 운영의 cron은 인자 없이 잡을 실행한다. 성공한 스텝을 건너뛰면 첫날 이후로는 아무것도 검사하지 않는다.
+  @Test
+  void 인자_없이_연달아_실행해도_매번_검사한다() throws Exception {
+    JobLauncher launcher = jobLauncherTestUtils.getJobLauncher();
+    JobExecution first = launcher.run(ledgerReconciliationJob, new JobParameters());
+    Account account = saveAccount(saveCustomer(), new BigDecimal("500.00"));
+    JobExecution second = launcher.run(ledgerReconciliationJob, new JobParameters());
+
+    assertThat(List.of(first, second))
+        .allSatisfy(
+            execution -> {
+              assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+              assertThat(execution.getExitStatus().getExitCode()).isEqualTo("COMPLETED");
+              assertThat(execution.getStepExecutions()).hasSize(1);
+            });
+    assertThat(appender.list)
+        .filteredOn(event -> event.getFormattedMessage().startsWith("원장 정합성 대사 완료"))
+        .hasSize(2);
+    assertThat(appender.list)
+        .anyMatch(
+            event ->
+                event
+                    .getFormattedMessage()
+                    .contains("계좌 잔액 불일치: accountId=" + account.getAccountId()));
   }
 
   @Test
