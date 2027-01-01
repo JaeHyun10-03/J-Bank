@@ -60,6 +60,10 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
                   "POST /api/v1/admin/suspicious-transactions/{suspiciousTransactionId}/conclude",
                   PROCESS),
               Map.entry("GET /api/v1/admin/audit-logs", READ),
+              Map.entry("GET /api/v1/admin/batch/jobs", READ),
+              Map.entry("GET /api/v1/admin/batch/executions", READ),
+              Map.entry("GET /api/v1/admin/reconciliations", READ),
+              Map.entry("GET /api/v1/admin/reconciliations/{reconciliationId}", READ),
               Map.entry("GET /api/v1/admin/suspicious-transactions", READ),
               Map.entry("PATCH /api/v1/accounts/{accountId}/status", PROCESS)));
 
@@ -239,7 +243,8 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
         "{releaseRequestId}", requestId.toString(),
         "{suspiciousTransactionId}", suspiciousId.toString(),
         "{operatorId}", operatorId.toString(),
-        "{customerId}", "0");
+        "{customerId}", "0",
+        "{reconciliationId}", "0");
   }
 
   private Long suspendedAccount() {
