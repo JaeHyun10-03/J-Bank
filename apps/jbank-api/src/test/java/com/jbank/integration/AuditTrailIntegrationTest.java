@@ -2,17 +2,21 @@ package com.jbank.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jbank.account.domain.Account;
 import com.jbank.batch.interest.MaturedContractInterest;
 import com.jbank.batch.interest.MaturedContractInterestItemWriter;
+import com.jbank.common.event.CustomerGradeChangedEvent;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.product.repository.ProductContractRepository;
 import com.jbank.transfer.service.TransferService;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.item.Chunk;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -41,6 +46,7 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
   @Autowired private TransferService transferService;
   @Autowired private MaturedContractInterestItemWriter maturityWriter;
   @Autowired private ProductContractRepository contractRepository;
+  @Autowired private ApplicationEventPublisher eventPublisher;
   @Autowired private TransactionTemplate transactionTemplate;
 
   private Customer customer;
@@ -132,6 +138,60 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
                 String.class,
                 contractId))
         .isEqualTo("ACTIVE");
+  }
+
+  @Test
+  void 상태_변경은_한_사람을_남기고_기록하지_못하면_되돌린다() throws Exception {
+    Session operator = loginOperatorWithSameIdAs(customer);
+    newEntries();
+
+    sendAs(operator, changeStatus("SUSPENDED"), 200);
+    Entry entry = onlyNewEntry();
+    assertThat(entry.eventType()).isEqualTo("ACCOUNT_STATUS_CHANGED");
+    assertThat(entry.actorType()).isEqualTo("OPERATOR");
+    assertThat(entry.actorId()).isEqualTo(operator.id().toString());
+    assertThat(entry.targetId()).isEqualTo(account.getAccountId().toString());
+
+    rejectAuditInserts();
+    sendAs(operator, changeStatus("DORMANT"), 500);
+    send(delete("/api/v1/accounts/" + receiver.getAccountId()), 500);
+    assertThat(
+            jdbcTemplate.queryForList(
+                "select status from accounts where account_id in (?, ?) order by account_id",
+                String.class,
+                account.getAccountId(),
+                receiver.getAccountId()))
+        .containsExactly("SUSPENDED", "ACTIVE");
+    assertThatThrownBy(() -> changeGrade()).isInstanceOf(RuntimeException.class);
+  }
+
+  // 등급을 바꾸는 화면은 아직 없어 이벤트를 직접 발행한다.
+  @Test
+  void 고객_등급_변경은_시스템으로_남긴다() {
+    changeGrade();
+
+    Entry entry = onlyNewEntry();
+    assertThat(entry.eventType()).isEqualTo("CUSTOMER_GRADE_CHANGED");
+    assertThat(entry.actorType()).isEqualTo("SYSTEM");
+    assertThat(entry.targetId()).isEqualTo(customer.getCustomerId().toString());
+  }
+
+  private void changeGrade() {
+    eventPublisher.publishEvent(
+        new CustomerGradeChangedEvent(
+            customer.getCustomerId(),
+            "GENERAL",
+            "EDD",
+            "LOW",
+            "HIGH",
+            "SYSTEM",
+            OffsetDateTime.now()));
+  }
+
+  private MockHttpServletRequestBuilder changeStatus(String target) throws Exception {
+    return patch("/api/v1/accounts/" + account.getAccountId() + "/status")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(json(Map.of("targetStatus", target, "reason", "이상거래 의심")));
   }
 
   private void assertSystem(Entry entry, String eventType) {
@@ -233,6 +293,11 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
 
   private MockHttpServletResponse send(MockHttpServletRequestBuilder request, int status)
       throws Exception {
+    return sendAs(session, request, status);
+  }
+
+  private MockHttpServletResponse sendAs(
+      Session session, MockHttpServletRequestBuilder request, int status) throws Exception {
     MockHttpServletResponse response =
         mockMvc.perform(withSession(request, session)).andReturn().getResponse();
     assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
