@@ -59,6 +59,27 @@ class GeneralLedgerCheckIntegrationTest extends AbstractAccountingIntegrationTes
   }
 
   @Test
+  void 중도해지와_해지된_계좌의_만기_지급_뒤에도_정기예금과_계약의_합이_같다() throws Exception {
+    at(D0 + "T16:00:00+09:00", () -> terminate(a, subscribe(a, "1000"), "1000"));
+    Long contractId = subscribe(a, "2000");
+    jdbc.update(
+        "update product_contracts set maturity_at = now() - interval '1 day' where contract_id = ?",
+        contractId);
+    jdbc.update("update accounts set status = 'CLOSED' where account_id = ?", a.getAccountId());
+    jdbc.update(
+        "update accounts set customer_id = ? where account_id = ?",
+        a.getCustomerId(),
+        b.getAccountId());
+    payoutService.receiveUnpaid(contractId, b.getAccountNumber(), key(), a.getCustomerId());
+
+    GeneralLedgerCheck check = reconcile();
+
+    assertThat(check.timeDepositBalance()).isEqualByComparingTo("4000");
+    assertThat(check.timeDepositMatched()).isTrue();
+    assertThat(lastRun().hasProblem()).isFalse();
+  }
+
+  @Test
   void 은행_쪽_기록이_빠진_거래를_찾는다() throws Exception {
     jdbc.update("delete from gl_entries where account_code = 'CASH'");
 

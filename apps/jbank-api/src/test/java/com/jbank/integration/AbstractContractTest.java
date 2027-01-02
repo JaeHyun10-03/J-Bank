@@ -164,6 +164,15 @@ abstract class AbstractContractTest extends AbstractRoleIntegrationTest {
         session);
   }
 
+  protected Reply receiveUnpaid(Session session, Object contractId, String account, String key) {
+    return send(
+        post("/api/v1/contracts/" + contractId + "/unpaid-payout")
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"accountNumber\":\"" + account + "\"}"),
+        session);
+  }
+
   protected static String key() {
     return UUID.randomUUID().toString();
   }

@@ -248,6 +248,36 @@ class DailyClosingJobIntegrationTest extends AbstractAccountingIntegrationTest {
   }
 
   @Test
+  void 미지급_원금을_모두_지급하면_보류한_계약의_원금만_남고_다음_날도_마감된다() {
+    at(D0 + "T12:30:00+09:00", () -> deposit(a, "3000"));
+    Long first = subscribe(a, "1000");
+    Long held = subscribe(a, "2000");
+    // 예전 만기 배치가 이자만 주고 끝낸 계약 둘이 기초잔액의 미지급금에 있는 상태로 만든다.
+    jdbc.update(
+        "delete from gl_entries where transaction_id in (select transaction_id from transactions"
+            + " where transaction_type = 'SUBSCRIPTION')");
+    jdbc.update(
+        "delete from ledger_entries where transaction_id in (select transaction_id from transactions"
+            + " where transaction_type = 'SUBSCRIPTION')");
+    jdbc.update(
+        "update transactions set processed_at = ?::timestamptz where transaction_type = 'SUBSCRIPTION'",
+        D0 + "T11:00:00+09:00");
+    jdbc.update("delete from transactions where idempotency_key = ?", "SUBSCRIBE-" + held);
+    leaveUnpaid(first);
+    leaveUnpaid(held);
+    jdbc.update("update daily_closings set snapshot = pg_current_snapshot()");
+    jdbc.update(
+        "update daily_closing_balances set closing_balance = 3000"
+            + " where account_code in ('UNPAID_PRINCIPAL', 'SUSPENSE')");
+    at(D0 + "T13:00:00+09:00", () -> receiveUnpaid(a, first));
+
+    closeUntil(D1);
+
+    assertThat(closingOf(D0)).containsEntry("UNPAID_PRINCIPAL", "1000/0/2000");
+    assertThat(closingOf(D1)).containsEntry("UNPAID_PRINCIPAL", "0/0/2000");
+  }
+
+  @Test
   void 계정이_늘기_전의_마감에_이어서_새_계정은_0원부터_시작한다() {
     closeUntil(D0);
     // 새 계정이 없던 버전이 마감한 모양

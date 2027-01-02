@@ -201,6 +201,28 @@ class GlRepairIntegrationTest extends AbstractAccountingIntegrationTest {
   }
 
   @Test
+  void 중도해지와_미지급_원금도_거래_종류에_맞는_계정으로_다시_만든다() {
+    at(D0 + "T13:00:00+09:00", () -> deposit(a, "5000"));
+    at(D0 + "T14:00:00+09:00", () -> terminate(a, subscribe(a, "1000"), "1000"));
+    at(
+        D0 + "T15:00:00+09:00",
+        () -> {
+          Long contractId = subscribe(a, "2000");
+          leaveUnpaid(contractId);
+          receiveUnpaid(a, contractId);
+        });
+    String expected = glHash();
+    assertThat(expected).contains("UNPAID_PRINCIPAL DEBIT 2000", "TIME_DEPOSIT DEBIT 1000");
+    jdbc.update("delete from gl_entries");
+    assertThatThrownBy(() -> closeUntil(D0)).isInstanceOf(IllegalStateException.class);
+
+    repair();
+
+    assertThat(glHash()).isEqualTo(expected);
+    closeUntil(D0);
+  }
+
+  @Test
   void 지급_기록과_고객_원장이_다른_이자는_고치지_않는다() {
     payMaturityOf("1000000");
     jdbc.update("update contract_payouts set income_tax = 4190");

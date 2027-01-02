@@ -18,6 +18,7 @@ import com.jbank.product.domain.ProductContract;
 import com.jbank.product.dto.ProductSubscribeRequest;
 import com.jbank.product.repository.ProductContractRepository;
 import com.jbank.product.repository.ProductRepository;
+import com.jbank.product.service.ContractPayoutService;
 import com.jbank.product.service.ProductService;
 import com.jbank.transfer.service.CreditApplier;
 import com.jbank.transfer.service.DepositService;
@@ -90,6 +91,7 @@ abstract class AbstractAccountingIntegrationTest {
   @Autowired protected WithdrawalService withdrawalService;
   @Autowired protected TransferService transferService;
   @Autowired protected ProductService productService;
+  @Autowired protected ContractPayoutService payoutService;
   @Autowired protected CreditApplier creditApplier;
   @Autowired protected JobLauncher jobLauncher;
   @Autowired protected DailyClosingService closingService;
@@ -158,6 +160,22 @@ abstract class AbstractAccountingIntegrationTest {
                 .addLong("unique", System.nanoTime())
                 .toJobParameters());
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+  }
+
+  /** 만기 전에 해지한다. 가입한 날이라 이자는 없다. */
+  protected void terminate(Account account, Long contractId, String amount) {
+    payoutService.terminate(contractId, new BigDecimal(amount), key(), account.getCustomerId());
+  }
+
+  /** 예전 만기 배치가 이자만 주고 끝낸 계약으로 만든다. 기초잔액에는 그 원금이 정기예금이 아니라 미지급금에 있다. */
+  protected void leaveUnpaid(Long contractId) {
+    jdbc.update(
+        "update product_contracts set status = 'MATURED' where contract_id = ?", contractId);
+  }
+
+  protected void receiveUnpaid(Account receiver, Long contractId) {
+    payoutService.receiveUnpaid(
+        contractId, receiver.getAccountNumber(), key(), receiver.getCustomerId());
   }
 
   protected Long saveContract(Account account, String amount) {

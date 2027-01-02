@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Base64;
+import java.util.List;
 import java.util.TimeZone;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -275,6 +276,25 @@ class CtrDetectionJobIntegrationTest {
     launch(LocalDate.of(2026, 10, 11));
 
     assertThat(totalCash(account)).isEqualByComparingTo("1500");
+  }
+
+  @Test
+  void 계약을_지급한_거래는_현금이_아니므로_합계에_넣지_않는다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    for (TransactionType type :
+        List.of(
+            TransactionType.MATURITY_PRINCIPAL,
+            TransactionType.TERMINATED_PRINCIPAL,
+            TransactionType.UNPAID_PRINCIPAL,
+            TransactionType.INTEREST)) {
+      saveCompletedCashTransaction(
+          type, null, account, new BigDecimal("20000000"), "2026-10-13T10:00:00+09:00");
+    }
+    deposit(account, "1700", "2026-10-13T11:00:00+09:00");
+
+    launch(LocalDate.of(2026, 10, 13));
+
+    assertThat(totalCash(account)).isEqualByComparingTo("1700");
   }
 
   // 키 형식을 제한하기 전에는 고객이 가입의 키를 먼저 써서 출금할 수 있었다. 그 거래는 현금 출금이다.
