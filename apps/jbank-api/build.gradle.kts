@@ -66,6 +66,8 @@ dependencyManagement {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // 기본값 512MB로는 통합 시험이 띄우는 스프링 컨텍스트를 다 담지 못한다. CI에서 OutOfMemoryError로 멈췄다.
+    maxHeapSize = "2g"
 }
 
 spotless {
