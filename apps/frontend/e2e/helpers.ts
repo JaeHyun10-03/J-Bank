@@ -246,7 +246,7 @@ export function restartBooksYesterday() {
   queryLocalDb(`
     SET client_min_messages = warning;
     CREATE TEMP TABLE new_opening AS
-    SELECT b.account_code, b.closing_balance + coalesce((
+    SELECT b.account_code, coalesce(b.closing_balance, 0) + coalesce((
         SELECT sum(CASE WHEN (e.entry_type = 'DEBIT') = (b.account_code IN ('CASH', 'INTEREST_EXPENSE'))
                    THEN e.amount ELSE -e.amount END
                  * CASE WHEN e.occurred_at >= c.period_end THEN 1 ELSE -1 END)
@@ -254,8 +254,14 @@ export function restartBooksYesterday() {
         WHERE e.account_code = b.account_code
           AND e.occurred_at >= least(c.period_end, ${cutoff})
           AND e.occurred_at < greatest(c.period_end, ${cutoff})), 0) AS balance
-    FROM daily_closing_balances b JOIN daily_closings c USING (closing_id)
-    WHERE c.closing_type = 'OPENING';
+    -- 기초잔액을 만든 뒤에 생긴 계정은 그 마감에 행이 없다. 0원으로 보고 함께 옮긴다.
+    FROM (SELECT o.period_end, a.account_code, x.closing_balance
+          FROM daily_closings o
+          CROSS JOIN (SELECT account_code FROM daily_closing_balances
+                      UNION SELECT account_code FROM accounting_entries) a
+          LEFT JOIN daily_closing_balances x USING (closing_id, account_code)
+          WHERE o.closing_type = 'OPENING') b
+    CROSS JOIN LATERAL (SELECT b.period_end) c;
     TRUNCATE daily_closings CASCADE;
     WITH opening AS (
       INSERT INTO daily_closings (closing_type, closing_date, status, period_end, snapshot, finished_at)
