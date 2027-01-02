@@ -145,6 +145,10 @@ class AdminCustomerIntegrationTest extends AbstractAdminIntegrationTest {
   void 거래내역은_양쪽_계좌에서_인증_대기와_취소까지_번호순으로_이어_받는다() throws Exception {
     Account from = saveAccount(saveCustomer(KycGrade.GENERAL).getCustomerId(), "10000");
     Account to = saveAccount(saveCustomer(KycGrade.GENERAL).getCustomerId(), "0");
+    // 인증 대기 거래는 지급정지를 잡고 있어야 한다. 없으면 3분 뒤 만료 정리가 음수로 풀려다 오류 로그를 남기고,
+    // 그 로그가 다른 시험의 출력에 섞인다.
+    jdbcTemplate.update(
+        "update accounts set hold_amount = 100 where account_id = ?", from.getAccountId());
     List<String> expected = new ArrayList<>();
     for (String status : List.of("COMPLETED", "PENDING_OTP", "CANCELLED", "COMPLETED")) {
       expected.add(0, saveTransfer(from.getAccountId(), to.getAccountId(), status));
