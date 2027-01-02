@@ -25,6 +25,10 @@ public interface ProductContractRepository extends JpaRepository<ProductContract
   Page<ProductContract> findByMaturityAtLessThan(
       OffsetDateTime exclusiveUpperBound, Pageable pageable);
 
+  // 엔티티로 읽으면 이 트랜잭션에서 먼저 읽은 값이 그대로 나온다. 계좌를 잠근 뒤의 상태는 값으로 읽는다.
+  @Query("select c.status from ProductContract c where c.contractId = :contractId")
+  ContractStatus findStatus(@Param("contractId") Long contractId);
+
   /**
    * 가입 중인 계약을 끝낸다. 읽어 둔 상태가 아니라 DB의 상태로 판단하고 그 행을 잠근다. 다른 길로 먼저 지급된 계약이면 기다린 뒤 0을 돌려준다. 계좌를 먼저 잠그고
    * 불러야 교착이 없다.

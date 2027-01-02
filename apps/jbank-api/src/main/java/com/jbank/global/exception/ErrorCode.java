@@ -27,7 +27,9 @@ public enum ErrorCode {
   ACC_010_HOLD_AMOUNT_REMAINS(HttpStatus.CONFLICT, "지급정지 금액이 남아있어 해지할 수 없습니다"),
   ACC_011_DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 로그인ID입니다"),
   ACC_012_PENDING_CREDIT_EXISTS(HttpStatus.CONFLICT, "처리 중인 입금이 있어 해지할 수 없습니다"),
-  ACC_013_ACTIVE_CONTRACT_EXISTS(HttpStatus.CONFLICT, "가입 중인 상품이 있어 해지할 수 없습니다"),
+  ACC_013_ACTIVE_CONTRACT_EXISTS(
+      HttpStatus.CONFLICT,
+      "가입 중인 상품이 있어 해지할 수 없습니다. 상품을 먼저 중도해지하거나 만기 후 다시 시도해주세요. 상품을 해지할 수 없으면 고객센터에 문의해주세요"),
   ACC_014_SCHEDULED_TRANSFER_EXISTS(HttpStatus.CONFLICT, "진행 중인 예약·자동이체가 있어 해지할 수 없습니다. 먼저 취소해주세요"),
   ACC_015_RELEASE_APPROVAL_REQUIRED(HttpStatus.CONFLICT, "정상으로 되돌리려면 해제 요청과 다른 운영자의 승인이 필요합니다"),
   ACC_016_SELF_APPROVAL_NOT_ALLOWED(HttpStatus.FORBIDDEN, "본인이 요청한 해제는 승인할 수 없습니다"),
@@ -50,7 +52,11 @@ public enum ErrorCode {
   SCH_001_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "진행 중인 예약·자동이체는 20건까지 등록할 수 있습니다"),
 
   PRD_001_MIN_AMOUNT_NOT_MET(HttpStatus.BAD_REQUEST, "최소 가입금액에 미달합니다"),
-  PRD_002_PRODUCT_NOT_AVAILABLE(HttpStatus.CONFLICT, "판매 중지된 상품입니다");
+  PRD_002_PRODUCT_NOT_AVAILABLE(HttpStatus.CONFLICT, "판매 중지된 상품입니다"),
+  PRD_003_CONTRACT_ENDED(HttpStatus.CONFLICT, "이미 끝난 계약입니다"),
+  PRD_004_CONTRACT_MATURED(HttpStatus.CONFLICT, "만기일이 된 계약은 중도해지할 수 없습니다. 만기 금액으로 지급됩니다"),
+  PRD_005_PAYOUT_ON_HOLD(HttpStatus.CONFLICT, "가입금 확인이 필요해 지급할 수 없습니다. 고객센터에 문의해주세요"),
+  PRD_006_PAYOUT_AMOUNT_CHANGED(HttpStatus.CONFLICT, "받을 금액이 바뀌었습니다. 새 금액을 확인해주세요");
 
   private final HttpStatus httpStatus;
   private final String message;

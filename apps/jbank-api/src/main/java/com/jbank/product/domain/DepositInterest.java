@@ -24,6 +24,15 @@ public record DepositInterest(
   private static final BigDecimal INCOME_TAX_RATE = new BigDecimal("0.14");
   private static final BigDecimal LOCAL_INCOME_TAX_RATE = new BigDecimal("0.014");
   private static final BigDecimal MONTHS_PER_YEAR = BigDecimal.valueOf(12);
+  private static final BigDecimal DAYS_PER_YEAR = BigDecimal.valueOf(365);
+
+  /** 저장하는 자릿수로 맞춘다. 그래야 방금 계산한 값과 나중에 DB에서 읽은 값이 같은 응답이 된다. 금액은 이미 원 단위라 반올림되지 않는다. */
+  public DepositInterest {
+    appliedRate = appliedRate.setScale(6, RoundingMode.UNNECESSARY);
+    gross = gross.setScale(2, RoundingMode.UNNECESSARY);
+    incomeTax = incomeTax.setScale(2, RoundingMode.UNNECESSARY);
+    localIncomeTax = localIncomeTax.setScale(2, RoundingMode.UNNECESSARY);
+  }
 
   /** 만기까지 맡긴 이자. 날수가 아니라 가입 기간의 개월 수로 계산한다. 늦게 지급해도 만기 뒤의 이자는 없다. */
   public static DepositInterest atMaturity(ProductContract contract, ContractTerms terms) {
@@ -35,6 +44,24 @@ public record DepositInterest(
             // 반올림한 중간값을 만들지 않고 나누면서 바로 버린다.
             .divide(MONTHS_PER_YEAR, 0, RoundingMode.DOWN);
     return of(terms.interestRate(), contractDays(contract), gross);
+  }
+
+  /** 만기 전에 해지할 때의 이자. 가입 기간에 따라 낮춘 금리로 맡긴 날수만큼 계산한다. */
+  public static DepositInterest atTermination(
+      ProductContract contract, ContractTerms terms, LocalDate day) {
+    LocalDate maturityDay = dateOf(contract.getMaturityAt());
+    BigDecimal rate =
+        terms
+            .earlyTerminationRule()
+            .rateOn(day, contract.getSubscribedAt(), maturityDay, terms.interestRate());
+    int heldDays = days(dateOf(contract.getSubscribedAt()), day);
+    BigDecimal gross =
+        contract
+            .getSubscriptionAmount()
+            .multiply(rate)
+            .multiply(BigDecimal.valueOf(heldDays))
+            .divide(DAYS_PER_YEAR, 0, RoundingMode.DOWN);
+    return of(rate, heldDays, gross);
   }
 
   private static DepositInterest of(BigDecimal appliedRate, int heldDays, BigDecimal gross) {
