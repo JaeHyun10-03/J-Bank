@@ -4,7 +4,7 @@
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-02T04:02:30.044044+00:00",
+  "updated_at": "2027-01-02T04:15:39.497002+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T12:06:30.637243+00:00",
@@ -53,17 +53,26 @@
       "attempt": 3,
       "snapshot": "821e6fbdcd49d5f0072f80fec89e5b7e517e9ab3c0f58bb9332333b18baada78",
       "plan_snapshot": null
+    },
+    {
+      "at": "2027-01-02T04:15:39.496982+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 4,
+      "snapshot": "bdaaf8d91faeb1e098e83abd9e7c8f2320ed8ea0f1cf6ef325ca422497250219",
+      "plan_snapshot": null
     }
   ],
   "approved_plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550",
   "started": true,
   "verify_attempts": 7,
-  "review_attempts": 3,
+  "review_attempts": 4,
   "review_extensions": [
     {
       "reason": "사용자가 2027-01-02에 '통과할 때까지 허락'을 선택했다. admin-logs의 결과 검증에만 적용한다.",
       "at": "2027-01-02T03:17:05.934314+00:00"
     }
   ],
-  "review_limit": 4
+  "review_limit": 4,
+  "review_pending": "bdaaf8d91faeb1e098e83abd9e7c8f2320ed8ea0f1cf6ef325ca422497250219"
 }

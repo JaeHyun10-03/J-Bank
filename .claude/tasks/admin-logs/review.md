@@ -412,3 +412,155 @@ verifier의 실제 응답이다(1회차와 같은 방식으로 옮겼다).
 - 커밋별 diff. 현재 파일과 커밋 이력의 제목만 대조했다.
 
 **최종 판정: 수정 필요**
+
+### 4회차: 통과 권고
+
+verifier의 실제 응답이다(1회차와 같은 방식으로 옮겼다).
+
+#### admin-logs 결과 리뷰 4회차
+
+- 모드: 결과 리뷰. 작업 ID: admin-logs
+- 검증 대상 snapshot: `bdaaf8d91faeb1e098e83abd9e7c8f2320ed8ea0f1cf6ef325ca422497250219` (`checks.json`의 head e003f30, dirty=false)
+- **최종 판정: 통과 권고** (차단 0, 중요 0, 개선 1)
+- 3회차의 R-1과 R-2는 해결됐다.
+- 질문한 "덜 가려지는 입력"은 하나 있다(T-1). PostgreSQL이 실제로 남기는 모양이 아니고 합의한 가리기 표도 어기지 않아 개선으로 둔다.
+- 처리 시간이 크게 늘어나는 입력은 찾지 못했다.
+- 읽기로만 확인했다. 명령과 시험은 실행하지 않았고 파일도 바꾸지 않았다.
+
+줄임말(저장소 `/home/user/J-Bank` 기준)
+- `BE` = `apps/jbank-api/src/main/java/com/jbank`
+- `BT` = `apps/jbank-api/src/test/java/com/jbank`
+- `TASK` = `.claude/tasks/admin-logs`
+
+##### 지적
+
+###### 차단·중요
+
+없음.
+
+###### 개선
+
+**T-1. 앞의 값 표시와 진짜 JSON 오류가 한 줄에 함께 있으면 JSON의 끝부분이 보인다**
+- 기준: REQ-05, SEC-05
+- 위치: `BE/admin/log/LogMask.java:91-96`, 관련 규칙 135~144줄
+- 근거: 코드를 따라간 결과이며 실행하지 않았다.
+
+| | 내용 |
+|---|---|
+| 입력(한 줄) | `Token "x" is invalid. Where: JSON data, line 1: {"memo": 홍길동` |
+| 3회차 코드 | `Token "***" is invalid. Where: JSON data, line 1: ***` |
+| 지금 코드 | `Token "***": 홍길동` |
+
+- 원인: `Token "`부터 줄의 마지막 큰따옴표까지 가린다. 그 따옴표가 JSON 안의 것이라 JSON 문구까지 지워지고, 뒤를 자르는 단계가 돌지 않는다. 닫히지 않은 작은따옴표가 앞에 있어도 같다.
+- 중요로 보지 않은 이유
+  - PostgreSQL은 `DETAIL`과 `CONTEXT`를 다른 줄에 쓴다. JDBC 메시지의 `Detail:`과 `Where:`도 다른 줄이다. 이때는 문구가 줄의 앞에 있어 뒤가 모두 가려진다.
+  - 나뉜 JSON 조각도 `BE/admin/log/LogLineParser.java:37-40`이 줄바꿈을 되돌린 뒤 가린다.
+  - 고객이 값 안에 이 문구를 넣은 경우는 값 전체를 가리는 규칙이 맡는다.
+  - 합의한 표(`TASK/task.md:62-72`)에 이 형식이 없고, 모르는 형식의 한계는 `docs/11` 29번에 적혀 있다.
+- 필요한 수정: 이번에는 고치지 않기를 권한다. 이 입력은 R-1의 입력과 글자만으로 구분되지 않는다. 막으려면 문구가 든 줄을 첫 값부터 줄 끝까지 가려야 하고, 정상 문구(`is invalid.` 등)도 사라진다. 나중에 한 줄로 합치는 로그 형식이 생기면 그때 바꾸고 위 입력을 시험에 더한다.
+
+##### 집중 확인
+
+**덜 가려지는 입력**
+
+| 경우 | 결과 |
+|---|---|
+| 줄 앞에 JSON 문구(실제 `CONTEXT:`·`Where:` 줄) | 문구 뒤가 모두 `***`. 값 규칙은 문구보다 뒤에서만 시작하므로 문구를 지우지 못한다 |
+| 값 안에 JSON 문구(R-1, N-1) | 값 전체가 가려진다 |
+| 값이 닫히지 않은 채 문구가 나옴 | 줄 끝까지 가리고 다음 줄도 가린다 |
+| 값 표시와 진짜 JSON 문구가 한 줄 | 일부가 보인다(T-1) |
+
+- 값이 그 줄에서 닫히면 `open`이 이제 false다. 다음 줄은 DB 로그의 통째 가리기나 `text()`의 `DATABASE_ERROR` 조건이 맡아, 실제 DB 오류 형식에서 새로 보이는 줄은 찾지 못했다.
+
+**처리 시간**
+- 전에는 문구 앞부분만 값 규칙을 지났고 지금은 줄 전체가 지난다. 문구가 없는 줄은 전부터 전체가 지났으므로 새로운 최악의 경우는 아니다.
+- 추가되는 `JSON_INPUT` 검사는 고정된 글자 뒤의 숫자만 읽어 길이에 비례한다. 괄호 찾기도 줄을 한 번 거꾸로 훑는다.
+- 10만 자 시험(`BT/admin/log/LogMaskTest.java:170-205`)은 통과했다. JSON 문구를 반복한 입력은 이 시험에 없다.
+
+##### 이전 지적별 처리
+
+| 번호 | 판정 | 확인한 내용 |
+|---|---|---|
+| R-1 | 해결 | `LogMask.java:93-95`가 줄 전체를 먼저 가린다. 지적한 두 줄은 `LogMaskTest.java:39-40`, 바뀐 기대값은 37·38줄에 있다. 36·41줄과 `text()` 사례(102~114줄)의 기대값도 코드와 맞다. 시험은 80건에서 82건으로 늘어 더한 2건과 맞다 |
+| R-2 | 해결 | `TASK/progress.md:41`에 verify-004가 실제 실행이라고 적혀 있다. verify-007은 `:test`가 실제로 돌았다 |
+| N-1 | 해결 | R-1로 남은 경로까지 막혔다 |
+| N-2 | 해결 유지 | 바뀐 코드로 e2e와 검색 성능을 다시 쟀다 |
+| N-3, N-4, 1회차 지적 | 해결 유지 | 커밋 제목으로 보면 3회차 뒤의 제품·시험 변경은 `6d15bf6`, `4527b26` 둘뿐이고 이 부분과 무관하다 |
+
+##### 증거
+
+- **verify-007**
+  - 검사 6개 모두 종료 코드 0, 건너뜀 없음, 검사 중 변경 없음. 명령은 `.claude/checks.json`의 실제 앱 검사와 같다.
+  - 백엔드: `BUILD SUCCESSFUL in 6m 31s`. 시험 결과 XML에 실패·오류·건너뜀이 없고, 확인한 XML의 시각은 이 실행 시간 안이다.
+  - 화면 시험: 20개 묶음, 284건 통과.
+- **verify-006**: `checks.json`이 없고, 끊긴 이유가 `TASK/progress.md:44`에 있다.
+- **e2e**: `TASK/logs/e2e.md:256-333`. `e003f30`으로 34건 2회 연속 통과, 건너뜀 0. 시작 시각이 verify 종료 뒤다.
+- **로그 검색 성능**: `TASK/logs/perf.md:55-62`. p95 471ms·289ms, 오류 0, 메모리 부족 종료와 재시작 0. 목표 3초 안이다. 앞보다 느려진 것을 환경 차이로 본 설명은 타당하다. 걸리는 줄이 없는 검색은 가리기를 거치지 않는데도 함께 느려졌다.
+- **화면 확인과 이체 비용의 재사용**: 타당하다. 이번 변경은 `LogMask`와 그 시험뿐이다.
+
+##### 적용 제외의 타당성
+
+앞 회차와 같다. FE-07, BE-07, AI, SEC-06·07, PERF-03·04·05, 나머지 OPS의 제외 이유는 타당하다.
+
+##### REQ별 판정
+
+REQ-05는 이번에 코드를 다시 확인했다. 나머지는 1~3회차의 코드 확인에 verify-007 통과를 더해 유지했다.
+
+| REQ | 구현 위치 | 시험과 증거 | 판정 |
+|---|---|---|---|
+| 01 | `BE/global/exception/ErrorCode.java`, `apps/frontend/lib/domain-error-map.ts` | MalformedRequest 4건, DemoOperator 7건, RedisOutage 1건, `merge-baseline.md` | 충족 |
+| 02 | `RequestTraceIdFilter`, `UnexpectedErrorFilter`, `UnexpectedErrorLog`, `GlobalExceptionHandler` | RequestLog 5건, UnexpectedErrorLog 3건, FilterError 2건 | 충족 |
+| 03 | `ServerLogService`, `LokiQuery`, `OperatorSecurityConfig` | ServerLog 24건, OperatorAccessMatrix 5건 | 충족 |
+| 04 | `LokiClient`, `LogCursor`, `LogLineParser` | ServerLog, LokiClient 5건 | 충족 |
+| 05 | `LogMask`, `LogLineParser` | LogMask 82건, ServerLog, `pipeline.md` | 충족(T-1은 개선) |
+| 06 | `ServerLogService`, `PersonalDataAccess` | ServerLog | 충족 |
+| 07 | `LokiClient`, 서버 로그 화면 | ServerLogFailure 10건, 화면 시험 | 충족 |
+| 08 | `ServerLogService`의 세마포어 | ServerLogFailure | 충족 |
+| 09 | `AdminBatchRepository`, `AdminBatchService` | AdminBatch 9건 | 충족 |
+| 10 | `BE/batch/reconciliation`, V30 | LedgerReconciliationJob 13건 | 충족 |
+| 11 | `AdminBatchController`, `AdminBatchService` | AdminBatch | 충족 |
+| 12 | `AdminSummaryService`, 요약 화면 | AdminBatch, 화면 시험, e2e | 충족 |
+| 13 | `AdminCtrReportService`, V31 | AdminCtrReport 3건, AdminQueryPlan 1건 | 충족 |
+| 14 | `BankDay`, `CtrDetectionTasklet`, `InterestMaturityJobConfig` | CtrDetectionJob 6건, InterestMaturityJob 13건, `batch-date.md` | 충족 |
+| 15 | `apps/frontend/app/admin/(console)`의 새 화면 | `admin-logs.test.tsx`, `screens.md`, `e2e.md` | 충족(화면·e2e는 메인 기록 기준) |
+| 16 | V30·V31, Compose, `alloy.alloy`, `docs/runbook/admin.md` | AdminMigration 2건, `pipeline.md` | 충족 |
+
+불변식 세 가지를 깨는 경로는 찾지 못했다.
+
+##### 확인하지 못한 범위
+
+- T-1의 실제 실행 결과. 코드로 추론했다. PostgreSQL·JDBC가 상세를 줄마다 나눈다는 것도 일반 지식이며 이번에 재현하지 않았다.
+- e2e, 화면, 성능, 수집 경로의 실제 실행과 운영 환경의 상태. 메인의 기록으로만 봤다.
+- 성능 측정이 e2e와 겹치지 않았는지. `perf.md`에 측정 시각이 없다. 겹쳤더라도 결과는 목표 안이다.
+- "고치기 전 4건 실패"의 재현. `progress.md`의 기록만 봤다.
+- 커밋별 diff. 현재 파일과 커밋 이력의 제목만 대조했다.
+
+**최종 판정: 통과 권고**
+
+## 요구사항 확인
+
+대상 snapshot: `bdaaf8d91faeb1e098e83abd9e7c8f2320ed8ea0f1cf6ef325ca422497250219`. 줄임말은 위 4회차와 같다(`BE` = `apps/jbank-api/src/main/java/com/jbank`).
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `BE/global/exception/ErrorCode.java`, `apps/frontend/lib/domain-error-map.ts` | MalformedRequest 4건, DemoOperator 7건, RedisOutage 1건, `merge-baseline.md`. `evidence/verify-007` | 통과 |
+| REQ-02 | `RequestTraceIdFilter`, `UnexpectedErrorFilter`, `UnexpectedErrorLog`, `GlobalExceptionHandler` | RequestLog 5건, UnexpectedErrorLog 3건, FilterError 2건. `evidence/verify-007` | 통과 |
+| REQ-03 | `ServerLogService`, `LokiQuery`, `OperatorSecurityConfig` | ServerLog 24건, OperatorAccessMatrix 5건. `evidence/verify-007` | 통과 |
+| REQ-04 | `LokiClient`, `LogCursor`, `LogLineParser` | ServerLog, LokiClient 5건. `evidence/verify-007` | 통과 |
+| REQ-05 | `LogMask`, `LogLineParser` | LogMask 82건, ServerLog, `pipeline.md`. `evidence/verify-007` | 통과 |
+| REQ-06 | `ServerLogService`, `PersonalDataAccess` | ServerLog. `evidence/verify-007` | 통과 |
+| REQ-07 | `LokiClient`, 서버 로그 화면 | ServerLogFailure 10건, 화면 시험. `evidence/verify-007` | 통과 |
+| REQ-08 | `ServerLogService`의 세마포어 | ServerLogFailure. `evidence/verify-007` | 통과 |
+| REQ-09 | `AdminBatchRepository`, `AdminBatchService` | AdminBatch 9건. `evidence/verify-007` | 통과 |
+| REQ-10 | `BE/batch/reconciliation`, V30 | LedgerReconciliationJob 13건. `evidence/verify-007` | 통과 |
+| REQ-11 | `AdminBatchController`, `AdminBatchService` | AdminBatch. `evidence/verify-007` | 통과 |
+| REQ-12 | `AdminSummaryService`, 요약 화면 | AdminBatch, 화면 시험, e2e. `evidence/verify-007` | 통과 |
+| REQ-13 | `AdminCtrReportService`, V31 | AdminCtrReport 3건, AdminQueryPlan 1건. `evidence/verify-007` | 통과 |
+| REQ-14 | `BankDay`, `CtrDetectionTasklet`, `InterestMaturityJobConfig` | CtrDetectionJob 6건, InterestMaturityJob 13건, `batch-date.md`. `evidence/verify-007` | 통과 |
+| REQ-15 | `apps/frontend/app/admin/(console)`의 새 화면 | `admin-logs.test.tsx`, `screens.md`, `e2e.md`. `evidence/verify-007` | 통과 |
+| REQ-16 | V30·V31, Compose, `alloy.alloy`, `docs/runbook/admin.md` | AdminMigration 2건, `pipeline.md`. `evidence/verify-007` | 통과 |
+
+## 남긴 것
+
+- T-1(개선): 값 표시와 진짜 JSON 오류가 한 줄에 함께 있으면 JSON의 끝부분이 보일 수 있다. PostgreSQL과 JDBC는 둘을 다른 줄에 적어 실제 로그에서는 나오지 않는다. 막으면 정상 문구까지 사라져 고치지 않았다.
+- 화면 확인과 이체 비용은 최종 커밋에서 다시 재지 않았다. 바뀐 코드가 그 경로에 없다.
