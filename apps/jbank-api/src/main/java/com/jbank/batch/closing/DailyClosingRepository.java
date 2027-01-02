@@ -56,7 +56,8 @@ public class DailyClosingRepository {
 
   /**
    * 앞서 마감한 구간을 그때의 스냅샷으로 다시 더해 저장한 값과 비교한다. 다르면 스냅샷으로 늦은 기록을 가려낼 수 없다. 백업에서 복원하면 행의 트랜잭션 번호가 모두 바뀌어
-   * 이미 마감한 거래가 늦은 거래로 보이므로, 그대로 두면 같은 돈을 두 번 더한다.
+   * 이미 마감한 거래가 늦은 거래로 보이므로, 그대로 두면 같은 돈을 두 번 더한다. 새 DB의 번호가 더 작으면 반대로 늦은 거래까지 모두 본 것으로 보인다. 저장한
+   * 스냅샷이 지금보다 앞선 번호를 알고 있으면 다른 DB의 것이다.
    */
   boolean closedPeriodsChanged(OffsetDateTime start) {
     return jdbcClient
@@ -96,6 +97,8 @@ public class DailyClosingRepository {
             select exists (
                 select 1 from stored s full join actual a using (closing_id, account_code)
                 where coalesce(s.net, 0) <> coalesce(a.net, 0))
+                or exists (select 1 from daily_closings where status = 'CLOSED'
+                    and pg_snapshot_xmax(snapshot) > pg_snapshot_xmax(pg_current_snapshot()))
             """)
         .param("lookback", start.minusDays(LATE_LOOKBACK_DAYS))
         .query(Boolean.class)

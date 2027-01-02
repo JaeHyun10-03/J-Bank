@@ -156,6 +156,15 @@ class DailyClosingLateEntryIntegrationTest extends AbstractAccountingIntegration
         .containsExactly(D0 + " CLOSED 0 0", D1 + " BLOCKED CLOSED_PERIOD_CHANGED 0 0");
   }
 
+  // 번호가 작은 새 DB에서는 모든 기록이 마감 때 본 것으로 보여 합이 맞고, 늦은 거래를 놓친다.
+  @Test
+  void 번호가_더_작은_DB로_복원해도_막는다() {
+    closeUntil(D0);
+    jdbc.update("update daily_closings set snapshot = '9000000000:9000000000:'");
+
+    assertThatThrownBy(() -> closeUntil(D1)).hasMessageContaining("CLOSED_PERIOD_CHANGED");
+  }
+
   @Test
   void 기초잔액만_있는_DB를_복원해도_막는다() {
     // 기초잔액에 이미 들어간 거래로 만든다.
