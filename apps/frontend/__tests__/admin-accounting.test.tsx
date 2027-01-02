@@ -1,3 +1,12 @@
+import {
+  AUDIT_EVENT,
+  AUDIT_TARGET,
+  auditDetail,
+  CLOSING_MISMATCH,
+  GL_ACCOUNT,
+  label,
+  TRANSACTION_TYPE,
+} from "@/lib/admin/labels";
 import { act, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
@@ -319,4 +328,15 @@ describe("원장 대사의 은행 쪽 검사", () => {
     await screen.findByText(/은행 쪽 기록을 검사하지 않았어요/);
     expect(screen.queryByRole("table", { name: "은행 쪽 기록과 마감" })).toBeNull();
   });
+});
+
+it("예금 작업으로 늘어난 계정·거래·마감 이유·감사 사건의 이름이 한글로 나온다", () => {
+  expect(label(GL_ACCOUNT, "WITHHOLDING_TAX")).toBe("세금 예수금");
+  expect(label(TRANSACTION_TYPE, "TERMINATED_PRINCIPAL")).toBe("중도해지 원금");
+  expect(label(TRANSACTION_TYPE, "UNPAID_PRINCIPAL")).toBe("미지급 원금");
+  expect(label(CLOSING_MISMATCH, "DIFFERENT_WITHHOLDING_TAX")).toContain("세금");
+  expect(label(AUDIT_EVENT, "CONTRACT_TERMINATED")).toBe("중도해지");
+  expect(label(AUDIT_EVENT, "UNPAID_AMOUNT_PAID")).toBe("미지급금 지급");
+  expect(label(AUDIT_TARGET, "PRODUCT_CONTRACT")).toBe("상품 계약");
+  expect(auditDetail("CONTRACT_TERMINATED", "principal", "1000.00")[0]).toBe("원금");
 });

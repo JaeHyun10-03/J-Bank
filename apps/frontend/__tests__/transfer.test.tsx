@@ -990,6 +990,8 @@ it("거래내역에서 만기 원금과 이자를 구분해 보여준다", async
         content: [
           { transactionId: "2", type: "INTEREST", amount: "32000", status: "COMPLETED" },
           { transactionId: "1", type: "MATURITY_PRINCIPAL", amount: "1000000", status: "COMPLETED" },
+          { transactionId: "3", type: "TERMINATED_PRINCIPAL", amount: "7000", status: "COMPLETED" },
+          { transactionId: "4", type: "UNPAID_PRINCIPAL", amount: "8000", status: "COMPLETED" },
         ],
         totalPages: 1,
         page: 0,
@@ -999,7 +1001,9 @@ it("거래내역에서 만기 원금과 이자를 구분해 보여준다", async
   show(<TransactionsPage />);
   expect(await screen.findByText(/만기 원금/)).toBeTruthy();
   expect(screen.getByText(/^이자/)).toBeTruthy();
-  expect(screen.queryByText(/MATURITY_PRINCIPAL/)).toBeNull();
+  expect(screen.getByText("중도해지 원금")).toBeTruthy();
+  expect(screen.getByText("미지급 원금")).toBeTruthy();
+  expect(screen.queryByText(/_PRINCIPAL/)).toBeNull();
 });
 
 it("진행 중인 예약이체가 있어 해지가 거절되면 예약 목록으로 가는 길을 보인다", async () => {
@@ -1018,7 +1022,11 @@ it("가입 중인 상품이 있어 해지가 거절되면 이유를 알리고 �
   show(<AccountClosePage />);
   await userEvent.click(screen.getByRole("button", { name: "계좌해지" }));
   await userEvent.click(screen.getByRole("button", { name: "해지할게요" }));
-  expect(await screen.findByText(/가입 중인 상품이 있어 해지할 수 없습니다/)).toBeTruthy();
+  const reason = await screen.findByText(/가입 중인 상품이 있어 해지할 수 없습니다/);
+  expect(reason.textContent).toMatch(/중도해지하거나 만기 후.*고객센터/);
+  expect(screen.getByRole("link", { name: "내 가입상품 보기" }).getAttribute("href")).toBe(
+    "/contracts",
+  );
   expect(screen.queryByText("계좌해지 완료")).toBeNull();
 });
 
