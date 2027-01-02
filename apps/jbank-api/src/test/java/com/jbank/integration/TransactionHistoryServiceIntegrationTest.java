@@ -309,6 +309,30 @@ class TransactionHistoryServiceIntegrationTest {
   }
 
   @Test
+  void 출금_조건에는_출금과_상품_가입이_함께_나온다() {
+    Account a = saveAccount(new BigDecimal("100000.00"));
+    for (TransactionType type : List.of(TransactionType.WITHDRAWAL, TransactionType.SUBSCRIPTION)) {
+      saveCompleted(type, a.getAccountId(), null, new BigDecimal("10.00"));
+    }
+    saveCompleted(TransactionType.DEPOSIT, null, a.getAccountId(), new BigDecimal("10.00"));
+
+    assertThat(
+            transactionHistoryService
+                .getHistory(
+                    a.getAccountId(),
+                    TransactionHistoryFilter.WITHDRAWAL,
+                    null,
+                    null,
+                    PageRequest.of(0, 20),
+                    a.getCustomerId())
+                .content())
+        .extracting(TransactionSummaryResponse::type, TransactionSummaryResponse::direction)
+        .containsExactly(
+            tuple(TransactionType.SUBSCRIPTION, TransactionDirection.OUT),
+            tuple(TransactionType.WITHDRAWAL, TransactionDirection.OUT));
+  }
+
+  @Test
   void 이자와_만기_원금은_상대방_없는_입금이다() {
     Account a = saveAccount(new BigDecimal("0.00"));
     for (TransactionType type :

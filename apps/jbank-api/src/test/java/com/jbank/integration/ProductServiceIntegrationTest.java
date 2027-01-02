@@ -256,6 +256,12 @@ class ProductServiceIntegrationTest {
     assertThat(productContractRepository.findById(Long.valueOf(response.contractNumber())))
         .isPresent();
     assertThat(
+            jdbcTemplate.queryForList(
+                "select transaction_type from transactions where idempotency_key = ?",
+                String.class,
+                "SUBSCRIBE-" + response.contractNumber()))
+        .containsExactly("SUBSCRIPTION");
+    assertThat(
             jdbcTemplate.queryForObject(
                 "select count(*) from ledger_entries where account_id = ? and entry_type = 'DEBIT' and amount = 100000",
                 Long.class,
