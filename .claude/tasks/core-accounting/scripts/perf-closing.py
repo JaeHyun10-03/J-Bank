@@ -118,6 +118,6 @@ with posting.Server(JAR, DATABASE):
     pages, rows = entries()
     used = {name: count - before[name] for name, count in scans().items()}
 print(f"계정 내역 30쪽: 중앙값 {statistics.median(pages):.1f}ms, p95 {posting.p(pages, 95):.1f}ms, 최대 {max(pages):.1f}ms, 서로 다른 줄 {rows}, 표 전체 훑기 {used}")
-bad = max(times) > 10 or full["ledger_entries"] > 0 or used["ledger_entries"] > 0
+bad = max(times) > 10 or full["ledger_entries"] > 0 or any(used.values())
 print("기준 미달" if bad else "기준 충족")
 sys.exit(bad)
