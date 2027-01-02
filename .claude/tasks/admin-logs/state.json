@@ -1,10 +1,10 @@
 {
   "id": "admin-logs",
-  "phase": "reviewing",
+  "phase": "waiting",
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-02T00:16:45.979543+00:00",
+  "updated_at": "2027-01-02T00:19:08.400894+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T12:06:30.637243+00:00",
@@ -45,10 +45,19 @@
       "attempt": 2,
       "snapshot": "a8d94053033b2c49f73aa7fbeda8d357f9d49b0290ba9d197b19aac3ce8708b4",
       "plan_snapshot": null
+    },
+    {
+      "at": "2027-01-02T00:17:03.438583+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 3,
+      "snapshot": "821e6fbdcd49d5f0072f80fec89e5b7e517e9ab3c0f58bb9332333b18baada78",
+      "plan_snapshot": null
     }
   ],
   "approved_plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550",
   "started": true,
   "verify_attempts": 5,
-  "review_attempts": 2
+  "review_attempts": 3,
+  "reason": "리뷰 한도 도달. 남은 문제·영향·수정 내역·미해결 이유·선택지를 보고하고 사용자 결정을 기다리세요."
 }

@@ -281,3 +281,134 @@ if (json.find()) {
 3. 로그 검색 성능의 재측정 결과, 또는 생략에 대한 사용자 동의
 
 **최종 판정: 수정 필요**
+
+### 3회차: 수정 필요
+
+verifier의 실제 응답이다(1회차와 같은 방식으로 옮겼다).
+
+### admin-logs 결과 리뷰 3/3회차(마지막)
+
+- 모드: 결과 리뷰. 작업 ID: admin-logs
+- 검증 대상 snapshot: `821e6fbdcd49d5f0072f80fec89e5b7e517e9ab3c0f58bb9332333b18baada78` (`checks.json`의 head b8ba522, dirty=false)
+- **최종 판정: 수정 필요** (차단 0, 중요 1, 개선 1)
+- 2회차 지적 4건 중 N-2·N-3·N-4는 해결됐다. N-1은 지적한 세 줄은 해결됐지만, 더 좁은 조건에서 값이 새는 경로가 남았다(R-1).
+- R-1은 제가 2회차에 제안한 수정 방법("앞부분에도 나머지 규칙을 적용")이 부족해서 남은 것이다. 메인은 제안대로 구현했다.
+- R-1은 일부러 만든 입력이 아니면 거의 나오지 않는다. 한계로 받아들일지는 사용자가 정할 수 있다(아래 선택지).
+- 읽기로만 확인했다. 명령과 시험은 실행하지 않았고 파일도 바꾸지 않았다.
+
+줄임말(저장소 `/home/user/J-Bank` 기준)
+- `BE` = `apps/jbank-api/src/main/java/com/jbank`
+- `BT` = `apps/jbank-api/src/test/java/com/jbank`
+- `TASK` = `.claude/tasks/admin-logs`
+
+#### 지적
+
+##### 중요
+
+**R-1. 값 안에 닫는 기호와 `JSON data, line N: `이 함께 있으면 그 사이의 글자가 보인다 (N-1의 남은 경로)**
+- 기준: REQ-05, SEC-05, 완료 기준 2("가리기 표의 값이 응답에 0건")
+- 위치: `BE/admin/log/LogMask.java:91-98`. 관련 규칙은 117~123줄, 142~145줄이다.
+- 근거
+  - 기준 표(`TASK/task.md:64`)는 정해진 문구나 줄 끝이 뒤에 오는 **마지막** `)`까지 가리라고 정했다. `LogMaskTest`도 값 안의 `)`와 `"`를 다룬다(21·31·34줄).
+  - 지금은 줄을 JSON 문구에서 먼저 자르고, 앞부분에서만 "마지막 `)`"와 "마지막 `"`"를 찾는다. 진짜 끝이 잘려 나가 값 안의 기호를 끝으로 본다.
+  - 코드를 따라간 결과이며 실행하지 않았다.
+
+| 입력(DB 로그 머리 뒤) | 지금 결과 |
+|---|---|
+| `DETAIL:  Token "홍" 길동 JSON data, line 1: x" is invalid.` | `DETAIL:  Token "***" 길동 JSON data, line 1: ***` |
+| `DETAIL:  Key (reason)=(홍) already exists 길동 JSON data, line 1: x) already exists.` | `DETAIL:  Key (reason)=(***) already exists 길동 JSON data, line 1: ***` |
+
+- JSON 갈래가 없으면 두 줄 모두 기존 규칙이 끝까지 가린다. 따라서 1회차 S-2 수정으로 생긴 회귀의 나머지다.
+- 영향
+  - 한 줄의 고객 값에 닫는 기호와 이 문구가 모두 있어야 한다. 괄호 쪽은 `) already exists` 같은 문구까지 필요하다.
+  - 새는 것은 두 표시 사이의 글자뿐이다. 계좌번호·휴대폰·토큰 꼴은 그 사이에 있어도 가려진다.
+  - 보는 사람은 로그 권한이 있는 운영자이고 열람이 기록된다.
+  - 실제 위험은 작다. 그래도 합의한 표와 구현이 다르고 완료 기준이 0건이라 통과를 권고하지 않는다.
+- 필요한 수정: 순서를 바꾼다. 줄 전체에 `maskValues`를 먼저 적용하고, **그 결과**에 JSON 문구가 남아 있으면 그 뒤를 `***`로 바꾸고 `open`을 true로 둔다.
+- 필요한 시험
+  - 위 두 줄을 `LogMaskTest`에 더한다.
+  - 37·38줄의 기대값은 바뀐다. 각각 `Key (reason)=(***) already exists.`와 `$1 = '***', $2 = '***'`가 된다. 중복된 `******`도 없어진다.
+  - 36·39줄과 `text()` 사례(100~112줄)의 결과는 그대로여야 한다.
+
+##### 개선
+
+이 항목만으로는 완료를 막지 않는다.
+
+**R-2. 백엔드 시험은 verify-005가 아니라 verify-004에서 실행됐다**
+- 기준: `.claude/rules/verification.md`의 "실제 검사 결과를 증거로 사용"
+- 위치: `TASK/evidence/verify-005/check-5.log:9`, `TASK/evidence/verify-004/check-5.log:10`
+- 근거: verify-005는 `:test UP-TO-DATE`이고 6.5초 만에 끝났다. verify-004(`beae74a`)에서는 `:test`가 실제로 실행돼 4분 16초 걸렸다. 두 번의 snapshot이 같다.
+- 영향: 같은 코드의 결과라 증거로는 유효하다. 다만 "verify-005로 다시 실행했다"는 설명은 백엔드 시험에는 맞지 않는다.
+- 필요한 수정: 검토 기록에 백엔드 시험의 실제 실행은 verify-004라고 적는다.
+
+#### 이전 지적별 처리
+
+| 번호 | 판정 | 확인한 내용 |
+|---|---|---|
+| N-1 | **부분 해결** | 지적한 세 줄과 `text()` 사례가 `LogMaskTest.java:37-39, 99-112`에 있고 통과했다. 남은 경로는 R-1 |
+| N-2 | 해결 | 아래 "다시 만든 증거" |
+| N-3 | 해결 | `BE/admin/service/AdminCtrReportService.java:52-55`가 1900-01-01보다 앞선 커서를 400으로 거절한다. 시험은 `AdminCtrReportIntegrationTest.java:45-46, 55`. 반대로 먼 미래의 커서는 `end`보다 뒤라 쓰이지 않아 DB로 가지 않는다. 정상 커서는 거래일이 1900년 이후라 걸리지 않는다 |
+| N-4 | 해결 | `ServerLogIntegrationTest.java:236-259`. `from`과 같은 시각의 3줄을 1줄씩 받는다. 조건이 `<=`로 바뀌면 두 번째 요청이 400이 되어 실패한다 |
+| 1회차 I-1·I-2, S-1, S-3~S-6 | 해결 유지 | 이후 변경이 이 부분을 건드리지 않았다 |
+| 1회차 S-2 | R-1로 이어짐 | 두 형식 자체는 가려진다 |
+| 1회차 S-7 | 해결 | N-3으로 남은 커서 경로까지 막혔다 |
+
+#### 다시 만든 증거
+
+- **verify**
+  - verify-004와 005 모두 검사 6개가 종료 코드 0, 건너뜀 없음, 검사 중 변경 없음이다.
+  - 화면 시험은 284건 통과했다(verify-005에서 실제 실행).
+  - 백엔드 시험 결과 XML에 실패·오류·건너뜀이 없다. 시각은 verify-004의 실행 시간과 맞다.
+  - `LogMaskTest`는 76건에서 80건으로 늘어 추가한 4건과 맞다.
+- **e2e**: `TASK/logs/e2e.md:177-254`. 34건 2회 연속 통과, 건너뜀 0. 앞 절에 자정 실행의 건너뜀 1건이 보존돼 있다. 원인은 `apps/frontend/e2e/scheduled-transfer.spec.ts:76`의 09:00 조건과 일치한다.
+- **로그 검색 성능**: `TASK/logs/perf.md:46-53`. 대상은 `beae74a`, p95 300ms·141ms, 오류 0, 메모리 부족 종료와 재시작 0. 목표 3초 안이다.
+- **마지막 코드 변경**: 커밋 이력의 제목으로 보면 제품 코드는 `5c30ad5`, 시험은 `9ed6431`이 마지막이다. 그 뒤는 작업 기록뿐이고 snapshot도 같다.
+- **화면과 이체 비용의 재사용**: 타당하다. `4fff940` 뒤에 화면 코드를 바꾼 커밋이 없고, 바뀐 백엔드 코드는 이체 경로에 없다.
+
+#### 적용 제외의 타당성
+
+앞 회차와 같다. FE-07, BE-07, AI, SEC-06·07, PERF-03·04·05, 나머지 OPS의 제외 이유는 타당하다.
+
+#### REQ별 판정
+
+변경이 없는 항목은 1·2회차의 코드 확인에 verify-004·005의 통과를 더해 유지했다.
+
+| REQ | 구현 위치 | 시험과 증거 | 판정 |
+|---|---|---|---|
+| 01 | `BE/global/exception/ErrorCode.java`, `apps/frontend/lib/domain-error-map.ts` | MalformedRequest, DemoOperator, RedisOutage, `merge-baseline.md` | 충족 |
+| 02 | `RequestTraceIdFilter`, `UnexpectedErrorFilter`, `UnexpectedErrorLog`, `GlobalExceptionHandler` | RequestLog 5건, UnexpectedErrorLog 3건, FilterError 2건 | 충족 |
+| 03 | `ServerLogService`, `LokiQuery`, `OperatorSecurityConfig` | ServerLog 24건, OperatorAccessMatrix 5건 | 충족 |
+| 04 | `LokiClient`, `LogCursor`, `LogLineParser` | ServerLog(N-4 시험 포함), LokiClient 5건 | 충족 |
+| 05 | `LogMask` | LogMask 80건, ServerLog | **미충족(R-1)** |
+| 06 | `ServerLogService`, `PersonalDataAccess` | ServerLog | 충족 |
+| 07 | `LokiClient`, 서버 로그 화면 | ServerLogFailure 10건, 화면 시험 | 충족 |
+| 08 | `ServerLogService`의 세마포어 | ServerLogFailure | 충족 |
+| 09 | `AdminBatchRepository`, `AdminBatchService` | AdminBatch 9건 | 충족 |
+| 10 | `BE/batch/reconciliation`, V30 | LedgerReconciliationJob 13건 | 충족 |
+| 11 | `AdminBatchController`, `AdminBatchService` | AdminBatch | 충족 |
+| 12 | `AdminSummaryService`, 요약 화면 | AdminBatch, 화면 시험, e2e | 충족 |
+| 13 | `AdminCtrReportService`, V31 | AdminCtrReport 3건, AdminQueryPlan 1건 | 충족 |
+| 14 | `BankDay`, `CtrDetectionTasklet`, `InterestMaturityJobConfig` | CtrDetectionJob 6건, InterestMaturityJob 13건, `batch-date.md` | 충족 |
+| 15 | `apps/frontend/app/admin/(console)`의 새 화면 | `admin-logs.test.tsx`, `screens.md`, `e2e.md` | 충족(화면·e2e는 메인 기록 기준) |
+| 16 | V30·V31, Compose, `alloy.alloy`, `docs/runbook/admin.md` | AdminMigration 2건, `pipeline.md` | 충족 |
+
+불변식 세 가지를 깨는 경로는 찾지 못했다.
+
+#### 미해결의 영향과 선택지
+
+남은 것은 R-1 하나다. 리뷰 한도가 끝났으므로 사용자가 정해야 한다.
+
+| 선택지 | 내용 | 장점 | 단점 |
+|---|---|---|---|
+| **1. 고치고 추가 리뷰 1회(권장)** | `maskLine`의 순서를 바꾸고 시험을 고친다. 허락을 받아 `review-extend`로 1회 늘린다 | 표와 구현이 맞고 규칙이 더 단순해진다 | 코드가 바뀌어 `verify`, e2e 2회, 로그 검색 성능을 다시 돌려야 한다(e2e는 09:00 KST 이후) |
+| 2. 한계로 받아들이기 | `task.md`의 가리기 기준과 `docs/11` 29번에 이 경우를 적고 사용자 결정을 남긴다 | 코드 변경이 없다 | 아는 누출 경로가 남는다. 요구사항 변경이라 계획 검증과 추가 리뷰 허락이 필요하다 |
+| 3. 보류 | 작업을 대기로 둔다 | 추가 작업이 없다 | 미완료로 남는다 |
+
+#### 확인하지 못한 범위
+
+- R-1의 실제 실행 결과. 코드로 추론했다.
+- e2e, 화면, 성능, 수집 경로의 실제 실행과 운영 환경의 상태. 메인의 기록으로만 봤다.
+- "고치기 전 네 건 모두 실패"와 "고치기 전 500"의 재현. `progress.md`의 기록만 봤다.
+- 커밋별 diff. 현재 파일과 커밋 이력의 제목만 대조했다.
+
+**최종 판정: 수정 필요**
