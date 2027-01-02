@@ -6,7 +6,7 @@ import com.jbank.admin.dto.AdminDailyClosingDetail;
 import com.jbank.admin.dto.DailyClosingState;
 import com.jbank.admin.repository.AdminAccountingRepository;
 import com.jbank.admin.repository.AdminAccountingRepository.Progress;
-import com.jbank.batch.BankDay;
+import com.jbank.common.BankDay;
 import com.jbank.global.exception.DomainException;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.paging.Cursor;

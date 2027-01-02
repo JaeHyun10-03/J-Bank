@@ -1,11 +1,11 @@
-package com.jbank.batch;
+package com.jbank.common;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
-/** 배치 기준일의 경계. 기준일은 한국 시각의 하루다. 운영 컨테이너의 시간대는 UTC라 서버 시간대를 쓰면 하루가 09:00부터 다음 날 09:00까지로 어긋난다. */
+/** 은행의 하루. 기준일은 한국 시각의 하루다. 운영 컨테이너의 시간대는 UTC라 서버 시간대를 쓰면 하루가 09:00부터 다음 날 09:00까지로 어긋난다. */
 public final class BankDay {
 
   private static final ZoneId KST = ZoneId.of("Asia/Seoul");

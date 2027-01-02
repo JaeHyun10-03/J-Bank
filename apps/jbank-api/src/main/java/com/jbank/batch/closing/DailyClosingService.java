@@ -1,7 +1,7 @@
 package com.jbank.batch.closing;
 
-import com.jbank.batch.BankDay;
 import com.jbank.batch.closing.DailyClosingRepository.LastClosing;
+import com.jbank.common.BankDay;
 import com.jbank.ledger.domain.ClosingBlockReason;
 import com.jbank.ledger.domain.GlAccount;
 import java.math.BigDecimal;

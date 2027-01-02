@@ -2,7 +2,7 @@ package com.jbank.batch.ctr;
 
 import com.jbank.account.domain.Account;
 import com.jbank.account.repository.AccountRepository;
-import com.jbank.batch.BankDay;
+import com.jbank.common.BankDay;
 import com.jbank.support.ctr.domain.CtrReportQueue;
 import com.jbank.support.ctr.repository.CtrReportQueueRepository;
 import com.jbank.transfer.repository.AccountCashTotal;

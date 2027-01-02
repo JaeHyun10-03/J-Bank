@@ -1,6 +1,6 @@
 package com.jbank.batch.closing;
 
-import com.jbank.batch.BankDay;
+import com.jbank.common.BankDay;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;

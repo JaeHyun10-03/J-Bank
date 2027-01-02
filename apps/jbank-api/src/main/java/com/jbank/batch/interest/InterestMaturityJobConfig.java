@@ -1,7 +1,7 @@
 package com.jbank.batch.interest;
 
-import com.jbank.batch.BankDay;
 import com.jbank.batch.lock.SingleInstanceJobExecutionListener;
+import com.jbank.common.BankDay;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.repository.ProductContractRepository;
 import java.time.LocalDate;
