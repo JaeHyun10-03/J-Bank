@@ -131,13 +131,22 @@ UNION ALL
 SELECT 'BANK', gl_entry_id, transaction_id, account_code, entry_type, amount, occurred_at, xmin
 FROM gl_entries;
 
+-- 지금의 64비트 트랜잭션 번호. OFFSET 0이 있어야 플래너가 식을 펼치지 않아, 행이 아무리 많아도 한 번만 구한다.
+CREATE VIEW current_transaction AS
+SELECT pg_snapshot_xmax(pg_current_snapshot())::text::bigint AS xid OFFSET 0;
+
 -- 그 스냅샷이 이 행을 봤는가. 행의 트랜잭션 번호는 32비트라 한 바퀴 돌면 다시 쓰이므로, 지금 번호에서 거꾸로 센 64비트 번호로
--- 바꿔 비교한다. 행마다 부르므로 플래너가 펼칠 수 있게 식 하나로 쓴다.
+-- 바꿔 비교한다. 행마다 부르므로 플래너가 펼칠 수 있게 식 하나로 쓴다. current_xid에는 current_transaction의 값을 넣는다.
+CREATE FUNCTION entry_visible_in(inserted_by XID, seen PG_SNAPSHOT, current_xid BIGINT)
+    RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
+SELECT pg_visible_in_snapshot(
+    (current_xid - ((current_xid - inserted_by::text::bigint) & 4294967295))::text::xid8, seen)
+$$;
+
+-- 몇 줄만 비교하는 곳에서 쓴다.
 CREATE FUNCTION entry_visible_in(inserted_by XID, seen PG_SNAPSHOT)
     RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
-SELECT pg_visible_in_snapshot((pg_snapshot_xmax(pg_current_snapshot())::text::bigint
-    - ((pg_snapshot_xmax(pg_current_snapshot())::text::bigint - inserted_by::text::bigint)
-        & 4294967295))::text::xid8, seen)
+SELECT entry_visible_in(inserted_by, seen, pg_snapshot_xmax(pg_current_snapshot())::text::bigint)
 $$;
 
 -- 기초잔액. 계정마다 따로 구하고, 차변과 대변이 다르면 그 차이를 현금에 섞지 않고 SUSPENSE에 드러낸다.

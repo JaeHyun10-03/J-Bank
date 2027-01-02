@@ -79,19 +79,19 @@ public class DailyClosingRepository {
                    or (closing_type = 'DAILY' and b.account_code in ('CASH', 'TIME_DEPOSIT', 'INTEREST_EXPENSE'))
             ), actual as (
                 select c.closing_id, 'DEMAND_DEPOSIT' as account_code, e.net
-                from closed c, lateral (
+                from closed c cross join current_transaction now, lateral (
                     select sum(case entry_type when 'DEBIT' then amount else -amount end) as net
                     from ledger_entries le
                     where le.occurred_at >= c.period_start and le.occurred_at < c.period_end
-                      and entry_visible_in(le.xmin, c.snapshot)) e
+                      and entry_visible_in(le.xmin, c.snapshot, now.xid)) e
                 union all
                 select c.closing_id, e.account_code, e.net
-                from closed c, lateral (
+                from closed c cross join current_transaction now, lateral (
                     select account_code,
                            sum(case entry_type when 'DEBIT' then amount else -amount end) as net
                     from gl_entries gl
                     where gl.occurred_at >= c.period_start and gl.occurred_at < c.period_end
-                      and entry_visible_in(gl.xmin, c.snapshot)
+                      and entry_visible_in(gl.xmin, c.snapshot, now.xid)
                     group by account_code) e
             )
             select exists (
@@ -120,16 +120,16 @@ public class DailyClosingRepository {
     for (String select :
         List.of(
             "select 'CUSTOMER', entry_id, transaction_id, account_id, 'DEMAND_DEPOSIT', entry_type,"
-                + " amount, occurred_at, occurred_at < :start from ledger_entries e",
+                + " amount, occurred_at, occurred_at < :start from ledger_entries e, current_transaction now",
             "select 'BANK', gl_entry_id, transaction_id, null, account_code, entry_type,"
-                + " amount, occurred_at, occurred_at < :start from gl_entries e")) {
+                + " amount, occurred_at, occurred_at < :start from gl_entries e, current_transaction now")) {
       jdbcClient
           .sql(
               "insert into closing_entries "
                   + select
                   + """
                      where occurred_at >= :lookback and occurred_at < :end
-                       and (occurred_at >= :start or not entry_visible_in(e.xmin, :snapshot::pg_snapshot))
+                       and (occurred_at >= :start or not entry_visible_in(e.xmin, :snapshot::pg_snapshot, now.xid))
                     """)
           .param("start", last.periodEnd())
           .param("lookback", last.periodEnd().minusDays(LATE_LOOKBACK_DAYS))
@@ -139,6 +139,16 @@ public class DailyClosingRepository {
     }
     jdbcClient.sql("create index on closing_entries (transaction_id)").update();
     jdbcClient.sql("analyze closing_entries").update();
+    // 어긋난 거래를 찾는 비교마다 거래 전체를 읽지 않게, 그 기록들의 거래를 한 번만 골라 둔다.
+    jdbcClient
+        .sql(
+            """
+            create temp table closing_transactions on commit drop as
+            select transaction_id, transaction_type, idempotency_key, from_account_id, amount
+            from transactions where transaction_id in (select transaction_id from closing_entries)
+            """)
+        .update();
+    jdbcClient.sql("analyze closing_transactions").update();
   }
 
   /** 어긋난 거래를 찾아 임시 표에 모으고 건수를 돌려준다. 한 거래에 이유가 여럿이면 하나만 남긴다. */
@@ -165,7 +175,7 @@ public class DailyClosingRepository {
                                      t.idempotency_key, t.from_account_id, t.amount, c.entry_type)
                             then 'DIFFERENT_BANK_ENTRY' end as reason
                 from closing_entries c
-                join transactions t using (transaction_id)
+                join closing_transactions t using (transaction_id)
                 left join closing_entries b on b.transaction_id = c.transaction_id and b.source = 'BANK'
                 where c.source = 'CUSTOMER' and t.transaction_type <> 'TRANSFER'
                 union all
@@ -174,7 +184,7 @@ public class DailyClosingRepository {
                             when not exists (select 1 from closing_entries c
                                 where c.transaction_id = b.transaction_id and c.source = 'CUSTOMER')
                             then 'MISSING_CUSTOMER_ENTRY' end
-                from closing_entries b join transactions t using (transaction_id)
+                from closing_entries b join closing_transactions t using (transaction_id)
                 where b.source = 'BANK'
                 union all
                 -- 이체: 보낸 계좌의 차변과 입금 대기가 하나씩 있고, 반영했으면 받는 계좌의 대변이 하나 있다.
@@ -192,7 +202,7 @@ public class DailyClosingRepository {
                                   and x.entry_type = 'CREDIT') > 1)
                             then 'TRANSFER_DUPLICATE_ENTRY' end
                 from closing_entries c
-                join transactions t using (transaction_id)
+                join closing_transactions t using (transaction_id)
                 left join pending_credits p using (transaction_id)
                 cross join lateral (
                     select count(*) from ledger_entries x
@@ -205,20 +215,27 @@ public class DailyClosingRepository {
                 select t.transaction_id,
                        case t.transaction_type when 'TRANSFER' then 'TRANSFER_WITHOUT_DEBIT'
                             else 'MISSING_CUSTOMER_ENTRY' end
-                from transactions t
-                where t.status = 'COMPLETED' and t.processed_at >= :lookback and t.processed_at < :end
-                  and (t.processed_at >= :start or not entry_visible_in(t.xmin, :snapshot::pg_snapshot))
-                  and (select count(*) from ledger_entries x
+                from (
+                    -- offset 0이 없으면 앞선 7일의 거래까지 모두 원장을 센 뒤에 걸러 낸다.
+                    select t.* from transactions t, current_transaction now
+                    where t.status = 'COMPLETED' and t.processed_at >= :lookback and t.processed_at < :end
+                      and (t.processed_at >= :start
+                          or not entry_visible_in(t.xmin, :snapshot::pg_snapshot, now.xid))
+                    offset 0) t
+                where (select count(*) from ledger_entries x
                       where x.account_id = coalesce(t.from_account_id, t.to_account_id)
                         and x.transaction_id = t.transaction_id
                         and (t.transaction_type <> 'TRANSFER' or x.entry_type = 'DEBIT')) = 0
                 union all
                 -- 반영했다는 표시만 있는 입금. 반영 시각이 속한 날에서 찾는다.
                 select p.transaction_id, 'TRANSFER_WITHOUT_CREDIT'
-                from pending_credits p
-                where p.applied_at >= :lookback and p.applied_at < :end
-                  and (p.applied_at >= :start or not entry_visible_in(p.xmin, :snapshot::pg_snapshot))
-                  and (select count(*) from ledger_entries x
+                from (
+                    select p.* from pending_credits p, current_transaction now
+                    where p.applied_at >= :lookback and p.applied_at < :end
+                      and (p.applied_at >= :start
+                          or not entry_visible_in(p.xmin, :snapshot::pg_snapshot, now.xid))
+                    offset 0) p
+                where (select count(*) from ledger_entries x
                       where x.account_id = p.account_id and x.transaction_id = p.transaction_id
                         and x.entry_type = 'CREDIT') = 0
             ) found
