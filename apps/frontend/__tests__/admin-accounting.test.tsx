@@ -163,6 +163,12 @@ describe("일계표", () => {
     expect(screen.getByText(/101건이 더 있어요/)).toBeTruthy();
   });
 
+  it("막힌 날에는 늦게 들어온 기록의 목록이 언제 나오는지 알린다", async () => {
+    get.mockResolvedValue(detail({ ...blocked, lateEntryCount: 3 }) as never);
+    renderWithClient(<AdminDailyClosingPage />);
+    expect(await screen.findByText("3건. 목록은 마감된 뒤에 나와요")).toBeTruthy();
+  });
+
   it("기초잔액은 잔액만 보이고 내역으로 잇지 않는다", async () => {
     params.closingId = "1";
     get.mockResolvedValue(detail(opening) as never);

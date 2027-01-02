@@ -60,7 +60,12 @@ export default function AdminDailyClosingPage() {
                   ["시작", closing.periodStart ? `${kst(closing.periodStart)}부터` : "-"],
                   ["끝", `${kst(closing.periodEnd)} 전까지`],
                   ["처리한 시각", kst(closing.finishedAt)],
-                  ["늦게 들어온 기록", `${closing.lateEntryCount}건`],
+                  [
+                    "늦게 들어온 기록",
+                    closing.status === "BLOCKED" && closing.lateEntryCount
+                      ? `${closing.lateEntryCount}건. 목록은 마감된 뒤에 나와요`
+                      : `${closing.lateEntryCount}건`,
+                  ],
                 ]}
               />
             </Card>
