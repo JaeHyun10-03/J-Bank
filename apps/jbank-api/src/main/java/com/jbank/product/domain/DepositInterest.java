@@ -1,0 +1,76 @@
+package com.jbank.product.domain;
+
+import com.jbank.common.BankDay;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * 한 계약의 이자와 거기서 뗄 세금(docs/adr/0022). 단리이고 원 미만을 버린다. 소득세와 지방소득세는 따로 계산해 각각 10원 미만을 버린다.
+ *
+ * @param appliedRate 이자를 계산한 연이율.
+ * @param heldDays 맡긴 날수. 한국 시각의 날짜로 센다.
+ * @param gross 세금을 떼기 전의 이자.
+ */
+public record DepositInterest(
+    BigDecimal appliedRate,
+    int heldDays,
+    BigDecimal gross,
+    BigDecimal incomeTax,
+    BigDecimal localIncomeTax) {
+
+  private static final BigDecimal INCOME_TAX_RATE = new BigDecimal("0.14");
+  private static final BigDecimal LOCAL_INCOME_TAX_RATE = new BigDecimal("0.014");
+  private static final BigDecimal MONTHS_PER_YEAR = BigDecimal.valueOf(12);
+
+  /** 만기까지 맡긴 이자. 날수가 아니라 가입 기간의 개월 수로 계산한다. 늦게 지급해도 만기 뒤의 이자는 없다. */
+  public static DepositInterest atMaturity(ProductContract contract, ContractTerms terms) {
+    BigDecimal gross =
+        contract
+            .getSubscriptionAmount()
+            .multiply(terms.interestRate())
+            .multiply(BigDecimal.valueOf(terms.contractPeriodMonths()))
+            // 반올림한 중간값을 만들지 않고 나누면서 바로 버린다.
+            .divide(MONTHS_PER_YEAR, 0, RoundingMode.DOWN);
+    return of(terms.interestRate(), contractDays(contract), gross);
+  }
+
+  private static DepositInterest of(BigDecimal appliedRate, int heldDays, BigDecimal gross) {
+    return new DepositInterest(
+        appliedRate,
+        heldDays,
+        gross,
+        tax(gross, INCOME_TAX_RATE),
+        tax(gross, LOCAL_INCOME_TAX_RATE));
+  }
+
+  private static BigDecimal tax(BigDecimal gross, BigDecimal rate) {
+    return gross
+        .multiply(rate)
+        .divide(BigDecimal.TEN, 0, RoundingMode.DOWN)
+        .multiply(BigDecimal.TEN);
+  }
+
+  private static int contractDays(ProductContract contract) {
+    return days(dateOf(contract.getSubscribedAt()), dateOf(contract.getMaturityAt()));
+  }
+
+  private static int days(LocalDate from, LocalDate to) {
+    return Math.toIntExact(ChronoUnit.DAYS.between(from, to));
+  }
+
+  private static LocalDate dateOf(OffsetDateTime at) {
+    return BankDay.of(at.toInstant());
+  }
+
+  public BigDecimal totalTax() {
+    return incomeTax.add(localIncomeTax);
+  }
+
+  /** 고객이 받는 이자. 세금을 뗀 뒤의 금액이다. */
+  public BigDecimal net() {
+    return gross.subtract(totalTax());
+  }
+}

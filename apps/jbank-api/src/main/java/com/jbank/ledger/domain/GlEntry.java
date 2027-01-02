@@ -12,7 +12,10 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
-/** 고객 원장 한 줄의 상대가 되는 은행 쪽 기록. 한 거래에 한 줄이고, 고객 원장과 같은 문장으로 저장하므로 만드는 생성자가 없다. */
+/**
+ * 고객 원장 한 줄의 상대가 되는 은행 쪽 기록. 한 거래에 한 줄이고 세금을 뗀 이자만 예수금 줄이 하나 더 있다. 고객 원장과 같은 문장으로 저장하므로 만드는 생성자가
+ * 없다.
+ */
 @Entity
 @Table(name = "gl_entries")
 @EntityListeners(LedgerEntryImmutabilityGuard.class)
@@ -23,7 +26,7 @@ public class GlEntry {
   @Column(name = "gl_entry_id")
   private Long glEntryId;
 
-  @Column(name = "transaction_id", nullable = false, unique = true)
+  @Column(name = "transaction_id", nullable = false)
   private Long transactionId;
 
   @Enumerated(EnumType.STRING)

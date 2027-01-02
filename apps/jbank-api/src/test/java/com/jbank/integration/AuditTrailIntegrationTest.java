@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jbank.account.domain.Account;
-import com.jbank.batch.interest.MaturedContractInterest;
+import com.jbank.batch.interest.MaturedContractInterestItemProcessor;
 import com.jbank.batch.interest.MaturedContractInterestItemWriter;
 import com.jbank.common.event.CustomerGradeChangedEvent;
 import com.jbank.customer.domain.Customer;
@@ -48,6 +48,7 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
 
   @Autowired private TransferService transferService;
   @Autowired private MaturedContractInterestItemWriter maturityWriter;
+  @Autowired private MaturedContractInterestItemProcessor maturityProcessor;
   @Autowired private ProductContractRepository contractRepository;
   @Autowired private ApplicationEventPublisher eventPublisher;
   @Autowired private TransactionTemplate transactionTemplate;
@@ -410,14 +411,22 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
         "insert into products (product_code, product_name, interest_rate, min_subscription_amount, contract_period_months)"
             + " values (?, '감사 기록 검증용', 0.0300, 1000, 12)",
         code);
-    return jdbcTemplate.queryForObject(
-        "insert into product_contracts (customer_id, product_code, account_id, subscription_amount,"
-            + " subscribed_at, maturity_at, status) values (?, ?, ?, 10000, now() - interval '1 year',"
-            + " now(), 'ACTIVE') returning contract_id",
-        Long.class,
-        customer.getCustomerId(),
-        code,
-        account.getAccountId());
+    Long contractId =
+        jdbcTemplate.queryForObject(
+            "insert into product_contracts (customer_id, product_code, account_id, subscription_amount,"
+                + " subscribed_at, maturity_at, status) values (?, ?, ?, 10000, now() - interval '1 year',"
+                + " now(), 'ACTIVE') returning contract_id",
+            Long.class,
+            customer.getCustomerId(),
+            code,
+            account.getAccountId());
+    // 가입 출금 거래가 없는 계약은 지급을 보류한다.
+    jdbcTemplate.update(
+        "insert into transactions (transaction_type, from_account_id, amount, idempotency_key, status)"
+            + " values ('SUBSCRIPTION', ?, 10000, ?, 'COMPLETED')",
+        account.getAccountId(),
+        "SUBSCRIBE-" + contractId);
+    return contractId;
   }
 
   private void payMaturity(Long contractId) {
@@ -425,9 +434,8 @@ class AuditTrailIntegrationTest extends AbstractRoleIntegrationTest {
         status ->
             maturityWriter.write(
                 Chunk.of(
-                    new MaturedContractInterest(
-                        contractRepository.findById(contractId).orElseThrow(),
-                        new BigDecimal("300")))));
+                    maturityProcessor.process(
+                        contractRepository.findById(contractId).orElseThrow()))));
   }
 
   /** DB가 감사 기록을 거절하게 만든다. 저장 코드를 바꿔치기하지 않아 실제 실패와 같은 경로를 지난다. */

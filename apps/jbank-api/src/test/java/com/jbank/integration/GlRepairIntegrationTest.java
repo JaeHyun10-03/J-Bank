@@ -285,7 +285,7 @@ class GlRepairIntegrationTest extends AbstractAccountingIntegrationTest {
   private String glHash() {
     return jdbc.queryForObject(
         "select string_agg(concat_ws(' ', transaction_id, account_code, entry_type, amount,"
-            + " extract(epoch from occurred_at)), E'\\n' order by transaction_id) from gl_entries",
+            + " extract(epoch from occurred_at)), E'\\n' order by transaction_id, account_code) from gl_entries",
         String.class);
   }
 }

@@ -76,7 +76,8 @@ public class DailyClosingRepository {
                 from closed join daily_closing_balances b using (closing_id)
                 -- 기초잔액의 나머지 계정은 은행 쪽 기록이 없던 때의 값이라 다시 더할 수 없다.
                 where b.account_code = 'DEMAND_DEPOSIT'
-                   or (closing_type = 'DAILY' and b.account_code in ('CASH', 'TIME_DEPOSIT', 'INTEREST_EXPENSE'))
+                   -- 이체 미결제는 기록이 따로 없다. 계정을 골라 적으면 새 계정을 빠뜨린 날의 다음 날이 막힌다.
+                   or (closing_type = 'DAILY' and b.account_code <> 'TRANSFER_CLEARING')
             ), actual as (
                 select c.closing_id, 'DEMAND_DEPOSIT' as account_code, e.net
                 from closed c cross join current_transaction now, lateral (
@@ -165,11 +166,15 @@ public class DailyClosingRepository {
             """
             insert into closing_mismatches
             select distinct on (transaction_id) transaction_id, reason from (
-                -- 이체가 아닌 거래: 고객 원장마다 상대가 되는 은행 쪽 기록이 하나 있다.
+                -- 이체가 아닌 거래: 고객 원장마다 상대가 되는 은행 쪽 기록이 하나 있다. 이자는 예수금 줄이 하나 더 있을 수 있고,
+                -- 그 금액은 지급 기록의 세금이다. 기록이 없는 이자(이 표가 생기기 전이나 이전 버전)는 세금을 떼지 않은 것이다.
                 select c.transaction_id,
                        case when b.entry_id is null then 'MISSING_BANK_ENTRY'
                             when count(*) over (partition by c.transaction_id) > 1 then 'DUPLICATE_CUSTOMER_ENTRY'
-                            when b.amount <> c.amount or b.occurred_at <> c.occurred_at
+                            when coalesce(w.amount, 0) <> tax.amount or w.entry_type <> c.entry_type
+                              or w.occurred_at <> c.occurred_at
+                            then 'DIFFERENT_WITHHOLDING_TAX'
+                            when b.amount <> c.amount + tax.amount or b.occurred_at <> c.occurred_at
                               or b.entry_type = c.entry_type
                               or b.account_code is distinct from expected_gl_account(t.transaction_type,
                                      t.idempotency_key, t.from_account_id, t.amount, c.entry_type)
@@ -177,6 +182,11 @@ public class DailyClosingRepository {
                 from closing_entries c
                 join closing_transactions t using (transaction_id)
                 left join closing_entries b on b.transaction_id = c.transaction_id and b.source = 'BANK'
+                    and b.account_code <> 'WITHHOLDING_TAX'
+                left join closing_entries w on w.transaction_id = c.transaction_id and w.source = 'BANK'
+                    and w.account_code = 'WITHHOLDING_TAX'
+                left join contract_payouts p on p.interest_transaction_id = c.transaction_id
+                cross join lateral (select coalesce(p.income_tax + p.local_income_tax, 0) as amount) tax
                 where c.source = 'CUSTOMER' and t.transaction_type <> 'TRANSFER'
                 union all
                 select b.transaction_id,

@@ -6,7 +6,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.dto.AccountStatusChangeRequest;
 import com.jbank.account.service.AccountService;
-import com.jbank.batch.interest.MaturedContractInterest;
+import com.jbank.batch.interest.MaturedContractInterestItemProcessor;
 import com.jbank.batch.interest.MaturedContractInterestItemWriter;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.global.exception.DomainException;
@@ -44,6 +44,7 @@ class SuspendPendingTransferIntegrationTest extends AbstractRoleIntegrationTest 
   @Autowired private AccountService accountService;
   @Autowired private CreditApplier creditApplier;
   @Autowired private MaturedContractInterestItemWriter maturityWriter;
+  @Autowired private MaturedContractInterestItemProcessor maturityProcessor;
   @Autowired private ProductContractRepository contractRepository;
   @Autowired private TransactionTemplate transactionTemplate;
 
@@ -157,16 +158,15 @@ class SuspendPendingTransferIntegrationTest extends AbstractRoleIntegrationTest 
         status ->
             maturityWriter.write(
                 Chunk.of(
-                    new MaturedContractInterest(
-                        contractRepository.findById(contractId).orElseThrow(),
-                        new BigDecimal("300")))));
+                    maturityProcessor.process(
+                        contractRepository.findById(contractId).orElseThrow()))));
 
     assertThat(
             jdbcTemplate.queryForObject(
                 "select current_balance_cache from accounts where account_id = ?",
                 BigDecimal.class,
                 to.getAccountId()))
-        .isEqualByComparingTo("11300");
+        .isEqualByComparingTo("11260");
   }
 
   private void newAccounts() {
@@ -251,13 +251,21 @@ class SuspendPendingTransferIntegrationTest extends AbstractRoleIntegrationTest 
         "insert into products (product_code, product_name, interest_rate, min_subscription_amount, contract_period_months)"
             + " values (?, '정지 계좌 만기 검증용', 0.0300, 1000, 12)",
         code);
-    return jdbcTemplate.queryForObject(
-        "insert into product_contracts (customer_id, product_code, account_id, subscription_amount,"
-            + " subscribed_at, maturity_at, status) values (?, ?, ?, 10000, now() - interval '1 year',"
-            + " now(), 'ACTIVE') returning contract_id",
-        Long.class,
-        customerId,
-        code,
-        account.getAccountId());
+    Long contractId =
+        jdbcTemplate.queryForObject(
+            "insert into product_contracts (customer_id, product_code, account_id, subscription_amount,"
+                + " subscribed_at, maturity_at, status) values (?, ?, ?, 10000, now() - interval '1 year',"
+                + " now(), 'ACTIVE') returning contract_id",
+            Long.class,
+            customerId,
+            code,
+            account.getAccountId());
+    // 가입 출금 거래가 없는 계약은 지급을 보류한다.
+    jdbcTemplate.update(
+        "insert into transactions (transaction_type, from_account_id, amount, idempotency_key, status)"
+            + " values ('SUBSCRIPTION', ?, 10000, ?, 'COMPLETED')",
+        account.getAccountId(),
+        "SUBSCRIBE-" + contractId);
+    return contractId;
   }
 }

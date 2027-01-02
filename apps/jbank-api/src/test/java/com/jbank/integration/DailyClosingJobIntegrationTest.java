@@ -81,16 +81,18 @@ class DailyClosingJobIntegrationTest extends AbstractAccountingIntegrationTest {
         .isEqualTo(
             Map.of(
                 "CASH", "0/0/900000",
-                "DEMAND_DEPOSIT", "0/359000/909000",
+                "DEMAND_DEPOSIT", "0/357620/907620",
                 "TRANSFER_CLEARING", "50000/0/0",
                 "TIME_DEPOSIT", "300000/0/0",
+                "WITHHOLDING_TAX", "0/1380/1380",
                 "INTEREST_EXPENSE", "9000/0/9000"));
     // 거래가 없는 날도 마감하고 잔액은 그대로다.
     assertThat(closingOf(D2))
         .isEqualTo(
             Map.of(
                 "CASH", "0/0/900000",
-                "DEMAND_DEPOSIT", "0/0/909000",
+                "DEMAND_DEPOSIT", "0/0/907620",
+                "WITHHOLDING_TAX", "0/0/1380",
                 "INTEREST_EXPENSE", "0/0/9000"));
   }
 

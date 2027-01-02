@@ -6,6 +6,8 @@ public enum ClosingMismatchReason {
   MISSING_CUSTOMER_ENTRY,
   /** 금액·시각·계정·차대변 중 하나가 고객 원장과 맞지 않는다. */
   DIFFERENT_BANK_ENTRY,
+  /** 예수금 줄이 지급 기록의 세금과 맞지 않는다. 줄이 없거나, 있으면 안 되는 거래에 붙은 경우를 포함한다. */
+  DIFFERENT_WITHHOLDING_TAX,
   DUPLICATE_CUSTOMER_ENTRY,
   TRANSFER_HAS_BANK_ENTRY,
   TRANSFER_WITHOUT_DEBIT,

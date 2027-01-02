@@ -10,9 +10,11 @@ public enum GlAccount {
   TRANSFER_CLEARING(EntryType.CREDIT),
   /** 가입 중인 상품의 원금. */
   TIME_DEPOSIT(EntryType.CREDIT),
-  /** 고객에게 지급한 이자. */
+  /** 고객의 이자에서 떼어 세무서에 낼 때까지 맡아 둔 세금. 소득세와 지방소득세의 구분은 지급 기록에 있다. */
+  WITHHOLDING_TAX(EntryType.CREDIT),
+  /** 고객에게 지급한 이자. 세금을 떼기 전의 금액이다. */
   INTEREST_EXPENSE(EntryType.DEBIT),
-  /** 만기가 지났지만 지급하지 않은 원금. 기초잔액에만 있다. */
+  /** 예전 만기 배치가 이자만 주고 끝낸 계약의 원금. 기초잔액에서 시작해 고객이 받아 갈 때 준다. */
   UNPAID_PRINCIPAL(EntryType.CREDIT),
   /** 회계를 적용하기 전까지의 손익. 기초잔액에만 있다. */
   RETAINED_EARNINGS(EntryType.CREDIT),

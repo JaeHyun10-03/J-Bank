@@ -40,6 +40,7 @@ class AdminAccountingIntegrationTest extends AbstractAdminIntegrationTest {
           "DEMAND_DEPOSIT",
           "TRANSFER_CLEARING",
           "TIME_DEPOSIT",
+          "WITHHOLDING_TAX",
           "INTEREST_EXPENSE",
           "UNPAID_PRINCIPAL",
           "RETAINED_EARNINGS",
@@ -159,7 +160,7 @@ class AdminAccountingIntegrationTest extends AbstractAdminIntegrationTest {
     JsonNode opening = second.path("content").path(0);
     assertThat(opening.path("periodStart").isNull()).isTrue();
     String path = CLOSINGS + "/" + opening.path("closingId").asText();
-    assertThat(ok(viewer, get(path)).path("balances")).hasSize(8);
+    assertThat(ok(viewer, get(path)).path("balances")).hasSize(ACCOUNTS.size());
     assertThat(ok(viewer, get(path + "/accounts/CASH/entries")).path("content")).isEmpty();
   }
 

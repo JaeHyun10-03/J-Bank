@@ -56,14 +56,6 @@ public class ProductContract {
 
   protected ProductContract() {}
 
-  public void markMatured() {
-    if (status != ContractStatus.ACTIVE) {
-      throw new IllegalStateException(
-          "허용되지 않는 계약 상태 전이: " + status + " -> " + ContractStatus.MATURED);
-    }
-    this.status = ContractStatus.MATURED;
-  }
-
   /** 가입 중인 계약을 만든다. 상품의 지금 조건을 계약에 고정한다. */
   public ProductContract(
       Long customerId,

@@ -51,7 +51,8 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
             "WITHDRAWAL DEBIT -> CASH CREDIT 30000.00",
             "SUBSCRIPTION DEBIT -> TIME_DEPOSIT CREDIT 500000.00",
             "MATURITY_PRINCIPAL CREDIT -> TIME_DEPOSIT DEBIT 500000.00",
-            "INTEREST CREDIT -> INTEREST_EXPENSE DEBIT 15000.00");
+            "INTEREST CREDIT -> INTEREST_EXPENSE DEBIT 15000.00",
+            "INTEREST CREDIT -> WITHHOLDING_TAX CREDIT 2310.00");
   }
 
   @Test
@@ -196,7 +197,7 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
             + " || gl.entry_type || ' ' || gl.amount"
             + " from ledger_entries le join transactions t using (transaction_id)"
             + " join gl_entries gl using (transaction_id)"
-            + " where le.account_id = ? order by le.entry_id",
+            + " where le.account_id = ? order by le.entry_id, gl.gl_entry_id",
         String.class,
         account.getAccountId());
   }

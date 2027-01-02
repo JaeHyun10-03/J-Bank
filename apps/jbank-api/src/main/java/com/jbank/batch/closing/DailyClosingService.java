@@ -71,8 +71,11 @@ public class DailyClosingService {
     long closingId = repository.save(result, start, end);
     // 막힌 날의 금액도 남긴다. 확정한 값이 아니지만 무엇이 얼마나 다른지 봐야 원인을 찾는다.
     Map<GlAccount, BigDecimal> openingBalances = repository.findBalances(last.closingId());
+    // 앞 마감 뒤에 생긴 계정은 앞 마감에 없다. 0원에서 시작한다.
     totals.forEach(
-        (account, total) -> repository.saveBalance(closingId, openingBalances.get(account), total));
+        (account, total) ->
+            repository.saveBalance(
+                closingId, openingBalances.getOrDefault(account, BigDecimal.ZERO), total));
     if (result.blocked()) {
       repository.saveMismatches(closingId);
     } else {

@@ -31,8 +31,6 @@ jbank:
     # 어드민의 서버 로그 검색이 읽는 Loki(ADR 0014). 비우면 검색만 503이고 나머지는 그대로 동작한다.
     loki-url: ${JBANK_LOKI_URL:}
   batch:
-    interest:
-      rounding-mode: DOWN
     ctr:
       threshold-amount: 10000000
     fds:

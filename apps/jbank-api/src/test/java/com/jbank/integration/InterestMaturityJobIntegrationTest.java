@@ -131,7 +131,7 @@ class InterestMaturityJobIntegrationTest {
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
 
     Account updatedAccount = accountRepository.findById(account.getAccountId()).orElseThrow();
-    assertThat(updatedAccount.getCurrentBalanceCache()).isEqualByComparingTo("1032000");
+    assertThat(updatedAccount.getCurrentBalanceCache()).isEqualByComparingTo("1027080");
 
     ProductContract updatedContract =
         productContractRepository.findById(contract.getContractId()).orElseThrow();
@@ -142,7 +142,7 @@ class InterestMaturityJobIntegrationTest {
             transaction -> {
               assertThat(transaction.getTransactionType()).isEqualTo(TransactionType.INTEREST);
               assertThat(transaction.getStatus()).isEqualTo(TransactionStatus.COMPLETED);
-              assertThat(transaction.getAmount()).isEqualByComparingTo("32000");
+              assertThat(transaction.getAmount()).isEqualByComparingTo("27080");
             });
   }
 
@@ -223,7 +223,7 @@ class InterestMaturityJobIntegrationTest {
                 .findById(account.getAccountId())
                 .orElseThrow()
                 .getCurrentBalanceCache())
-        .isEqualByComparingTo(new BigDecimal("1032000").multiply(new BigDecimal("205")));
+        .isEqualByComparingTo(new BigDecimal("1027080").multiply(new BigDecimal("205")));
     assertThat(
             productContractRepository
                 .findByCustomerId(customerId, PageRequest.of(0, 300))
@@ -231,7 +231,7 @@ class InterestMaturityJobIntegrationTest {
         .hasSize(205)
         .allMatch(c -> c.getStatus() == ContractStatus.MATURED);
     assertThat(ledgerOf(account)).hasSize(410).doesNotHaveDuplicates();
-    assertBalance(account, "211560000");
+    assertBalance(account, "210551400");
   }
 
   @Test
@@ -251,7 +251,7 @@ class InterestMaturityJobIntegrationTest {
         new JobParametersBuilder().addString("runDate", "2024-01-02").toJobParameters();
     Mockito.doThrow(new IllegalStateException("계약 저장 장애"))
         .when(productContractRepository)
-        .save(ArgumentMatchers.any());
+        .finishIfActive(ArgumentMatchers.any(), ArgumentMatchers.any());
     // when
     JobExecution failed;
     try {
@@ -285,7 +285,7 @@ class InterestMaturityJobIntegrationTest {
                 .findById(account.getAccountId())
                 .orElseThrow()
                 .getCurrentBalanceCache())
-        .isEqualByComparingTo("1032000");
+        .isEqualByComparingTo("1027080");
     assertThat(
             jdbcTemplate.queryForObject(
                 "select count(*) from ledger_entries where account_id = ?",
@@ -305,8 +305,8 @@ class InterestMaturityJobIntegrationTest {
     assertThat(ledgerOf(account))
         .containsExactly(
             "MATURITY_PRINCIPAL:PRINCIPAL-" + contract.getContractId() + ":CREDIT:1000000.00",
-            "INTEREST:INTEREST-" + contract.getContractId() + ":CREDIT:32000.00");
-    assertBalance(account, "1032000");
+            "INTEREST:INTEREST-" + contract.getContractId() + ":CREDIT:27080.00");
+    assertBalance(account, "1027080");
   }
 
   @Test
@@ -353,7 +353,7 @@ class InterestMaturityJobIntegrationTest {
     assertThat(launch("2021-01-02")).isEqualTo(BatchStatus.COMPLETED);
     assertThat(launch("2021-01-03")).isEqualTo(BatchStatus.COMPLETED);
     assertThat(ledgerOf(account)).hasSize(2);
-    assertBalance(account, "1032000");
+    assertBalance(account, "1027080");
   }
 
   @Test
@@ -372,7 +372,7 @@ class InterestMaturityJobIntegrationTest {
     assertThat(ledgerOf(closed)).isEmpty();
     assertBalance(closed, "0");
     assertThat(statusOf(held)).isEqualTo(ContractStatus.ACTIVE);
-    assertBalance(normal, "1032000");
+    assertBalance(normal, "1027080");
     assertThat(statusOf(paid)).isEqualTo(ContractStatus.MATURED);
     String warning = "만기 지급 보류: 가입 계좌가 해지되어 운영자 확인이 필요합니다. contractId=" + held.getContractId();
     assertThat(output.getOut()).containsOnlyOnce(warning);
@@ -380,7 +380,7 @@ class InterestMaturityJobIntegrationTest {
     // 다음 실행에서도 잊지 않고 다시 알린다.
     launch("2020-01-03");
     assertThat(output.getOut().split(java.util.regex.Pattern.quote(warning), -1)).hasSize(3);
-    assertBalance(normal, "1032000");
+    assertBalance(normal, "1027080");
   }
 
   @ParameterizedTest
@@ -394,7 +394,7 @@ class InterestMaturityJobIntegrationTest {
 
     assertThat(launch(runDate)).isEqualTo(BatchStatus.COMPLETED);
 
-    assertBalance(account, "1032000");
+    assertBalance(account, "1027080");
     assertThat(statusOf(contract)).isEqualTo(ContractStatus.MATURED);
   }
 
@@ -406,7 +406,7 @@ class InterestMaturityJobIntegrationTest {
 
     assertThat(launch("2017-01-02")).isEqualTo(BatchStatus.COMPLETED);
 
-    assertBalance(account, "1032000");
+    assertBalance(account, "1027080");
   }
 
   @Test
@@ -422,7 +422,7 @@ class InterestMaturityJobIntegrationTest {
 
     assertThat(launch("2016-01-02")).isEqualTo(BatchStatus.COMPLETED);
 
-    assertBalance(account, "1005000");
+    assertBalance(account, "1004230");
   }
 
   private void changeProduct(String productCode, String rate, int months) {
@@ -464,7 +464,7 @@ class InterestMaturityJobIntegrationTest {
 
     assertThat(paid).extracting(this::statusOf).containsOnly(ContractStatus.MATURED);
     assertThat(notYet).extracting(this::statusOf).containsOnly(ContractStatus.ACTIVE);
-    assertBalance(account, "3096000");
+    assertBalance(account, "3081240");
   }
 
   private ProductContract saveContractMaturingAt(
@@ -544,15 +544,24 @@ class InterestMaturityJobIntegrationTest {
       Long accountId,
       BigDecimal subscriptionAmount,
       OffsetDateTime maturityAt) {
-    return productContractRepository.saveAndFlush(
-        new ProductContract(
-            customerId,
-            productRepository.findById(productCode).orElseThrow(),
-            accountId,
-            subscriptionAmount,
-            maturityAt.minusMonths(12),
-            maturityAt,
-            null));
+    ProductContract contract =
+        productContractRepository.saveAndFlush(
+            new ProductContract(
+                customerId,
+                productRepository.findById(productCode).orElseThrow(),
+                accountId,
+                subscriptionAmount,
+                maturityAt.minusMonths(12),
+                maturityAt,
+                null));
+    // 가입 출금 거래가 없는 계약은 지급을 보류한다. 잔액은 보지 않으므로 거래만 남긴다.
+    jdbcTemplate.update(
+        "insert into transactions (transaction_type, from_account_id, amount, idempotency_key, status)"
+            + " values ('SUBSCRIPTION', ?, ?, ?, 'COMPLETED')",
+        accountId,
+        subscriptionAmount,
+        "SUBSCRIBE-" + contract.getContractId());
+    return contract;
   }
 
   private Long saveCustomer() {
