@@ -1,4 +1,5 @@
 import { execFileSync, execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { Page, expect } from "@playwright/test";
 import Redis from "ioredis";
 
@@ -225,5 +226,66 @@ export function runBatch(jobName: string, ...parameters: string[]) {
       env: { COMPOSE_FILE: "docker-compose.yml", ...process.env },
       stdio: "pipe",
     },
+  );
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 어제의 KST 날짜. 오늘은 아직 마감할 수 없어 마감 시험은 어제를 마감한다. */
+export const YESTERDAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(
+  new Date(Date.now() - DAY_MS),
+);
+
+/**
+ * 마감을 모두 지우고 기초잔액을 어제 23:50으로 옮긴다. 되풀이해도 늘 어제를 처음부터 마감할 수 있다. 잔액은 지금의
+ * 기초잔액에서 두 시각 사이의 기록만큼 더하거나 빼서 구하므로, 그 사이에 회계 기록이 없던 때의 거래가 있으면 맞지 않는다.
+ * 그런 DB에서는 새 DB로 시작한다.
+ */
+export function restartBooksYesterday() {
+  const cutoff = `timestamptz '${YESTERDAY} 23:50:00+09'`;
+  queryLocalDb(`
+    SET client_min_messages = warning;
+    CREATE TEMP TABLE new_opening AS
+    SELECT b.account_code, b.closing_balance + coalesce((
+        SELECT sum(CASE WHEN (e.entry_type = 'DEBIT') = (b.account_code IN ('CASH', 'INTEREST_EXPENSE'))
+                   THEN e.amount ELSE -e.amount END
+                 * CASE WHEN e.occurred_at >= c.period_end THEN 1 ELSE -1 END)
+        FROM accounting_entries e
+        WHERE e.account_code = b.account_code
+          AND e.occurred_at >= least(c.period_end, ${cutoff})
+          AND e.occurred_at < greatest(c.period_end, ${cutoff})), 0) AS balance
+    FROM daily_closing_balances b JOIN daily_closings c USING (closing_id)
+    WHERE c.closing_type = 'OPENING';
+    TRUNCATE daily_closings CASCADE;
+    WITH opening AS (
+      INSERT INTO daily_closings (closing_type, closing_date, status, period_end, snapshot, finished_at)
+      VALUES ('OPENING', '${YESTERDAY}', 'CLOSED', ${cutoff}, pg_current_snapshot(), now())
+      RETURNING closing_id)
+    INSERT INTO daily_closing_balances
+      (closing_id, account_code, opening_balance, debit_total, credit_total, closing_balance)
+    SELECT closing_id, account_code, 0, 0, 0, balance FROM opening, new_opening;
+  `);
+}
+
+/** 고객 계좌의 거래를 어제 23:55에 한 것으로 옮기고, 오래된 순서로 거래번호를 돌려준다. */
+export function moveTransactionsToYesterday(accountId: string): string[] {
+  const at = `timestamptz '${YESTERDAY} 23:55:00+09'`;
+  const mine = `(SELECT transaction_id FROM ledger_entries WHERE account_id = ${accountId})`;
+  queryLocalDb(`
+    UPDATE transactions SET processed_at = ${at} WHERE transaction_id IN ${mine};
+    UPDATE gl_entries SET occurred_at = ${at} WHERE transaction_id IN ${mine};
+    UPDATE ledger_entries SET occurred_at = ${at} WHERE account_id = ${accountId};
+  `);
+  return queryLocalDb(
+    `SELECT transaction_id FROM ledger_entries WHERE account_id = ${accountId} ORDER BY entry_id`,
+  ).split("\n");
+}
+
+/** 운영자가 손으로 돌리는 복구 SQL을 문서에 적힌 그대로 실행한다. */
+export function runAccountingRepair() {
+  execFileSync(
+    "docker",
+    ["exec", "-i", "compose-postgres-1", "psql", "-v", "ON_ERROR_STOP=1", "-U", "jbank", "-d", DB_NAME],
+    { input: readFileSync("../../docs/runbook/accounting-repair.sql"), stdio: ["pipe", "pipe", "pipe"] },
   );
 }
