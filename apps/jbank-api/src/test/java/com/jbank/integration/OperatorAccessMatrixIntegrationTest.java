@@ -65,6 +65,10 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
               Map.entry("POST /api/v1/admin/server-logs/search", "VPA"),
               Map.entry("GET /api/v1/admin/ctr-reports", READ),
               Map.entry("GET /api/v1/admin/batch/executions", READ),
+              Map.entry("GET /api/v1/admin/daily-closings", READ),
+              Map.entry("GET /api/v1/admin/daily-closings/{closingId}", READ),
+              Map.entry(
+                  "GET /api/v1/admin/daily-closings/{closingId}/accounts/{account}/entries", READ),
               Map.entry("GET /api/v1/admin/reconciliations", READ),
               Map.entry("GET /api/v1/admin/reconciliations/{reconciliationId}", READ),
               Map.entry("GET /api/v1/admin/suspicious-transactions", READ),
@@ -209,7 +213,7 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
 
   private static MockHttpServletRequestBuilder request(String route) {
     String[] parts = route.split(" ");
-    String path = parts[1].replaceAll("\\{[^}]+}", "0");
+    String path = parts[1].replace("{account}", "CASH").replaceAll("\\{[^}]+}", "0");
     return MockMvcRequestBuilders.request(HttpMethod.valueOf(parts[0]), path)
         .contentType(MediaType.APPLICATION_JSON)
         .content("{}");
@@ -242,12 +246,22 @@ class OperatorAccessMatrixIntegrationTest extends AbstractAdminIntegrationTest {
             transactionId,
             idle);
     return Map.of(
-        "{accountId}", idle.toString(),
-        "{releaseRequestId}", requestId.toString(),
-        "{suspiciousTransactionId}", suspiciousId.toString(),
-        "{operatorId}", operatorId.toString(),
-        "{customerId}", "0",
-        "{reconciliationId}", "0");
+        "{accountId}",
+        idle.toString(),
+        "{releaseRequestId}",
+        requestId.toString(),
+        "{suspiciousTransactionId}",
+        suspiciousId.toString(),
+        "{operatorId}",
+        operatorId.toString(),
+        "{customerId}",
+        "0",
+        "{closingId}",
+        "0",
+        "{account}",
+        "CASH",
+        "{reconciliationId}",
+        "0");
   }
 
   private Long suspendedAccount() {

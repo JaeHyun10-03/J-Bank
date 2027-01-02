@@ -197,7 +197,8 @@ class DemoOperatorIntegrationTest extends AbstractAdminIntegrationTest {
         "pendingReleaseRequests",
         "suspendedAccounts",
         "failedBatchJobs",
-        "reconciliation");
+        "reconciliation",
+        "dailyClosing");
 
     String everything =
         List.of(customers, customer, account, transactions, releases, suspicious, audits, summary)

@@ -42,6 +42,9 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
           "suspicious_transactions", 5_000L,
           "ctr_report_queue", 10_000L);
 
+  private static final Map<String, Long> LEDGER_LIMITS =
+      Map.of("transactions", 10_000L, "ledger_entries", 100_000L, "gl_entries", 100_000L);
+
   /** 부모가 정한 spring.datasource.url보다 나중에 적용되는 커넥션 풀 설정으로 접속 주소만 바꾼다. */
   @DynamicPropertySource
   static void useSeparateDatabase(DynamicPropertyRegistry registry) {
@@ -105,13 +108,87 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
     requests.put("해제 요청", get("/api/v1/admin/release-requests").param("status", "PENDING"));
     requests.put("요약", get("/api/v1/admin/summary"));
 
+    assertWithinLimits(operator, requests, LIMITS);
+  }
+
+  /** 원장 100만 줄에서 가운데 날과 마지막 날의 계정별 내역. */
+  @Test
+  void 일계표의_계정_내역은_원장_전체를_읽지_않는다() throws Exception {
+    Account account = saveAccount(saveCustomer(KycGrade.GENERAL).getCustomerId(), "0");
+    fillLedger(account.getAccountId());
+    Session operator = operator(OperatorRole.VIEWER);
+    Map<String, MockHttpServletRequestBuilder> requests = new LinkedHashMap<>();
+    for (String day : List.of("2026-06-20", "2026-08-08")) {
+      String closing =
+          "/api/v1/admin/daily-closings/"
+              + jdbcTemplate.queryForObject(
+                  "select closing_id from daily_closings where closing_type = 'DAILY' and closing_date = ?::date",
+                  Long.class,
+                  day);
+      requests.put("일계표 " + day, get(closing));
+      for (String code : List.of("CASH", "DEMAND_DEPOSIT", "TRANSFER_CLEARING")) {
+        String path = closing + "/accounts/" + code + "/entries";
+        requests.put(code + " " + day, get(path));
+        requests.put(
+            code + " 이어 받기 " + day,
+            get(path)
+                .param(
+                    "cursor",
+                    new Cursor(OffsetDateTime.parse(day + "T12:00:00+09:00"), 1L).encode()));
+      }
+    }
+    requests.put("마감 목록", get("/api/v1/admin/daily-closings"));
+
+    assertWithinLimits(operator, requests, LEDGER_LIMITS);
+    assertThat(ok(operator, requests.get("CASH 2026-06-20")).path("content")).hasSize(20);
+  }
+
+  /** 1초에 여러 줄씩 100일 동안 입금만 쌓인 장부. 하루 1만 줄이다. */
+  private void fillLedger(Long accountId) {
+    psql(
+        DATABASE,
+        """
+        -- 외래 키를 100만 번 확인하지 않는다.
+        set session_replication_role = replica;
+        create temp table rows as
+        select 10000000 + n as id,
+            timestamptz '2026-05-01T00:00:00+09:00' + (n - 1) * interval '8.64 seconds' as at
+        from generate_series(1, 1000000) n;
+        insert into transactions (transaction_id, transaction_type, to_account_id, amount, idempotency_key,
+            status, processed_at, created_at)
+        select id, 'DEPOSIT', %1$d, 1, 'L' || id, 'COMPLETED', at, at from rows;
+        insert into ledger_entries (account_id, transaction_id, entry_type, amount, balance_after_snapshot,
+            occurred_at, created_at)
+        select %1$d, id, 'CREDIT', 1, 0, at, at from rows order by id;
+        insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)
+        select id, 'CASH', 'DEBIT', 1, at from rows order by id;
+        insert into daily_closings (closing_type, closing_date, status, period_start, period_end, snapshot, finished_at)
+        select 'DAILY', day, 'CLOSED', day::timestamp at time zone 'Asia/Seoul',
+            (day + 1)::timestamp at time zone 'Asia/Seoul', '9000000000:9000000000:', now()
+        from (values (date '2026-06-20'), (date '2026-08-08')) v(day);
+        -- 늦게 들어온 기록은 앞날의 것이다.
+        insert into daily_closing_late_entries
+        select c.closing_id, 'CUSTOMER', le.entry_id, le.transaction_id, le.occurred_at
+        from daily_closings c, (select * from ledger_entries order by entry_id limit 30) le
+        where c.closing_date = date '2026-08-08';
+        set session_replication_role = origin;
+        vacuum analyze;
+        """
+            .formatted(accountId));
+  }
+
+  private void assertWithinLimits(
+      Session operator,
+      Map<String, MockHttpServletRequestBuilder> requests,
+      Map<String, Long> limits)
+      throws Exception {
     List<String> exceeded = new ArrayList<>();
     for (var request : requests.entrySet()) {
       int start = logs().length();
       assertThat(outcome(operator, request.getValue())).as(request.getKey()).isEqualTo("200");
       for (JsonNode plan : plansAfter(start)) {
         for (Scan scan : scans(plan.path("Plan"))) {
-          Long limit = LIMITS.get(scan.table());
+          Long limit = limits.get(scan.table());
           if (limit == null) {
             continue;
           }

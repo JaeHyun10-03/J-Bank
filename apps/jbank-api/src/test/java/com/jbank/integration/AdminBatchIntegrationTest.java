@@ -50,10 +50,10 @@ class AdminBatchIntegrationTest extends AbstractAdminIntegrationTest {
   }
 
   @Test
-  void 실행한_적이_없어도_네_잡이_모두_나온다() throws Exception {
+  void 실행한_적이_없어도_다섯_잡이_모두_나온다() throws Exception {
     JsonNode jobs = ok(viewer, get(JOBS));
 
-    assertThat(jobs).hasSize(4);
+    assertThat(jobs).hasSize(5);
     for (JsonNode job : jobs) {
       assertThat(job.path("lastExecution").isNull()).isTrue();
       assertThat(job.path("lastSuccessRunDate").isNull()).isTrue();
@@ -199,6 +199,8 @@ class AdminBatchIntegrationTest extends AbstractAdminIntegrationTest {
         .isEqualTo(account.getAccountId().toString());
     assertThat(detail.at("/mismatches/0/cachedBalance").asText()).isEqualTo("70.00");
     assertThat(detail.at("/mismatches/0/ledgerBalance").asText()).isEqualTo("0.00");
+    assertThat(detail.at("/generalLedger/balanced").asBoolean()).isTrue();
+    assertThat(detail.at("/generalLedger/pendingLateEntryCount").asInt()).isZero();
   }
 
   @Test
@@ -216,6 +218,29 @@ class AdminBatchIntegrationTest extends AbstractAdminIntegrationTest {
           .as(values)
           .isEqualTo("PROBLEM");
     }
+  }
+
+  @Test
+  void 은행_쪽_검사의_문제도_알리고_검사하지_않던_때의_결과는_비워_준다() throws Exception {
+    String insert =
+        "insert into reconciliation_runs (finished_at, checked_accounts, mismatched_accounts,"
+            + " transfer_debit_total, transfer_credit_total, stale_credit_count,"
+            + " unapplied_credit_total, transfer_balanced, gl_debit_total, gl_credit_total,"
+            + " time_deposit_balance, active_contract_total, closed_deposit_balance,"
+            + " closed_ledger_total, pending_late_entry_count)"
+            + " values (now(), 1, 0, 0, 0, 0, 0, true, ";
+    for (String values :
+        List.of("5, 4, 1, 1, 2, 2, 0", "5, 5, 1, 0, 2, 2, 0", "5, 5, 1, 1, 2, 3, 0")) {
+      jdbcTemplate.execute(insert + values + ")");
+      assertThat(ok(viewer, get(SUMMARY)).path("reconciliation").asText())
+          .as(values)
+          .isEqualTo("PROBLEM");
+    }
+
+    jdbcTemplate.execute(insert + "null, null, null, null, null, null, null)");
+    assertThat(ok(viewer, get(SUMMARY)).path("reconciliation").asText()).isEqualTo("OK");
+    String id = ok(viewer, get(RECONCILIATIONS)).at("/content/0/reconciliationId").asText();
+    assertThat(ok(viewer, get(RECONCILIATIONS + "/" + id)).path("generalLedger").isNull()).isTrue();
   }
 
   @Test
