@@ -1,14 +1,14 @@
 {
   "passed": true,
-  "snapshot": "063bc04216eeae35f5ae495aac5a2d216c48feaad5911ed5b7530e5c0c63b0e4",
+  "snapshot": "d52e3aa85ae6335f29a62079075f71205df527ac73fc4207a205f1183361de23",
   "unchanged_during_checks": true,
-  "started_at": "2027-01-02T09:07:07.577780+00:00",
-  "finished_at": "2027-01-02T09:15:35.170097+00:00",
+  "started_at": "2027-01-02T10:17:32.531931+00:00",
+  "finished_at": "2027-01-02T10:27:39.409006+00:00",
   "python": "3.13.18",
-  "archive": "verify-002/checks.json",
+  "archive": "verify-005/checks.json",
   "skipped_checks": [],
   "git": {
-    "head": "549fbce3d681f91d3d5a9054615b4d9997eeb449",
+    "head": "77379df8ff41f142e4732f37b3a8c2a6d48ae062",
     "dirty": false
   },
   "results": [
@@ -22,9 +22,9 @@
         ".claude/tests"
       ],
       "exit_code": 0,
-      "log": "verify-002/check-1.log",
-      "log_hash": "7a331a8633557770c208a47c80c5ffc9ce1c7645425e1d89d6d900c58276671e",
-      "duration_seconds": 32.255
+      "log": "verify-005/check-1.log",
+      "log_hash": "4ed0c09bbd3d6c46b47fbe52a667bb2285a9527e23b8b4f9a4613976d1106dad",
+      "duration_seconds": 39.364
     },
     {
       "argv": [
@@ -35,9 +35,9 @@
         "lint"
       ],
       "exit_code": 0,
-      "log": "verify-002/check-2.log",
+      "log": "verify-005/check-2.log",
       "log_hash": "bc7274e8a425bb81729612400bcdaf10b0c5525018ecfdcb9ca46c7ed95b37a7",
-      "duration_seconds": 2.679
+      "duration_seconds": 2.93
     },
     {
       "argv": [
@@ -47,9 +47,9 @@
         "--noEmit"
       ],
       "exit_code": 0,
-      "log": "verify-002/check-3.log",
+      "log": "verify-005/check-3.log",
       "log_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "duration_seconds": 2.985
+      "duration_seconds": 3.592
     },
     {
       "argv": [
@@ -61,9 +61,9 @@
         "--ci"
       ],
       "exit_code": 0,
-      "log": "verify-002/check-4.log",
-      "log_hash": "f0a89d51daf78f90fcd71c4e1d248627131743a64494ced1703ce5123a794e7e",
-      "duration_seconds": 15.69
+      "log": "verify-005/check-4.log",
+      "log_hash": "4860dc93f372db827b40dd93a507dc5e90d7174a3594ce45e79b053d77a8ac7c",
+      "duration_seconds": 18.368
     },
     {
       "argv": [
@@ -74,9 +74,9 @@
         "spotlessCheck"
       ],
       "exit_code": 0,
-      "log": "verify-002/check-5.log",
-      "log_hash": "429075a82a89200c2478f5c2839afa27b1c8235e4afdf5c3380878ad35c68030",
-      "duration_seconds": 419.357
+      "log": "verify-005/check-5.log",
+      "log_hash": "a0bb2fb39c9045117573ee47eda0a8edce6e227655721b57f3ef2a3a04342682",
+      "duration_seconds": 501.077
     },
     {
       "argv": [
@@ -87,9 +87,9 @@
         "build"
       ],
       "exit_code": 0,
-      "log": "verify-002/check-6.log",
-      "log_hash": "3184088b17ff83b2f9d6c308f413bc7afa640010d3c27e07f42e595732d5e484",
-      "duration_seconds": 34.344
+      "log": "verify-005/check-6.log",
+      "log_hash": "d1bb26cd38702a7b68382aeb119afdc75f521f59fca716e04ade6dfc162afb12",
+      "duration_seconds": 41.213
     }
   ]
 }

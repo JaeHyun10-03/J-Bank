@@ -8,6 +8,7 @@ e78236173d7ed0e2c6e296120c59c72e0d145dbe
 A	apps/frontend/__tests__/admin-accounting.test.tsx
 M	apps/frontend/__tests__/admin-logs.test.tsx
 M	apps/frontend/__tests__/admin-shell.test.tsx
+M	apps/frontend/__tests__/admin-work.test.tsx
 M	apps/frontend/__tests__/history.test.tsx
 A	apps/frontend/app/admin/(console)/accounting/[closingId]/accounts/[account]/page.tsx
 A	apps/frontend/app/admin/(console)/accounting/[closingId]/page.tsx
@@ -103,12 +104,13 @@ M	infra/compose/run-batch.sh
 M	infra/compose/tests/boot-test.sh
 
 # 작업 시작 HEAD부터 현재 파일까지의 통계
- apps/frontend/__tests__/admin-accounting.test.tsx  | 316 ++++++++++++++++
+ apps/frontend/__tests__/admin-accounting.test.tsx  | 322 +++++++++++++++
  apps/frontend/__tests__/admin-logs.test.tsx        |   2 +-
  apps/frontend/__tests__/admin-shell.test.tsx       |   8 +-
+ apps/frontend/__tests__/admin-work.test.tsx        |  10 +
  apps/frontend/__tests__/history.test.tsx           |  14 +
- .../[closingId]/accounts/[account]/page.tsx        |  86 +++++
- .../(console)/accounting/[closingId]/page.tsx      | 198 ++++++++++
+ .../[closingId]/accounts/[account]/page.tsx        |  86 ++++
+ .../(console)/accounting/[closingId]/page.tsx      | 203 ++++++++++
  .../app/admin/(console)/accounting/page.tsx        |  50 +++
  .../reconciliations/[reconciliationId]/page.tsx    |  69 ++++
  apps/frontend/app/admin/(console)/page.tsx         |  15 +-
@@ -116,10 +118,10 @@ M	infra/compose/tests/boot-test.sh
  apps/frontend/components/admin/closing.tsx         |  19 +
  apps/frontend/components/admin/parts.tsx           |   2 +
  apps/frontend/components/transaction-history.tsx   |   1 +
- apps/frontend/e2e/admin-accounting.spec.ts         | 147 ++++++++
- apps/frontend/e2e/helpers.ts                       |  62 ++++
+ apps/frontend/e2e/admin-accounting.spec.ts         | 147 +++++++
+ apps/frontend/e2e/helpers.ts                       |  62 +++
  apps/frontend/lib/admin/labels.ts                  |  38 ++
- apps/frontend/types/api.ts                         | 301 ++++++++++++++-
+ apps/frontend/types/api.ts                         | 301 +++++++++++++-
  .../controller/AdminAccountingController.java      |  69 ++++
  .../com/jbank/admin/dto/AdminAccountingEntry.java  |  17 +
  .../com/jbank/admin/dto/AdminDailyClosing.java     |  30 ++
@@ -129,7 +131,7 @@ M	infra/compose/tests/boot-test.sh
  .../java/com/jbank/admin/dto/AdminSummary.java     |   3 +-
  .../java/com/jbank/admin/dto/BatchJobName.java     |   1 +
  .../com/jbank/admin/dto/DailyClosingState.java     |  11 +
- .../repository/AdminAccountingRepository.java      | 200 ++++++++++
+ .../repository/AdminAccountingRepository.java      | 229 +++++++++++
  .../admin/service/AdminAccountingService.java      |  87 +++++
  .../jbank/admin/service/AdminSummaryService.java   |   8 +-
  .../jbank/auth/config/OperatorSecurityConfig.java  |   3 +
@@ -137,11 +139,11 @@ M	infra/compose/tests/boot-test.sh
  .../com/jbank/batch/closing/AccountTotals.java     |  33 ++
  .../com/jbank/batch/closing/ClosingResult.java     |  17 +
  .../jbank/batch/closing/DailyClosingJobConfig.java |  49 +++
- .../batch/closing/DailyClosingRepository.java      | 373 +++++++++++++++++++
+ .../batch/closing/DailyClosingRepository.java      | 393 +++++++++++++++++++
  .../jbank/batch/closing/DailyClosingService.java   |  95 +++++
  .../jbank/batch/closing/DailyClosingTasklet.java   |  61 +++
  .../MaturedContractInterestItemWriter.java         |  16 +-
- .../GeneralLedgerCheckRepository.java              |  63 ++++
+ .../GeneralLedgerCheckRepository.java              |  63 +++
  .../LedgerReconciliationJobConfig.java             |   2 +
  .../LedgerReconciliationTasklet.java               |  29 +-
  .../jbank/ledger/domain/ClosingBlockReason.java    |  11 +
@@ -149,7 +151,7 @@ M	infra/compose/tests/boot-test.sh
  .../java/com/jbank/ledger/domain/GlAccount.java    |  32 ++
  .../main/java/com/jbank/ledger/domain/GlEntry.java |  68 ++++
  .../domain/LedgerEntryImmutabilityGuard.java       |   6 +-
- .../jbank/ledger/repository/GlEntryRepository.java |  43 +++
+ .../jbank/ledger/repository/GlEntryRepository.java |  43 ++
  .../com/jbank/ledger/service/LedgerPosting.java    |  37 ++
  .../com/jbank/product/service/ProductService.java  |   2 +-
  .../reconciliation/domain/GeneralLedgerCheck.java  |  45 +++
@@ -159,30 +161,30 @@ M	infra/compose/tests/boot-test.sh
  .../com/jbank/transfer/service/DepositService.java |  19 +-
  .../service/TransactionHistoryService.java         |   5 +-
  .../jbank/transfer/service/WithdrawalService.java  |  41 +-
- .../db/migration/V32__create_general_ledger.sql    | 190 ++++++++++
+ .../db/migration/V32__create_general_ledger.sql    | 200 ++++++++++
  .../db/migration/V33__add_general_ledger_check.sql |  14 +
  .../batch/closing/DailyClosingServiceTest.java     |  54 +++
  .../LedgerReconciliationTaskletTest.java           |  26 +-
  .../jbank/concurrency/AbstractConcurrencyTest.java |   2 +
- .../AbstractAccountingIntegrationTest.java         | 302 +++++++++++++++
- .../AdminAccountingIntegrationTest.java            | 376 +++++++++++++++++++
+ .../AbstractAccountingIntegrationTest.java         | 302 ++++++++++++++
+ .../AdminAccountingIntegrationTest.java            | 376 ++++++++++++++++++
  .../integration/AdminBatchIntegrationTest.java     |  29 +-
- .../integration/AdminQueryPlanIntegrationTest.java |  79 +++-
+ .../integration/AdminQueryPlanIntegrationTest.java |  99 ++++-
  .../CtrDetectionJobIntegrationTest.java            | 109 ++++++
- .../DailyClosingJobIntegrationTest.java            | 413 +++++++++++++++++++++
- .../DailyClosingLateEntryIntegrationTest.java      | 211 +++++++++++
+ .../DailyClosingJobIntegrationTest.java            | 433 +++++++++++++++++++++
+ .../DailyClosingLateEntryIntegrationTest.java      | 220 +++++++++++
  .../integration/DemoOperatorIntegrationTest.java   |   3 +-
  .../integration/DepositServiceIntegrationTest.java |   2 +
  .../GeneralLedgerCheckIntegrationTest.java         | 174 +++++++++
  .../jbank/integration/GlEntryIntegrationTest.java  | 219 +++++++++++
- .../integration/GlMigrationIntegrationTest.java    | 275 ++++++++++++++
- .../jbank/integration/GlRepairIntegrationTest.java | 208 +++++++++++
+ .../integration/GlMigrationIntegrationTest.java    | 275 +++++++++++++
+ .../jbank/integration/GlRepairIntegrationTest.java | 291 ++++++++++++++
  .../LedgerReconciliationJobIntegrationTest.java    |  24 +-
  .../OperatorAccessMatrixIntegrationTest.java       |  28 +-
  .../integration/ProductServiceIntegrationTest.java |  23 +-
  .../TransactionHistoryServiceIntegrationTest.java  |  26 ++
  .../WithdrawalServiceIntegrationTest.java          |   2 +
- contracts/openapi/openapi.yaml                     | 387 +++++++++++++++++++
+ contracts/openapi/openapi.yaml                     | 387 ++++++++++++++++++
  ...225\255\353\252\205\354\204\270\354\204\234.md" |  21 +-
  docs/02_J-Bank_ERD.md                              |  41 +-
  "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |  19 +-
@@ -191,13 +193,13 @@ M	infra/compose/tests/boot-test.sh
  ...217\264\353\215\224\352\265\254\354\241\260.md" |   6 +-
  ...260\234\354\204\240\352\263\274\354\240\234.md" |  30 +-
  docs/adr/0021-double-entry-and-daily-closing.md    |  69 ++++
- ...231\200\354\235\274\353\247\210\352\260\220.md" |  42 +++
+ ...231\200\354\235\274\353\247\210\352\260\220.md" |  43 ++
  docs/devlog/README.md                              |   1 +
  docs/runbook/accounting-repair.sql                 |  61 +++
- docs/runbook/accounting.md                         | 128 +++++++
+ docs/runbook/accounting.md                         | 130 +++++++
  docs/runbook/admin.md                              |   4 +-
  infra/compose/host/boot.sh                         |   4 +-
  infra/compose/run-batch.sh                         |   2 +-
  infra/compose/tests/boot-test.sh                   |  15 +
- 96 files changed, 6460 insertions(+), 108 deletions(-)
+ 97 files changed, 6675 insertions(+), 108 deletions(-)
 
