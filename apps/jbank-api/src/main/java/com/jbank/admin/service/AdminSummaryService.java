@@ -17,16 +17,19 @@ public class AdminSummaryService {
   private final AccountReleaseRequestRepository releaseRequestRepository;
   private final AccountRepository accountRepository;
   private final AdminBatchService adminBatchService;
+  private final AdminAccountingService adminAccountingService;
 
   public AdminSummaryService(
       SuspiciousTransactionRepository suspiciousTransactionRepository,
       AccountReleaseRequestRepository releaseRequestRepository,
       AccountRepository accountRepository,
-      AdminBatchService adminBatchService) {
+      AdminBatchService adminBatchService,
+      AdminAccountingService adminAccountingService) {
     this.suspiciousTransactionRepository = suspiciousTransactionRepository;
     this.releaseRequestRepository = releaseRequestRepository;
     this.accountRepository = accountRepository;
     this.adminBatchService = adminBatchService;
+    this.adminAccountingService = adminAccountingService;
   }
 
   @Transactional(readOnly = true)
@@ -36,6 +39,7 @@ public class AdminSummaryService {
         releaseRequestRepository.countByStatus(ReleaseRequestStatus.PENDING),
         accountRepository.countSuspended(),
         adminBatchService.countFailedJobs(),
-        adminBatchService.lastReconciliationState());
+        adminBatchService.lastReconciliationState(),
+        adminAccountingService.state());
   }
 }

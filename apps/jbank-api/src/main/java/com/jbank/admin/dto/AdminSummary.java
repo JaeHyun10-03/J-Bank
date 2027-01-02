@@ -8,4 +8,5 @@ public record AdminSummary(
     long pendingReleaseRequests,
     long suspendedAccounts,
     @Schema(description = "마지막 실행이 실패하거나 중단된 배치 잡의 수") long failedBatchJobs,
-    @Schema(description = "마지막 원장 대사의 상태") ReconciliationState reconciliation) {}
+    @Schema(description = "마지막 원장 대사의 상태") ReconciliationState reconciliation,
+    @Schema(description = "일마감의 상태") DailyClosingState dailyClosing) {}

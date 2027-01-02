@@ -79,6 +79,9 @@ public class OperatorSecurityConfig {
                         ADMIN + "/batch/jobs",
                         ADMIN + "/ctr-reports",
                         ADMIN + "/batch/executions",
+                        ADMIN + "/daily-closings",
+                        ADMIN + "/daily-closings/{closingId}",
+                        ADMIN + "/daily-closings/{closingId}/accounts/{account}/entries",
                         ADMIN + "/reconciliations",
                         ADMIN + "/reconciliations/{reconciliationId}",
                         ADMIN + "/suspicious-transactions")

@@ -5,6 +5,7 @@ import java.util.Arrays;
 /** 운영에서 매일 도는 배치 잡. */
 public enum BatchJobName {
   INTEREST_MATURITY("interestMaturityJob"),
+  DAILY_CLOSING("dailyClosingJob"),
   LEDGER_RECONCILIATION("ledgerReconciliationJob"),
   CTR_DETECTION("ctrDetectionJob"),
   FDS_DETECTION("fdsDetectionJob");

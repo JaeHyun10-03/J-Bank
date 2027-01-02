@@ -1,5 +1,6 @@
 package com.jbank.batch;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -14,5 +15,10 @@ public final class BankDay {
   /** 기준일의 첫 순간(포함). 하루의 끝은 다음 날의 첫 순간(제외)으로 구한다. */
   public static OffsetDateTime startOf(LocalDate day) {
     return day.atStartOfDay(KST).toOffsetDateTime();
+  }
+
+  /** 그 순간이 속한 기준일. */
+  public static LocalDate of(Instant instant) {
+    return LocalDate.ofInstant(instant, KST);
   }
 }

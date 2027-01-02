@@ -26,6 +26,11 @@ CREATE INDEX idx_gl_entries_occurred_at ON gl_entries USING brin (occurred_at)
     WITH (autosummarize = on);
 CREATE INDEX idx_ledger_entries_occurred_at ON ledger_entries USING brin (occurred_at)
     WITH (autosummarize = on);
+-- 원장이 아예 없는 거래와 입금은 원장에서 찾을 수 없어 그 거래의 시각으로 찾는다.
+CREATE INDEX idx_transactions_processed_at ON transactions USING brin (processed_at)
+    WITH (autosummarize = on);
+CREATE INDEX idx_pending_credits_applied_at ON pending_credits USING brin (applied_at)
+    WITH (autosummarize = on);
 
 -- 하루의 마감. 기초잔액(OPENING)도 끝 시각을 가진 첫 마감이다.
 CREATE TABLE daily_closings (

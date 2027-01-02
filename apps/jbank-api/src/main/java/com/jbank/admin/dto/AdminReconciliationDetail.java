@@ -8,6 +8,8 @@ import java.util.List;
 
 public record AdminReconciliationDetail(
     AdminReconciliation result,
+    @Schema(description = "은행 쪽 기록과 마감의 검사. 이 검사가 없던 때의 결과이면 null")
+        AdminGeneralLedgerCheck generalLedger,
     @Schema(description = "어긋난 계좌. 계좌 번호 순으로 최대 100건") List<Mismatch> mismatches) {
 
   public record Mismatch(String accountId, BigDecimal cachedBalance, BigDecimal ledgerBalance) {
@@ -20,6 +22,8 @@ public record AdminReconciliationDetail(
 
   public static AdminReconciliationDetail from(ReconciliationRun run) {
     return new AdminReconciliationDetail(
-        AdminReconciliation.from(run), run.getMismatches().stream().map(Mismatch::from).toList());
+        AdminReconciliation.from(run),
+        AdminGeneralLedgerCheck.from(run.getGeneralLedger()),
+        run.getMismatches().stream().map(Mismatch::from).toList());
   }
 }
