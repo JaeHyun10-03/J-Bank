@@ -128,6 +128,13 @@ class ProductServiceIntegrationTest {
     assertThat(response.maturityAt()).isEqualTo(BankDay.plusMonths(response.subscribedAt(), 12));
     assertThat(productContractRepository.findByCustomerId(customerId, PageRequest.of(0, 20)))
         .hasSize(1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "select interest_rate || ' ' || contract_period_months || ' ' || early_termination_rule"
+                    + " from product_contracts where contract_id = ?",
+                String.class,
+                Long.valueOf(response.contractNumber())))
+        .isEqualTo("0.0320 12 V1");
   }
 
   @Test

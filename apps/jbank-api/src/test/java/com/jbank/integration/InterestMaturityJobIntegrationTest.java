@@ -398,6 +398,42 @@ class InterestMaturityJobIntegrationTest {
     assertThat(statusOf(contract)).isEqualTo(ContractStatus.MATURED);
   }
 
+  @Test
+  void 가입한_뒤_상품을_바꾸고_판매를_중지해도_만기_이자는_가입할_때의_조건이다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    saveMaturedContract("SAV-FIXED", "0.0320", account, "1000000", "2017-01-01");
+    changeProduct("SAV-FIXED", "0.0100", 6);
+
+    assertThat(launch("2017-01-02")).isEqualTo(BatchStatus.COMPLETED);
+
+    assertBalance(account, "1032000");
+  }
+
+  @Test
+  void 이전_버전이_조건_없이_넣은_계약은_지급할_때의_상품_조건을_쓴다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    ProductContract contract =
+        saveMaturedContract("SAV-LEGACY", "0.0320", account, "1000000", "2016-01-01");
+    jdbcTemplate.update(
+        "update product_contracts set interest_rate = null, contract_period_months = null,"
+            + " early_termination_rule = null where contract_id = ?",
+        contract.getContractId());
+    changeProduct("SAV-LEGACY", "0.0100", 6);
+
+    assertThat(launch("2016-01-02")).isEqualTo(BatchStatus.COMPLETED);
+
+    assertBalance(account, "1005000");
+  }
+
+  private void changeProduct(String productCode, String rate, int months) {
+    jdbcTemplate.update(
+        "update products set interest_rate = ?::numeric, contract_period_months = ?, status = 'DISCONTINUED'"
+            + " where product_code = ?",
+        rate,
+        months,
+        productCode);
+  }
+
   // JobExecution을 돌려주는 메서드는 Spring Batch 테스트 도구가 스스로 불러 버려, 상태만 돌려준다.
   // 운영 컨테이너의 시간대는 UTC다. 다음 날 아침에 만기되는 계약을 하루 먼저 지급하면 안 된다.
   @ParameterizedTest
