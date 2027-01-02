@@ -158,6 +158,84 @@ class GlRepairIntegrationTest extends AbstractAccountingIntegrationTest {
     assertThat(closings()).containsExactly(D0 + " CLOSED 0 0");
   }
 
+  /** 이자 거래는 지급 기록의 세전 이자와 세금으로 두 줄을 다시 만든다. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "delete from gl_entries where transaction_id = ? and account_code = 'WITHHOLDING_TAX'",
+        "delete from gl_entries where transaction_id = ? and account_code = 'INTEREST_EXPENSE'",
+        "delete from gl_entries where transaction_id = ?",
+        "update gl_entries set amount = 1 where transaction_id = ? and account_code = 'WITHHOLDING_TAX'",
+        "update gl_entries set amount = 1 where transaction_id = ? and account_code = 'INTEREST_EXPENSE'",
+        "update gl_entries set account_code = 'CASH' where transaction_id = ? and account_code = 'INTEREST_EXPENSE'",
+        "update gl_entries set entry_type = 'DEBIT' where transaction_id = ?",
+      })
+  void 이자의_두_줄을_지급_기록으로_다시_만든다(String damage) {
+    payMaturityOf("1000000");
+    String expected = glHash();
+    jdbc.update(damage, interestTransactionId());
+    assertThat(glHash()).isNotEqualTo(expected);
+    assertThatThrownBy(() -> closeUntil(D0)).isInstanceOf(IllegalStateException.class);
+
+    repair();
+    repair();
+
+    assertThat(glHash()).isEqualTo(expected);
+    closeUntil(D0);
+    assertThat(closingOf(D0)).containsEntry("WITHHOLDING_TAX", "0/4620/4620");
+  }
+
+  @Test
+  void 기록도_은행_쪽_줄도_없는_이자는_고객_입금액으로_이자비용_한_줄을_만든다() {
+    payMaturityOf("1000000");
+    jdbc.update("delete from contract_payouts");
+    jdbc.update("delete from gl_entries where transaction_id = ?", interestTransactionId());
+    assertThatThrownBy(() -> closeUntil(D0)).isInstanceOf(IllegalStateException.class);
+
+    repair();
+    closeUntil(D0);
+
+    assertThat(closingOf(D0))
+        .containsEntry("INTEREST_EXPENSE", "25380/0/25380")
+        .doesNotContainKey("WITHHOLDING_TAX");
+  }
+
+  @Test
+  void 지급_기록과_고객_원장이_다른_이자는_고치지_않는다() {
+    payMaturityOf("1000000");
+    jdbc.update("update contract_payouts set income_tax = 4190");
+    String before = glHash();
+    assertThatThrownBy(() -> closeUntil(D0)).isInstanceOf(IllegalStateException.class);
+
+    repair();
+
+    assertThat(glHash()).isEqualTo(before);
+    assertThatThrownBy(() -> closeUntil(D0)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void 있으면_안_되는_예수금_줄은_지우고_예수금으로_잘못_적힌_줄은_계정을_고친다() {
+    at(D0 + "T13:00:00+09:00", () -> deposit(a, "1000"));
+    Long extra = lastTransactionId();
+    at(D0 + "T14:00:00+09:00", () -> deposit(a, "2000"));
+    Long wrongAccount = lastTransactionId();
+    String expected = glHash();
+    jdbc.update(
+        "insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)"
+            + " select transaction_id, 'WITHHOLDING_TAX', 'CREDIT', 10, occurred_at from gl_entries"
+            + " where transaction_id = ?",
+        extra);
+    jdbc.update(
+        "update gl_entries set account_code = 'WITHHOLDING_TAX' where transaction_id = ?",
+        wrongAccount);
+    assertThatThrownBy(() -> closeUntil(D0)).isInstanceOf(IllegalStateException.class);
+
+    repair();
+
+    assertThat(glHash()).isEqualTo(expected);
+    closeUntil(D0);
+  }
+
   @Test
   void 적어_둔_100건을_넘는_거래도_모두_고친다() {
     at(
@@ -275,6 +353,17 @@ class GlRepairIntegrationTest extends AbstractAccountingIntegrationTest {
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  private void payMaturityOf(String amount) {
+    at(D0 + "T13:00:00+09:00", () -> deposit(a, amount));
+    at(D0 + "T14:00:00+09:00", () -> subscribe(a, amount));
+    at(D0 + "T15:00:00+09:00", this::payLastMaturity);
+  }
+
+  private Long interestTransactionId() {
+    return jdbc.queryForObject(
+        "select transaction_id from transactions where transaction_type = 'INTEREST'", Long.class);
   }
 
   private Long lastTransactionId() {

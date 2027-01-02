@@ -4,13 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jbank.account.domain.Account;
+import com.jbank.batch.interest.MaturedContractInterestItemProcessor;
+import com.jbank.batch.interest.MaturedContractInterestItemWriter;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.batch.item.Chunk;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -23,6 +27,8 @@ class DailyClosingLateEntryIntegrationTest extends AbstractAccountingIntegration
   private static final String D5 = "2026-11-07";
 
   @Autowired private PlatformTransactionManager transactionManager;
+  @Autowired private MaturedContractInterestItemProcessor maturityProcessor;
+  @Autowired private MaturedContractInterestItemWriter maturityWriter;
 
   private Account a;
   private Account b;
@@ -114,6 +120,24 @@ class DailyClosingLateEntryIntegrationTest extends AbstractAccountingIntegration
   }
 
   @Test
+  void 늦게_들어온_이자도_세금까지_다음_마감에_들어가고_같은_규칙으로_막는다() throws Exception {
+    at(D0 + "T13:00:00+09:00", () -> deposit(a, "1000000"));
+    at(D0 + "T14:00:00+09:00", () -> subscribe(a, "1000000"));
+    commitAfter(() -> closeUntil(D0), () -> at(D0 + "T23:59:59+09:00", this::payLastContract));
+    jdbc.update("update gl_entries set amount = 1 where account_code = 'WITHHOLDING_TAX'");
+    assertThatThrownBy(() -> closeUntil(D1)).hasMessageContaining(D1);
+    jdbc.update("update gl_entries set amount = 4620 where account_code = 'WITHHOLDING_TAX'");
+
+    closeUntil(D2);
+
+    // 원금은 두 줄, 이자는 세 줄이다.
+    assertThat(closings())
+        .containsExactly(D0 + " CLOSED 0 0", D1 + " CLOSED 0 5", D2 + " CLOSED 0 0");
+    assertThat(lateTotals(D1))
+        .contains("WITHHOLDING_TAX 0.00 4620.00", "INTEREST_EXPENSE 30000.00 0.00");
+  }
+
+  @Test
   void 늦고_어긋난_거래는_그_거래를_넣을_날을_막는다() throws Exception {
     commitAfter(
         () -> closeUntil(D0),
@@ -178,6 +202,16 @@ class DailyClosingLateEntryIntegrationTest extends AbstractAccountingIntegration
     jdbc.update("update ledger_entries set amount = amount");
 
     assertThatThrownBy(() -> closeUntil(D0)).hasMessageContaining("CLOSED_PERIOD_CHANGED");
+  }
+
+  /** 만기 배치의 지급 부분만 지금 트랜잭션에서 부른다. 배치는 자기 트랜잭션에서 커밋해 커밋을 늦출 수 없다. */
+  private void payLastContract() {
+    maturityWriter.write(
+        Chunk.of(
+            maturityProcessor.process(
+                productContractRepository
+                    .findAll(Sort.by(Sort.Direction.DESC, "contractId"))
+                    .getFirst())));
   }
 
   /** writes를 커밋하지 않은 채 between을 다른 연결에서 끝낸 뒤 커밋한다. */

@@ -181,6 +181,90 @@ class DailyClosingJobIntegrationTest extends AbstractAccountingIntegrationTest {
     assertBlocked(transactionId, reason);
   }
 
+  /**
+   * 이자 거래는 은행 쪽이 이자비용과 예수금 두 줄이고, 예수금은 지급 기록의 세금과 같아야 한다. 원금 100만 원의 이자는 세전 30,000원, 세금 4,620원이다.
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "delete from gl_entries where transaction_id = :tx and account_code = 'WITHHOLDING_TAX' | DIFFERENT_WITHHOLDING_TAX",
+        "update gl_entries set amount = 4621 where transaction_id = :tx and account_code = 'WITHHOLDING_TAX' | DIFFERENT_WITHHOLDING_TAX",
+        "update gl_entries set entry_type = 'DEBIT' where transaction_id = :tx and account_code = 'WITHHOLDING_TAX' | DIFFERENT_WITHHOLDING_TAX",
+        "update gl_entries set occurred_at = occurred_at + interval '1 second' where transaction_id = :tx and account_code = 'WITHHOLDING_TAX' | DIFFERENT_WITHHOLDING_TAX",
+        // 두 줄을 함께 늘려 차변과 대변이 맞아도 기록의 세금과 다르다.
+        "update gl_entries set amount = amount + 1 where transaction_id = :tx | DIFFERENT_WITHHOLDING_TAX",
+        "update contract_payouts set income_tax = 4190 where interest_transaction_id = :tx | DIFFERENT_WITHHOLDING_TAX",
+        // 기록이 없는 이자는 세금을 떼지 않은 것이므로 예수금 줄이 있으면 안 된다.
+        "delete from contract_payouts where interest_transaction_id = :tx | DIFFERENT_WITHHOLDING_TAX",
+        "update gl_entries set amount = 25380 where transaction_id = :tx and account_code = 'INTEREST_EXPENSE' | DIFFERENT_BANK_ENTRY",
+        "update gl_entries set account_code = 'TIME_DEPOSIT' where transaction_id = :tx and account_code = 'INTEREST_EXPENSE' | DIFFERENT_BANK_ENTRY",
+        "delete from gl_entries where transaction_id = :tx and account_code = 'INTEREST_EXPENSE' | MISSING_BANK_ENTRY",
+        "delete from ledger_entries where transaction_id = :tx | MISSING_CUSTOMER_ENTRY",
+        "insert into ledger_entries (account_id, transaction_id, entry_type, amount, balance_after_snapshot, occurred_at) select account_id, transaction_id, entry_type, amount, 0, occurred_at from ledger_entries where transaction_id = :tx | DUPLICATE_CUSTOMER_ENTRY",
+      })
+  void 이자와_세금이_어긋나면_그날을_막는다(String damage, String reason) {
+    at(D0 + "T13:00:00+09:00", () -> deposit(a, "1000000"));
+    at(D0 + "T14:00:00+09:00", () -> subscribe(a, "1000000"));
+    at(D0 + "T15:00:00+09:00", this::payAllMaturities);
+    Long transactionId = interestTransactionId();
+    assertThat(jdbc.update(damage.replace(":tx", transactionId.toString()))).isPositive();
+
+    assertBlocked(transactionId, reason);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"DEPOSIT", "MATURITY_PRINCIPAL"})
+  void 이자가_아닌_거래에_붙은_예수금_줄을_막는다(String type) {
+    at(D0 + "T13:00:00+09:00", () -> deposit(a, "1000000"));
+    at(D0 + "T14:00:00+09:00", () -> subscribe(a, "1000000"));
+    at(D0 + "T15:00:00+09:00", this::payAllMaturities);
+    Long transactionId =
+        jdbc.queryForObject(
+            "select transaction_id from transactions where transaction_type = ?", Long.class, type);
+    jdbc.update(
+        "insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)"
+            + " select transaction_id, 'WITHHOLDING_TAX', 'CREDIT', 10, occurred_at from ledger_entries"
+            + " where transaction_id = ?",
+        transactionId);
+
+    assertBlocked(transactionId, "DIFFERENT_WITHHOLDING_TAX");
+  }
+
+  @Test
+  void 지급_기록이_없는_예전_이자와_세금이_0원인_이자는_이자비용_한_줄로_마감된다() {
+    at(D0 + "T13:00:00+09:00", () -> deposit(a, "1002000"));
+    at(D0 + "T14:00:00+09:00", () -> subscribe(a, "1000000"));
+    at(D0 + "T15:00:00+09:00", this::payAllMaturities);
+    makePreviousVersion(interestTransactionId());
+    at(D0 + "T16:00:00+09:00", () -> subscribe(a, "2000"));
+    at(D0 + "T17:00:00+09:00", this::payAllMaturities);
+
+    closeUntil(D0);
+
+    assertThat(closingOf(D0))
+        .containsEntry("INTEREST_EXPENSE", "25440/0/25440")
+        .doesNotContainKey("WITHHOLDING_TAX");
+  }
+
+  @Test
+  void 계정이_늘기_전의_마감에_이어서_새_계정은_0원부터_시작한다() {
+    closeUntil(D0);
+    // 새 계정이 없던 버전이 마감한 모양
+    jdbc.update("delete from daily_closing_balances where account_code = 'WITHHOLDING_TAX'");
+    at(D1 + "T13:00:00+09:00", () -> deposit(a, "1000000"));
+    at(D1 + "T14:00:00+09:00", () -> subscribe(a, "1000000"));
+    at(D1 + "T15:00:00+09:00", this::payAllMaturities);
+
+    // 세금이 움직인 날의 다음 날도 막히지 않는다.
+    closeUntil(D2);
+
+    assertThat(closings())
+        .containsExactly(D0 + " CLOSED 0 0", D1 + " CLOSED 0 0", D2 + " CLOSED 0 0");
+    assertThat(closingOf(D1)).containsEntry("WITHHOLDING_TAX", "0/4620/4620");
+    assertThat(closingOf(D2)).containsEntry("WITHHOLDING_TAX", "0/0/4620");
+  }
+
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',
@@ -391,6 +475,25 @@ class DailyClosingJobIntegrationTest extends AbstractAccountingIntegrationTest {
     return jdbc.queryForList(
         "select transaction_id || ' ' || reason from daily_closing_mismatches order by 1",
         String.class);
+  }
+
+  private Long interestTransactionId() {
+    return jdbc.queryForObject(
+        "select max(transaction_id) from transactions where transaction_type = 'INTEREST'",
+        Long.class);
+  }
+
+  /** 이자를 세금 없이 한 줄로 적고 지급 기록을 남기지 않던 때의 모양으로 바꾼다. */
+  private void makePreviousVersion(Long interestTransactionId) {
+    jdbc.update(
+        "delete from contract_payouts where interest_transaction_id = ?", interestTransactionId);
+    jdbc.update(
+        "delete from gl_entries where account_code = 'WITHHOLDING_TAX' and transaction_id = ?",
+        interestTransactionId);
+    jdbc.update(
+        "update gl_entries gl set amount = le.amount from ledger_entries le"
+            + " where le.transaction_id = gl.transaction_id and gl.transaction_id = ?",
+        interestTransactionId);
   }
 
   private Long lastTransactionId() {

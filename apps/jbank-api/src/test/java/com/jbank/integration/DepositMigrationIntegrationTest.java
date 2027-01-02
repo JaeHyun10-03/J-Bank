@@ -66,6 +66,23 @@ class DepositMigrationIntegrationTest {
   }
 
   @Test
+  void 이미_적힌_은행_쪽_기록은_그대로고_이전_버전의_한_줄도_계속_들어간다() {
+    JdbcTemplate jdbc = databaseAtV33("entries");
+    bankEntry(jdbc, 1, "INTEREST_EXPENSE");
+    List<String> before = bankEntries(jdbc);
+
+    flyway(jdbc).target("latest").load().migrate();
+
+    assertThat(bankEntries(jdbc)).isEqualTo(before);
+    assertThat(jdbc.queryForObject("select count(*) from contract_payouts", Long.class)).isZero();
+    bankEntry(jdbc, 2, "INTEREST_EXPENSE");
+    assertThatThrownBy(() -> bankLine(jdbc, 2, "CASH"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    bankLine(jdbc, 2, "WITHHOLDING_TAX");
+    assertThat(bankEntries(jdbc)).hasSize(3);
+  }
+
+  @Test
   void 빈_DB에도_적용된다() {
     JdbcTemplate jdbc = newDatabase("empty");
     flyway(jdbc).target("latest").load().migrate();
@@ -106,6 +123,28 @@ class DepositMigrationIntegrationTest {
         VALUES ('P', '정기예금', 0.03, 1, 12);
         """);
     return jdbc;
+  }
+
+  private static void bankEntry(JdbcTemplate jdbc, long id, String account) {
+    jdbc.update(
+        "insert into transactions (transaction_id, transaction_type, to_account_id, amount, idempotency_key, status)"
+            + " values (?, 'INTEREST', 1, 100, ?, 'COMPLETED')",
+        id,
+        "INTEREST-" + id);
+    bankLine(jdbc, id, account);
+  }
+
+  private static void bankLine(JdbcTemplate jdbc, long transactionId, String account) {
+    jdbc.update(
+        "insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)"
+            + " values (?, ?, 'DEBIT', 100, now())",
+        transactionId,
+        account);
+  }
+
+  private static List<String> bankEntries(JdbcTemplate jdbc) {
+    return jdbc.queryForList(
+        "select row(g.*)::text from gl_entries g order by gl_entry_id", String.class);
   }
 
   /** 이전 버전이 보내는 계약의 INSERT. */

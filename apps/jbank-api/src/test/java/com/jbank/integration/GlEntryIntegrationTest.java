@@ -164,6 +164,31 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
   }
 
   @Test
+  void 이자에는_예수금_한_줄까지만_더_받는다() throws Exception {
+    Account account = saveAccount();
+    deposit(account, "1000000");
+    payMaturity(subscribe(account, "1000000"));
+    Long interestId =
+        jdbc.queryForObject(
+            "select transaction_id from transactions where to_account_id = ? and transaction_type = 'INTEREST'",
+            Long.class,
+            account.getAccountId());
+
+    // 이자비용과 예수금이 이미 한 줄씩 있다.
+    for (String code : List.of("WITHHOLDING_TAX", "INTEREST_EXPENSE", "CASH")) {
+      assertThatThrownBy(
+              () ->
+                  jdbc.update(
+                      "insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)"
+                          + " values (?, ?, 'CREDIT', 1, now())",
+                      interestId,
+                      code))
+          .as(code)
+          .isInstanceOf(DataIntegrityViolationException.class);
+    }
+  }
+
+  @Test
   void 애플리케이션에서는_고치거나_지울_수_없다() {
     Account account = saveAccount();
     deposit(account, "500");

@@ -425,6 +425,101 @@ class InterestMaturityJobIntegrationTest {
     assertBalance(account, "1004230");
   }
 
+  @Test
+  void 지급한_내역을_계약마다_하나씩_남기고_이자는_세후로_입금한다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    ProductContract taxed =
+        saveMaturedContract("SAV-TAX", "0.0320", account, "1000000", "2015-01-01");
+    ProductContract untaxed =
+        saveMaturedContract("SAV-NO-TAX", "0.0320", account, "2000", "2015-01-01");
+    ProductContract noInterest =
+        saveMaturedContract("SAV-NO-INT", "0.0320", account, "10", "2015-01-01");
+
+    assertThat(launch("2015-01-02")).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(launch("2015-01-03")).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(payoutsOf(taxed))
+        .containsExactly(
+            "MATURITY 1000000.00 0.032000 365 32000.00 4480.00 440.00 PRINCIPAL INTEREST");
+    assertThat(payoutsOf(untaxed))
+        .containsExactly("MATURITY 2000.00 0.032000 365 64.00 0.00 0.00 PRINCIPAL INTEREST");
+    assertThat(payoutsOf(noInterest))
+        .containsExactly("MATURITY 10.00 0.032000 365 0.00 0.00 0.00 PRINCIPAL");
+    assertBalance(account, "1029154");
+    assertThat(bankEntriesOf(taxed))
+        .containsExactly(
+            "INTEREST_EXPENSE DEBIT 32000.00",
+            "TIME_DEPOSIT DEBIT 1000000.00",
+            "WITHHOLDING_TAX CREDIT 4920.00");
+    assertThat(bankEntriesOf(untaxed))
+        .containsExactly("INTEREST_EXPENSE DEBIT 64.00", "TIME_DEPOSIT DEBIT 2000.00");
+  }
+
+  @Test
+  void 가입금이_빠지지_않은_계약은_보류하고_경고하며_같은_청크의_다른_계약은_지급한다(CapturedOutput output) throws Exception {
+    Account account = saveAccount(saveCustomer());
+    ProductContract unpaid =
+        saveMaturedContract("SAV-HOLD-A", "0.0320", account, "1000000", "2014-01-01");
+    ProductContract otherAmount =
+        saveMaturedContract("SAV-HOLD-B", "0.0320", account, "1000000", "2014-01-01");
+    ProductContract previousVersion =
+        saveMaturedContract("SAV-HOLD-C", "0.0320", account, "1000000", "2014-01-01");
+    jdbcTemplate.update(
+        "delete from transactions where idempotency_key = ?",
+        "SUBSCRIBE-" + unpaid.getContractId());
+    // 이전 버전은 가입을 출금으로 적었다. 금액이 다르면 고객이 같은 키로 보낸 다른 출금이다.
+    jdbcTemplate.update(
+        "update transactions set transaction_type = 'WITHDRAWAL', amount = 1 where idempotency_key = ?",
+        "SUBSCRIBE-" + otherAmount.getContractId());
+    jdbcTemplate.update(
+        "update transactions set transaction_type = 'WITHDRAWAL' where idempotency_key = ?",
+        "SUBSCRIBE-" + previousVersion.getContractId());
+
+    assertThat(launch("2014-01-02")).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(List.of(unpaid, otherAmount))
+        .allSatisfy(
+            contract -> {
+              assertThat(statusOf(contract)).isEqualTo(ContractStatus.ACTIVE);
+              assertThat(payoutsOf(contract)).isEmpty();
+              assertThat(output.getOut())
+                  .containsOnlyOnce(
+                      "만기 지급 보류: 가입금이 계좌에서 빠지지 않아 운영자 확인이 필요합니다. contractId="
+                          + contract.getContractId()
+                          + ",");
+            });
+    assertThat(statusOf(previousVersion)).isEqualTo(ContractStatus.MATURED);
+    assertBalance(account, "1027080");
+  }
+
+  /** "종류 원금 금리 날수 세전이자 소득세 지방소득세 거래". 비어 있는 값은 빠진다. */
+  private List<String> payoutsOf(ProductContract contract) {
+    return jdbcTemplate.queryForList(
+        """
+        select concat_ws(' ', payout_type, principal, applied_rate, held_days, gross_interest, income_tax,
+            local_income_tax,
+            (select 'PRINCIPAL' from transactions where transaction_id = principal_transaction_id
+                and idempotency_key = 'PRINCIPAL-' || contract_id),
+            (select 'INTEREST' from transactions where transaction_id = interest_transaction_id
+                and idempotency_key = 'INTEREST-' || contract_id))
+        from contract_payouts where contract_id = ?
+        """,
+        String.class,
+        contract.getContractId());
+  }
+
+  private List<String> bankEntriesOf(ProductContract contract) {
+    return jdbcTemplate.queryForList(
+        """
+        select concat_ws(' ', gl.account_code, gl.entry_type, gl.amount)
+        from gl_entries gl join contract_payouts p
+            on gl.transaction_id in (p.principal_transaction_id, p.interest_transaction_id)
+        where p.contract_id = ? order by 1
+        """,
+        String.class,
+        contract.getContractId());
+  }
+
   private void changeProduct(String productCode, String rate, int months) {
     jdbcTemplate.update(
         "update products set interest_rate = ?::numeric, contract_period_months = ?, status = 'DISCONTINUED'"
