@@ -32,7 +32,7 @@
   docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' compose-loki-1; docker stats --no-stream compose-loki-1
   ```
 
-- 다음 날 배치 현황에서 네 잡이 성공이고 원장 대사 결과가 한 건 늘었다.
+- 다음 날 배치 현황에서 다섯 잡이 성공이고 원장 대사 결과가 한 건 늘었다.
 
 배포한 첫날의 고액현금거래는 이전 버전이 더한 00:00~09:00과 겹쳐, 같은 거래가 두 기준일에 모두 들어갈 수 있다. 빠지는 거래는 없다.
 
@@ -45,6 +45,7 @@
 | 체험을 바로 닫아야 함 | `.env`에서 `JBANK_OPERATOR_DEMO_LOGIN=false`로 바꾸고 `dc up -d api`. 이미 들어온 방문자도 다음 요청부터 거절된다 |
 | 고객이 오류의 요청 번호를 알려줌 | 서버 로그의 "요청 번호"로 찾는다. 무엇을 했는지는 감사로그에서 같은 번호로 찾는다 |
 | 요약에 배치 실패 경고 | 배치 현황에서 잡과 예외 종류를 보고, 서버 로그에서 종류를 배치로 골라 같은 시각을 찾는다. 원인을 고친 뒤 `bash run-batch.sh <잡> [--run-date 날짜]`로 다시 돌린다 |
+| 요약에 일마감 경고 | [회계 런북](accounting.md) 3절 |
 | 요약에 원장 대사 경고 | 상세에서 어긋난 계좌를 열어 거래내역을 본다. **잔액을 직접 고치지 않는다.** 원인을 찾은 뒤 `bash run-batch.sh ledgerReconciliationJob`으로 다시 확인한다 |
 | 서버 로그가 503 | `dc ps loki`로 떠 있는지 본다. 로그가 꺼져 있어도 다른 기능은 그대로다 |
 | 담당자가 그만둔 이상거래 | 관리자가 결론을 낸다. 담당자는 바꿀 수 없다 |
@@ -76,6 +77,7 @@
   FROM transactions t
   JOIN accounts a ON a.account_id = coalesce(t.from_account_id, t.to_account_id)
   WHERE t.transaction_type IN ('DEPOSIT', 'WITHDRAWAL') AND t.status = 'COMPLETED'
+    AND NOT is_subscription(t.transaction_type, t.idempotency_key, t.from_account_id, t.amount)
     AND t.processed_at >= (:'day'::date)::timestamp AT TIME ZONE 'Asia/Seoul'
     AND t.processed_at < (:'day'::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul'
   GROUP BY a.customer_id HAVING sum(t.amount) >= 10000000;

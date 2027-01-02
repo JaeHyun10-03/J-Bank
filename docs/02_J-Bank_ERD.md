@@ -17,6 +17,7 @@ DB: PostgreSQL 기준
 | v1.5 | 2026-12-24 | ScheduledTransfer·ScheduledTransferRun 추가(V22), 원장의 거래 뒤 잔액 조회 인덱스 추가(V21) |
 | v1.6 | 2027-01-01 | Operator에 역할·비밀번호 변경 필요 추가(V25·V29), AuditLog에 요청 번호 추가(V23), AccountReleaseRequest·SuspiciousTransaction 추가(V27·V28), 운영자 목록용 인덱스 반영(V24·V26) |
 | v1.7 | 2027-01-01 | ReconciliationRun·ReconciliationMismatch 추가(V30), 고액현금거래의 거래일 인덱스를 실제로 생성(V31) |
+| v1.8 | 2027-01-02 | GlEntry·DailyClosing 추가(V32), ReconciliationRun에 은행 쪽 검사 추가(V33), 거래 유형에 SUBSCRIPTION 추가 |
 
 ## 1. ERD 다이어그램
 
@@ -243,7 +244,7 @@ balance_after_snapshot은 지급정지를 반영하지 않은 잔액이다. 원�
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | transaction_id | BIGSERIAL | PK | |
-| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER, INTEREST(만기 이자), MATURITY_PRINCIPAL(만기 원금) |
+| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER, INTEREST(만기 이자), MATURITY_PRINCIPAL(만기 원금), SUBSCRIPTION(상품 가입). v1.8 전의 가입은 WITHDRAWAL로 남아 있고 `is_subscription` 함수로 알아본다 |
 | from_account_id | BIGINT | NULL, FK → account.account_id | 출금 계좌, 입금 단독 거래 시 NULL |
 | to_account_id | BIGINT | NULL, FK → account.account_id | 입금 계좌, 출금 단독 거래 시 NULL |
 | amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
@@ -429,6 +430,43 @@ CHECK 제약으로 승인된 행은 `decided_by`가 있고 `requested_by`와 달
 
 `reconciliation_mismatches`의 기본 키는 (run_id, account_id)이고 잔액 캐시와 원장 합을 담는다. 실행마다 최대 100건이다. 저장할 때 계좌 행을 잠그지 않도록 계좌에 외래 키를 걸지 않는다.
 
+V33이 은행 쪽 검사의 값을 더했다: 모든 계정의 차변·대변 합, 정기예금 잔액과 가입 중인 계약의 합, 마감한 보통예금 잔액과 원장 합, 다음 마감에 들어갈 늦은 기록의 수. 검사하지 않던 때의 기록은 NULL이다.
+
+### 2.14 GlEntry
+
+고객 원장 한 줄의 상대가 되는 은행 쪽 기록이다(ADR 0021). 같은 트랜잭션에서 같은 금액과 시각으로 남는다. 이체는 양쪽이 고객 원장이라 여기에 적지 않는다.
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| gl_entry_id | BIGSERIAL | PK | |
+| transaction_id | BIGINT | FK, NOT NULL, UNIQUE | 한 거래에 한 줄 |
+| account_code | VARCHAR(30) | NOT NULL, CHECK | CASH(현금), TIME_DEPOSIT(정기예금), INTEREST_EXPENSE(이자비용) |
+| entry_type | VARCHAR(10) | NOT NULL, CHECK | DEBIT, CREDIT |
+| amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
+| occurred_at | TIMESTAMPTZ | NOT NULL | |
+
+| 거래 | 차변 | 대변 |
+|---|---|---|
+| 입금 | 현금 | 보통예금 |
+| 출금 | 보통예금 | 현금 |
+| 상품 가입 | 보통예금 | 정기예금 |
+| 만기 원금 | 정기예금 | 보통예금 |
+| 이자 | 이자비용 | 보통예금 |
+| 이체, 이체 반영 | 보통예금 → 이체 미결제 | 이체 미결제 → 보통예금 |
+
+보통예금은 `ledger_entries`이고 이체 미결제는 `pending_credits`에서 계산한다. 뷰 `accounting_entries`가 세 곳을 한 모양으로 보여준다.
+
+### 2.15 DailyClosing과 딸린 표
+
+| 테이블 | 내용 |
+|---|---|
+| daily_closings | 하루의 마감 한 건. 종류(OPENING 기초잔액, DAILY), 날짜, 상태(CLOSED, BLOCKED), 구간의 시작과 끝, 마감이 본 `pg_snapshot`, 막힌 이유, 어긋난 거래와 늦은 기록의 수. DAILY는 날짜마다 하나, OPENING은 전체에 하나다 |
+| daily_closing_balances | 계정마다 앞 잔액·차변·대변·잔액과 그중 늦은 기록의 몫. 잔액은 그 계정이 늘어나는 쪽을 양수로 적는다 |
+| daily_closing_mismatches | 막힌 날의 어긋난 거래와 이유. 최대 100건이고 전체 수는 daily_closings에 있다 |
+| daily_closing_late_entries | 앞 구간의 시각으로 늦게 들어와 이 마감에 넣은 기록. 한 기록은 한 마감에만 들어간다 |
+
+기초잔액에만 있는 계정은 미지급 원금(UNPAID_PRINCIPAL), 이월 손익(RETAINED_EARNINGS), 원인 미상 차액(SUSPENSE)이다.
+
 ## 3. 인덱스 설계
 
 | 테이블 | 인덱스 | 목적 |
@@ -437,6 +475,7 @@ CHECK 제약으로 승인된 행은 `decided_by`가 있고 `requested_by`와 달
 | account | UNIQUE(account_number), INDEX(customer_id) | 계좌 조회, 고객별 계좌 목록 |
 | ledger_entry | INDEX(account_id, occurred_at), INDEX(transaction_id) | 거래내역 조회, 잔액 계산 |
 | ledger_entry | INDEX(account_id, transaction_id) | 거래내역 한 페이지의 거래 뒤 잔액 조회(V21) |
+| ledger_entry, gl_entry, transaction, pending_credit | BRIN(occurred_at, processed_at, applied_at) | 일마감이 하루치만 읽는다(V32). 시각 순서로 쌓여 B-tree보다 쓰기 비용이 작다 |
 | transaction | UNIQUE(idempotency_key), INDEX(from_account_id), INDEX(to_account_id) | 멱등성 보장, 계좌별 거래 조회 |
 | transaction | INDEX(status, created_at) WHERE status = 'PENDING_OTP' | 만료된 대기 거래 정리 스케줄러 |
 | product_contract | INDEX(customer_id), INDEX(maturity_at) | 고객별 계약 조회, 만기 배치 대상 조회 |

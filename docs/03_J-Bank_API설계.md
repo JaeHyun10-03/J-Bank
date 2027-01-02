@@ -11,6 +11,7 @@
 | v1.4 | 2026-12-24 | 가입 휴대폰 인증(API-025·026), 예금주·최근 계좌 조회(API-027·028), 예약·자동이체(API-029~032) 추가. API-001에 `phoneVerificationId` 필수, API-010 응답 확장과 최신순 고정, `Idempotency-Key`를 UUID로 제한, COMMON_008·009와 ACC_014 추가 |
 | v1.5 | 2027-01-01 | 운영자 역할과 API-033~041 추가. API-004는 해제를 직접 하지 못하고(ACC_015), API-016은 정지된 계좌의 이체를 취소한다. API-020·022는 쪽 번호 대신 커서를 쓰고 기간 조건을 받는다(기존 응답과 호환되지 않음) |
 | v1.6 | 2027-01-01 | 배치 현황·원장 대사·서버 로그(API-042~044) 추가, API-021 구현, API-036에 경고 추가. 모든 응답에 `X-Request-Id`를 주고, 인증 중 서버 오류는 401이 아니라 500(COMMON_006)으로 답한다 |
+| v1.7 | 2027-01-02 | 일마감(API-045) 추가, API-036에 일마감 상태, API-043에 은행 쪽 검사 추가. 거래 종류에 `SUBSCRIPTION`을 더하고 고객의 출금 조건이 가입을 함께 준다 |
 
 ## 관련 문서
 
@@ -216,6 +217,7 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-041 | POST | /admin/suspicious-transactions/{id}/assign, /conclude | 이상거래 맡기, 결론 | FR-SUP-003 | 필요, 처리·관리자 |
 | API-042 | GET | /admin/batch/jobs, /admin/batch/executions | 배치 잡 현황과 실행 이력 | FR-SUP-005 | 필요, 운영자 |
 | API-043 | GET | /admin/reconciliations, /{reconciliationId} | 원장 대사 결과와 어긋난 계좌 | FR-SUP-005 | 필요, 운영자 |
+| API-045 | GET | /admin/daily-closings, /{closingId}, /{closingId}/accounts/{account}/entries | 일마감, 일계표, 계정 내역 | FR-SUP-005 | 필요, 운영자 |
 | API-044 | POST | /admin/server-logs/search | 서버 로그 검색 | FR-SUP-005 | 필요, 조회·처리·관리자(체험 불가) |
 
 이하 상세 명세에서 Endpoint는 `/api/v1` 접두어를 생략하고 표기한다.
@@ -893,7 +895,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-036 GET /admin/summary
 
-미확인 이상거래, 승인을 기다리는 해제 요청, 정지된 계좌의 건수다. `failedBatchJobs`는 마지막 실행이 실패하거나 중단된 잡의 수, `reconciliation`은 마지막 원장 대사의 상태(`OK`, `PROBLEM`, `NO_RECORD`)다.
+미확인 이상거래, 승인을 기다리는 해제 요청, 정지된 계좌의 건수다. `failedBatchJobs`는 마지막 실행이 실패하거나 중단된 잡의 수, `reconciliation`은 마지막 원장 대사의 상태(`OK`, `PROBLEM`, `NO_RECORD`), `dailyClosing`은 일마감의 상태다. 막힌 날이 있으면 `BLOCKED`, 어제까지 마감하지 않은 날이 있으면 `BEHIND`, 아니면 `OK`다.
 
 ### API-037 POST /admin/customers/search
 
@@ -963,7 +965,20 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 ### API-043 GET /admin/reconciliations, /admin/reconciliations/{reconciliationId}
 
-확인한 계좌와 어긋난 계좌의 수, 이체의 차변·대변·미반영 입금 합, 오래 반영되지 않은 입금 수를 준다. 상세는 어긋난 계좌를 최대 100건 준다.
+확인한 계좌와 어긋난 계좌의 수, 이체의 차변·대변·미반영 입금 합, 오래 반영되지 않은 입금 수를 준다. 상세는 어긋난 계좌를 최대 100건 준다. `generalLedger`는 은행 쪽 기록의 검사로, 항목마다 비교한 두 값과 일치 여부를 준다. 검사하지 않던 때의 기록이면 `null`이다.
+
+### API-045 GET /admin/daily-closings, /{closingId}, /{closingId}/accounts/{account}/entries
+
+목록은 최신순이고 `cursor`, `size`를 받는다. 적용한 날에는 기초잔액(`OPENING`)과 마감(`DAILY`)이 같은 날짜로 있어 날짜가 아니라 번호로 찾는다.
+
+일계표는 계정별 앞 잔액·차변·대변·잔액과, 막힌 날의 어긋난 거래, 늦게 들어온 기록을 준다(각 최대 100건, 전체 수는 따로). 막힌 날의 금액은 확정된 값이 아니다.
+
+계정 내역은 그 마감에 들어간 기록을 최신순으로 준다. 더한 값이 일계표의 차변·대변과 같다. 기초잔액과 막힌 날은 빈 목록이다. 계좌번호와 이름은 어느 역할에도 주지 않는다. 장부를 바꾸는 API는 없다.
+
+| 코드 | HTTP 상태 | 설명 |
+|---|---|---|
+| COMMON_001_VALIDATION_FAILED | 400 | 번호·계정·커서의 형식 |
+| COMMON_004_NOT_FOUND | 404 | 없는 번호 |
 
 ### API-044 POST /admin/server-logs/search
 
