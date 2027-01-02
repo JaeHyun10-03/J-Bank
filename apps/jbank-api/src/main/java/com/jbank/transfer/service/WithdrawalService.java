@@ -7,8 +7,9 @@ import com.jbank.account.repository.AccountRepository;
 import com.jbank.common.event.AuditEvent;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.ledger.domain.EntryType;
+import com.jbank.ledger.domain.GlAccount;
 import com.jbank.ledger.domain.LedgerEntry;
-import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.ledger.service.LedgerPosting;
 import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionException;
 import com.jbank.transfer.domain.TransactionType;
@@ -27,19 +28,19 @@ public class WithdrawalService {
 
   private final AccountRepository accountRepository;
   private final TransactionRepository transactionRepository;
-  private final LedgerEntryRepository ledgerEntryRepository;
+  private final LedgerPosting ledgerPosting;
   private final IdempotencyRecovery idempotencyRecovery;
   private final ApplicationEventPublisher eventPublisher;
 
   public WithdrawalService(
       AccountRepository accountRepository,
       TransactionRepository transactionRepository,
-      LedgerEntryRepository ledgerEntryRepository,
+      LedgerPosting ledgerPosting,
       IdempotencyRecovery idempotencyRecovery,
       ApplicationEventPublisher eventPublisher) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
-    this.ledgerEntryRepository = ledgerEntryRepository;
+    this.ledgerPosting = ledgerPosting;
     this.idempotencyRecovery = idempotencyRecovery;
     this.eventPublisher = eventPublisher;
   }
@@ -91,14 +92,15 @@ public class WithdrawalService {
 
     OffsetDateTime occurredAt = OffsetDateTime.now();
     account.debit(amount);
-    ledgerEntryRepository.save(
+    ledgerPosting.post(
         new LedgerEntry(
             account.getAccountId(),
             transaction.getTransactionId(),
             EntryType.DEBIT,
             amount,
             account.getCurrentBalanceCache(),
-            occurredAt));
+            occurredAt),
+        type == TransactionType.SUBSCRIPTION ? GlAccount.TIME_DEPOSIT : GlAccount.CASH);
     transaction.complete(occurredAt);
     eventPublisher.publishEvent(
         AuditEvent.byCustomer(

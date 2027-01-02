@@ -7,8 +7,9 @@ import com.jbank.account.repository.AccountRepository;
 import com.jbank.common.event.AuditEvent;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.ledger.domain.EntryType;
+import com.jbank.ledger.domain.GlAccount;
 import com.jbank.ledger.domain.LedgerEntry;
-import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.ledger.service.LedgerPosting;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.repository.ProductContractRepository;
 import com.jbank.transfer.domain.Transaction;
@@ -36,19 +37,19 @@ public class MaturedContractInterestItemWriter implements ItemWriter<MaturedCont
 
   private final AccountRepository accountRepository;
   private final TransactionRepository transactionRepository;
-  private final LedgerEntryRepository ledgerEntryRepository;
+  private final LedgerPosting ledgerPosting;
   private final ProductContractRepository productContractRepository;
   private final ApplicationEventPublisher eventPublisher;
 
   public MaturedContractInterestItemWriter(
       AccountRepository accountRepository,
       TransactionRepository transactionRepository,
-      LedgerEntryRepository ledgerEntryRepository,
+      LedgerPosting ledgerPosting,
       ProductContractRepository productContractRepository,
       ApplicationEventPublisher eventPublisher) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
-    this.ledgerEntryRepository = ledgerEntryRepository;
+    this.ledgerPosting = ledgerPosting;
     this.productContractRepository = productContractRepository;
     this.eventPublisher = eventPublisher;
   }
@@ -109,14 +110,17 @@ public class MaturedContractInterestItemWriter implements ItemWriter<MaturedCont
 
     OffsetDateTime occurredAt = OffsetDateTime.now();
     account.credit(amount);
-    ledgerEntryRepository.save(
+    ledgerPosting.post(
         new LedgerEntry(
             account.getAccountId(),
             transaction.getTransactionId(),
             EntryType.CREDIT,
             amount,
             account.getCurrentBalanceCache(),
-            occurredAt));
+            occurredAt),
+        transactionType == TransactionType.INTEREST
+            ? GlAccount.INTEREST_EXPENSE
+            : GlAccount.TIME_DEPOSIT);
     transaction.complete(occurredAt);
     eventPublisher.publishEvent(
         AuditEvent.bySystem(
