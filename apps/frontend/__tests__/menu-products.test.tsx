@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ContractsPage from "@/app/contracts/page";
 import LoginIdPage from "@/app/login/id/page";
@@ -8,6 +8,7 @@ import ProductListPage from "@/app/products/page";
 import SubscribePage from "@/app/products/[productCode]/subscribe/page";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/lib/auth-store";
+import { clearUnresolved } from "@/lib/money-request";
 import { apiError, fakeAccount, networkError, ok, renderWithClient } from "@/lib/test-support";
 
 const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -40,6 +41,7 @@ function serve({ accounts = [fakeAccount(1, "ACTIVE", "50000.00")], contracts = 
 
 beforeEach(() => {
   jest.resetAllMocks();
+  clearUnresolved();
   productCode = "j-farm";
   useAuthStore.setState({ customerId: "1", name: "김테스트" });
 });
@@ -120,13 +122,55 @@ describe("상품", () => {
     expect((await enter(digits)).disabled).toBe(blocked);
   });
 
-  it("응답이 끊기면 실패라고 하지 않고 가입상품을 먼저 확인하게 한다", async () => {
+  const keyOf = (call: number) => post.mock.calls[call][2].headers["Idempotency-Key"];
+
+  it("응답이 끊기면 같은 키로 이어 가고 한 번만 처리했다고 알린다", async () => {
     serve();
     const button = await enter("10000");
     post.mockRejectedValueOnce(networkError());
     await userEvent.click(button);
-    expect(await screen.findByText(/내 가입상품을 확인해주세요/)).toBeTruthy();
+    expect(await screen.findByText(/다시 눌러도 같은 거래는 한 번만 처리됩니다/)).toBeTruthy();
     expect(screen.queryByText(/완료됐어요/)).toBeNull();
+
+    post.mockResolvedValueOnce(ok({ contractNumber: "7", maturityAt: "2027-01-02T00:00:00Z" }));
+    await userEvent.click(button);
+    expect(await screen.findByText(/가입이 완료됐어요/)).toBeTruthy();
+    expect(screen.getByText(/한 번만 처리했어요/)).toBeTruthy();
+    expect(keyOf(0)).toBeTruthy();
+    expect(keyOf(1)).toBe(keyOf(0));
+    expect(post.mock.calls[1][1]).toEqual(post.mock.calls[0][1]);
+  });
+
+  it("결과를 모른 채 나갔다가 같은 내용으로 돌아오면 먼저 알리고 같은 키를 쓴다", async () => {
+    serve();
+    post.mockRejectedValueOnce(networkError());
+    const first = await enter("20000");
+    await userEvent.click(first);
+    await screen.findByText(/다시 눌러도/);
+    cleanup();
+
+    const button = await enter("20000");
+    expect(screen.getByText(/두 번 처리하지 않아요/)).toBeTruthy();
+    post.mockResolvedValueOnce(ok({ contractNumber: "8" }));
+    await userEvent.click(button);
+    await screen.findByText(/가입이 완료됐어요/);
+    expect(keyOf(1)).toBe(keyOf(0));
+  });
+
+  it("금액이 달라지면 새 키를 쓴다", async () => {
+    serve();
+    const button = await enter("10000");
+    post.mockRejectedValue(apiError(409, "PRD_002_PRODUCT_NOT_AVAILABLE"));
+    await userEvent.click(button);
+    expect(await screen.findByText("판매가 중지된 상품입니다.")).toBeTruthy();
+
+    for (let i = 0; i < 5; i++) {
+      await userEvent.click(screen.getByRole("button", { name: "지우기" }));
+    }
+    for (const digit of "20000") await userEvent.click(screen.getByRole("button", { name: digit }));
+    await userEvent.click(button);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(keyOf(1)).not.toBe(keyOf(0));
   });
 
   it("가입상품은 코드가 아니라 이름을 보인다", async () => {
