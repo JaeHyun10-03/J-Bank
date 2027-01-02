@@ -59,6 +59,8 @@ export const TRANSACTION_TYPE: Record<string, string> = {
   TRANSFER: "이체",
   INTEREST: "이자",
   MATURITY_PRINCIPAL: "만기 원금",
+  TERMINATED_PRINCIPAL: "중도해지 원금",
+  UNPAID_PRINCIPAL: "미지급 원금",
   SUBSCRIPTION: "상품 가입",
 };
 
@@ -93,6 +95,7 @@ export const GL_ACCOUNT: Record<string, string> = {
   TRANSFER_CLEARING: "이체 미결제",
   TIME_DEPOSIT: "정기예금",
   INTEREST_EXPENSE: "이자비용",
+  WITHHOLDING_TAX: "세금 예수금",
   UNPAID_PRINCIPAL: "미지급 원금",
   RETAINED_EARNINGS: "이월 손익",
   SUSPENSE: "원인 미상 차액",
@@ -113,6 +116,7 @@ export const CLOSING_MISMATCH: Record<string, string> = {
   MISSING_BANK_ENTRY: "은행 쪽 기록이 없음",
   MISSING_CUSTOMER_ENTRY: "고객 원장이 없음",
   DIFFERENT_BANK_ENTRY: "은행 쪽 기록이 고객 원장과 다름",
+  DIFFERENT_WITHHOLDING_TAX: "이자에서 뗀 세금이 지급 기록과 다름",
   DUPLICATE_CUSTOMER_ENTRY: "고객 원장이 둘 이상",
   TRANSFER_HAS_BANK_ENTRY: "이체에 은행 쪽 기록이 있음",
   TRANSFER_WITHOUT_DEBIT: "보낸 계좌의 원장이 없음",
@@ -153,6 +157,7 @@ export const AUDIT_TARGET: Record<string, string> = {
   CUSTOMER: "고객",
   ACCOUNT: "계좌",
   TRANSACTION: "거래",
+  PRODUCT_CONTRACT: "상품 계약",
   OPERATOR: "운영자",
   SUSPICIOUS_TRANSACTION: "이상거래",
   LIST: "목록",
@@ -164,6 +169,8 @@ export const AUDIT_EVENT: Record<string, string> = {
   WITHDRAWAL_COMPLETED: "출금",
   INTEREST_PAID: "이자 지급",
   MATURITY_PRINCIPAL_PAID: "만기 원금 지급",
+  CONTRACT_TERMINATED: "중도해지",
+  UNPAID_AMOUNT_PAID: "미지급금 지급",
   ACCOUNT_STATUS_CHANGED: "계좌 상태 변경",
   RELEASE_REQUESTED: "해제 요청",
   RELEASE_REJECTED: "해제 반려",
@@ -179,6 +186,7 @@ export const AUDIT_EVENT: Record<string, string> = {
 
 const AUDIT_DETAIL: Record<string, string> = {
   amount: "금액",
+  principal: "원금",
   accountId: "계좌",
   fromAccountId: "보낸 계좌",
   toAccountId: "받은 계좌",
