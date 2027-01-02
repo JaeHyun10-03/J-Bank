@@ -1,77 +1,8 @@
 {
-  "id": "admin-logs",
-  "phase": "done",
+  "id": "core-accounting",
+  "phase": "planning",
   "spec_protocol": 1,
-  "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
+  "base_head": "e78236173d7ed0e2c6e296120c59c72e0d145dbe",
   "base_status": "",
-  "updated_at": "2027-01-02T04:17:56.526175+00:00",
-  "verifier_calls": [
-    {
-      "at": "2027-01-01T12:06:30.637243+00:00",
-      "phase": "planning",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "9873b29642debee339e8c86eb79f21738db3d7ee99b68930b3d7a248c77ddd81"
-    },
-    {
-      "at": "2027-01-01T12:23:31.942689+00:00",
-      "phase": "planning",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "46cf0f044ebbad51799531024cee4912ecc60196e07258d1c4d866598e2f6b40"
-    },
-    {
-      "at": "2027-01-01T13:08:06.721167+00:00",
-      "phase": "planning",
-      "stage": "plan",
-      "attempt": 0,
-      "snapshot": null,
-      "plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550"
-    },
-    {
-      "at": "2027-01-01T14:35:22.121002+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 1,
-      "snapshot": "deccc794564c07433287545f476ce7b0da67fa941c3222765c09e316160d6e3a",
-      "plan_snapshot": null
-    },
-    {
-      "at": "2027-01-01T14:49:13.437933+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 2,
-      "snapshot": "a8d94053033b2c49f73aa7fbeda8d357f9d49b0290ba9d197b19aac3ce8708b4",
-      "plan_snapshot": null
-    },
-    {
-      "at": "2027-01-02T00:17:03.438583+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 3,
-      "snapshot": "821e6fbdcd49d5f0072f80fec89e5b7e517e9ab3c0f58bb9332333b18baada78",
-      "plan_snapshot": null
-    },
-    {
-      "at": "2027-01-02T04:15:39.496982+00:00",
-      "phase": "reviewing",
-      "stage": "result",
-      "attempt": 4,
-      "snapshot": "bdaaf8d91faeb1e098e83abd9e7c8f2320ed8ea0f1cf6ef325ca422497250219",
-      "plan_snapshot": null
-    }
-  ],
-  "approved_plan_snapshot": "b24be77cd1fc41e6b0cd257441caa7f0ea23107de08b27fed187e4aec3c4e550",
-  "started": true,
-  "verify_attempts": 7,
-  "review_attempts": 4,
-  "review_extensions": [
-    {
-      "reason": "사용자가 2027-01-02에 '통과할 때까지 허락'을 선택했다. admin-logs의 결과 검증에만 적용한다.",
-      "at": "2027-01-02T03:17:05.934314+00:00"
-    }
-  ],
-  "review_limit": 4
+  "updated_at": "2027-01-02T04:17:59.116855+00:00"
 }
