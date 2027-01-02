@@ -85,9 +85,12 @@ M	apps/jbank-api/src/test/java/com/jbank/integration/ProductServiceIntegrationTe
 M	apps/jbank-api/src/test/java/com/jbank/integration/TransactionHistoryServiceIntegrationTest.java
 M	apps/jbank-api/src/test/java/com/jbank/integration/WithdrawalServiceIntegrationTest.java
 M	contracts/openapi/openapi.yaml
+M	"docs/01_J-Bank_\354\232\224\352\265\254\354\202\254\355\225\255\353\252\205\354\204\270\354\204\234.md"
 M	docs/02_J-Bank_ERD.md
 M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+M	"docs/04_J-Bank_\355\231\224\353\251\264\355\224\214\353\241\234\354\232\260\354\260\250\355\212\270.md"
 M	"docs/06_J-Bank_\354\235\270\355\224\204\353\235\274\354\225\204\355\202\244\355\205\215\354\262\230.md"
+M	"docs/10_J-Bank_\355\217\264\353\215\224\352\265\254\354\241\260.md"
 M	"docs/11_J-Bank_\354\225\214\353\240\244\354\247\204\355\225\234\352\263\204\354\231\200\352\260\234\354\204\240\352\263\274\354\240\234.md"
 A	docs/adr/0021-double-entry-and-daily-closing.md
 A	"docs/devlog/2027-01-02_\353\263\265\354\213\235\353\266\200\352\270\260\354\231\200\354\235\274\353\247\210\352\260\220.md"
@@ -144,10 +147,10 @@ M	infra/compose/tests/boot-test.sh
  .../jbank/ledger/domain/ClosingBlockReason.java    |  11 +
  .../jbank/ledger/domain/ClosingMismatchReason.java |  19 +
  .../java/com/jbank/ledger/domain/GlAccount.java    |  32 ++
- .../main/java/com/jbank/ledger/domain/GlEntry.java |  91 +++++
+ .../main/java/com/jbank/ledger/domain/GlEntry.java |  68 ++++
  .../domain/LedgerEntryImmutabilityGuard.java       |   6 +-
- .../jbank/ledger/repository/GlEntryRepository.java |  10 +
- .../com/jbank/ledger/service/LedgerPosting.java    |  35 ++
+ .../jbank/ledger/repository/GlEntryRepository.java |  43 +++
+ .../com/jbank/ledger/service/LedgerPosting.java    |  37 ++
  .../com/jbank/product/service/ProductService.java  |   2 +-
  .../reconciliation/domain/GeneralLedgerCheck.java  |  45 +++
  .../reconciliation/domain/ReconciliationRun.java   |  18 +-
@@ -161,7 +164,7 @@ M	infra/compose/tests/boot-test.sh
  .../batch/closing/DailyClosingServiceTest.java     |  54 +++
  .../LedgerReconciliationTaskletTest.java           |  26 +-
  .../jbank/concurrency/AbstractConcurrencyTest.java |   2 +
- .../AbstractAccountingIntegrationTest.java         | 305 +++++++++++++++
+ .../AbstractAccountingIntegrationTest.java         | 302 +++++++++++++++
  .../AdminAccountingIntegrationTest.java            | 376 +++++++++++++++++++
  .../integration/AdminBatchIntegrationTest.java     |  29 +-
  .../integration/AdminQueryPlanIntegrationTest.java |  79 +++-
@@ -171,20 +174,23 @@ M	infra/compose/tests/boot-test.sh
  .../integration/DemoOperatorIntegrationTest.java   |   3 +-
  .../integration/DepositServiceIntegrationTest.java |   2 +
  .../GeneralLedgerCheckIntegrationTest.java         | 174 +++++++++
- .../jbank/integration/GlEntryIntegrationTest.java  | 210 +++++++++++
+ .../jbank/integration/GlEntryIntegrationTest.java  | 219 +++++++++++
  .../integration/GlMigrationIntegrationTest.java    | 275 ++++++++++++++
  .../jbank/integration/GlRepairIntegrationTest.java | 208 +++++++++++
  .../LedgerReconciliationJobIntegrationTest.java    |  24 +-
  .../OperatorAccessMatrixIntegrationTest.java       |  28 +-
- .../integration/ProductServiceIntegrationTest.java |   8 +
+ .../integration/ProductServiceIntegrationTest.java |  23 +-
  .../TransactionHistoryServiceIntegrationTest.java  |  26 ++
  .../WithdrawalServiceIntegrationTest.java          |   2 +
  contracts/openapi/openapi.yaml                     | 387 +++++++++++++++++++
+ ...225\255\353\252\205\354\204\270\354\204\234.md" |  21 +-
  docs/02_J-Bank_ERD.md                              |  41 +-
  "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |  19 +-
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |   5 +
  ...225\204\355\202\244\355\205\215\354\262\230.md" |   2 +-
+ ...217\264\353\215\224\352\265\254\354\241\260.md" |   6 +-
  ...260\234\354\204\240\352\263\274\354\240\234.md" |  30 +-
- docs/adr/0021-double-entry-and-daily-closing.md    |  68 ++++
+ docs/adr/0021-double-entry-and-daily-closing.md    |  69 ++++
  ...231\200\354\235\274\353\247\210\352\260\220.md" |  42 +++
  docs/devlog/README.md                              |   1 +
  docs/runbook/accounting-repair.sql                 |  61 +++
@@ -193,5 +199,5 @@ M	infra/compose/tests/boot-test.sh
  infra/compose/host/boot.sh                         |   4 +-
  infra/compose/run-batch.sh                         |   2 +-
  infra/compose/tests/boot-test.sh                   |  15 +
- 93 files changed, 6411 insertions(+), 91 deletions(-)
+ 96 files changed, 6460 insertions(+), 108 deletions(-)
 
