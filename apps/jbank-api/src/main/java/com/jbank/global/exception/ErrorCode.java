@@ -12,6 +12,8 @@ public enum ErrorCode {
   COMMON_007_CSRF_TOKEN_INVALID(HttpStatus.FORBIDDEN, "위조 방지 토큰 누락 또는 쿠키 값과 헤더 값 불일치"),
   COMMON_008_METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드"),
   COMMON_009_UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type"),
+  COMMON_010_TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 뒤 다시 시도해주세요"),
+  COMMON_011_SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지금은 처리할 수 없습니다. 잠시 뒤 다시 시도해주세요"),
 
   ACC_001_DUPLICATE_RESIDENT_REG_NO(HttpStatus.CONFLICT, "이미 등록된 실명번호입니다"),
   ACC_003_EDD_EVIDENCE_INSUFFICIENT(
@@ -25,6 +27,10 @@ public enum ErrorCode {
   ACC_010_HOLD_AMOUNT_REMAINS(HttpStatus.CONFLICT, "지급정지 금액이 남아있어 해지할 수 없습니다"),
   ACC_011_DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 로그인ID입니다"),
   ACC_012_PENDING_CREDIT_EXISTS(HttpStatus.CONFLICT, "처리 중인 입금이 있어 해지할 수 없습니다"),
+  ACC_013_ACTIVE_CONTRACT_EXISTS(HttpStatus.CONFLICT, "가입 중인 상품이 있어 해지할 수 없습니다"),
+  ACC_014_SCHEDULED_TRANSFER_EXISTS(HttpStatus.CONFLICT, "진행 중인 예약·자동이체가 있어 해지할 수 없습니다. 먼저 취소해주세요"),
+  ACC_015_RELEASE_APPROVAL_REQUIRED(HttpStatus.CONFLICT, "정상으로 되돌리려면 해제 요청과 다른 운영자의 승인이 필요합니다"),
+  ACC_016_SELF_APPROVAL_NOT_ALLOWED(HttpStatus.FORBIDDEN, "본인이 요청한 해제는 승인할 수 없습니다"),
 
   TXN_001_INSUFFICIENT_BALANCE(HttpStatus.CONFLICT, "출금 가능 금액을 초과했습니다"),
   TXN_002_SAME_ACCOUNT_TRANSFER(HttpStatus.BAD_REQUEST, "출금계좌와 입금계좌가 동일합니다"),
@@ -37,6 +43,11 @@ public enum ErrorCode {
   AUTH_003_REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "갱신 쿠키가 만료, 위조 또는 이미 사용되어 폐기되었습니다"),
   AUTH_004_OTP_MISMATCH(HttpStatus.BAD_REQUEST, "입력한 OTP가 발급된 값과 다릅니다"),
   AUTH_005_OTP_EXPIRED(HttpStatus.GONE, "OTP 유효시간(3분)이 지났습니다"),
+  AUTH_006_PHONE_VERIFICATION_REQUIRED(HttpStatus.BAD_REQUEST, "휴대폰 인증을 다시 받아주세요"),
+  AUTH_007_PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "임시 비밀번호를 먼저 변경해주세요"),
+  AUTH_008_CURRENT_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 일치하지 않습니다"),
+
+  SCH_001_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "진행 중인 예약·자동이체는 20건까지 등록할 수 있습니다"),
 
   PRD_001_MIN_AMOUNT_NOT_MET(HttpStatus.BAD_REQUEST, "최소 가입금액에 미달합니다"),
   PRD_002_PRODUCT_NOT_AVAILABLE(HttpStatus.CONFLICT, "판매 중지된 상품입니다");

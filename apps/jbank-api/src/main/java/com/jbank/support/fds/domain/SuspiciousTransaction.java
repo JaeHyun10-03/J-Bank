@@ -43,6 +43,25 @@ public class SuspiciousTransaction {
   @Column(name = "created_at", nullable = false)
   private OffsetDateTime createdAt;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "case_status", nullable = false, length = 20)
+  private SuspiciousCaseStatus caseStatus;
+
+  @Column(name = "assigned_to")
+  private Long assignedTo;
+
+  @Column(name = "assigned_at")
+  private OffsetDateTime assignedAt;
+
+  @Column(name = "concluded_by")
+  private Long concludedBy;
+
+  @Column(name = "concluded_at")
+  private OffsetDateTime concludedAt;
+
+  @Column(name = "conclusion_memo", length = 500)
+  private String conclusionMemo;
+
   protected SuspiciousTransaction() {}
 
   public SuspiciousTransaction(
@@ -59,10 +78,58 @@ public class SuspiciousTransaction {
     this.detail = detail;
     this.detectedAt = detectedAt;
     this.createdAt = OffsetDateTime.now();
+    this.caseStatus = SuspiciousCaseStatus.OPEN;
+  }
+
+  /** 미확인 건의 담당자가 된다. 행을 잠근 뒤에 부른다. */
+  public void assign(Long operatorId) {
+    requireStatus(SuspiciousCaseStatus.OPEN);
+    this.caseStatus = SuspiciousCaseStatus.INVESTIGATING;
+    this.assignedTo = operatorId;
+    this.assignedAt = OffsetDateTime.now();
+  }
+
+  /** 확인 중인 건의 결론을 낸다. 결론은 다시 바꿀 수 없다. 행을 잠근 뒤에 부른다. */
+  public void conclude(SuspiciousCaseStatus result, String memo, Long operatorId) {
+    requireStatus(SuspiciousCaseStatus.INVESTIGATING);
+    this.caseStatus = result;
+    this.conclusionMemo = memo;
+    this.concludedBy = operatorId;
+    this.concludedAt = OffsetDateTime.now();
+  }
+
+  private void requireStatus(SuspiciousCaseStatus expected) {
+    if (caseStatus != expected) {
+      throw new IllegalStateException("처리 상태가 " + expected + "가 아닙니다: " + caseStatus);
+    }
   }
 
   public Long getSuspiciousTransactionId() {
     return suspiciousTransactionId;
+  }
+
+  public SuspiciousCaseStatus getCaseStatus() {
+    return caseStatus;
+  }
+
+  public Long getAssignedTo() {
+    return assignedTo;
+  }
+
+  public OffsetDateTime getAssignedAt() {
+    return assignedAt;
+  }
+
+  public Long getConcludedBy() {
+    return concludedBy;
+  }
+
+  public OffsetDateTime getConcludedAt() {
+    return concludedAt;
+  }
+
+  public String getConclusionMemo() {
+    return conclusionMemo;
   }
 
   public Long getTransactionId() {

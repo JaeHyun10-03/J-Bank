@@ -3,7 +3,7 @@ package com.jbank.auth.jwt;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
-/** API설계 2.2절의 쿠키 3종. XSRF-TOKEN만 HttpOnly를 뺀다 — 클라이언트가 읽어 헤더에 복사해야 한다. */
+/** API설계 2.2절의 고객 쿠키 3종과 운영자 쿠키 2종. CSRF 쿠키만 HttpOnly를 뺀다 — 클라이언트가 읽어 헤더에 복사해야 한다. */
 @Component
 public class AuthCookieFactory {
 
@@ -35,6 +35,24 @@ public class AuthCookieFactory {
 
   public ResponseCookie clearedCsrfTokenCookie() {
     return build("XSRF-TOKEN", "", false, 0);
+  }
+
+  public ResponseCookie operatorTokenCookie(String token) {
+    return build(
+        "operator_token", token, true, jwtTokenProvider.getOperatorTokenTtl().getSeconds());
+  }
+
+  public ResponseCookie operatorCsrfTokenCookie(String token) {
+    return build(
+        "OPERATOR-XSRF-TOKEN", token, false, jwtTokenProvider.getOperatorTokenTtl().getSeconds());
+  }
+
+  public ResponseCookie clearedOperatorTokenCookie() {
+    return build("operator_token", "", true, 0);
+  }
+
+  public ResponseCookie clearedOperatorCsrfTokenCookie() {
+    return build("OPERATOR-XSRF-TOKEN", "", false, 0);
   }
 
   private ResponseCookie build(String name, String value, boolean httpOnly, long maxAgeSeconds) {

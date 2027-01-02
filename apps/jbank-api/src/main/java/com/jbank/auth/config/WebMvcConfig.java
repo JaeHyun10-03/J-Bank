@@ -11,5 +11,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
   @Override
   public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
     resolvers.add(new CurrentCustomerIdArgumentResolver());
+    resolvers.add(new CurrentOperatorIdArgumentResolver());
   }
 }

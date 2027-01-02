@@ -2,13 +2,13 @@ package com.jbank.batch.ctr;
 
 import com.jbank.account.domain.Account;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.batch.BankDay;
 import com.jbank.support.ctr.domain.CtrReportQueue;
 import com.jbank.support.ctr.repository.CtrReportQueueRepository;
 import com.jbank.transfer.repository.AccountCashTotal;
 import com.jbank.transfer.repository.TransactionRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -48,8 +48,8 @@ public class CtrDetectionTasklet implements Tasklet {
 
   @Override
   public RepeatStatus execute(StepContribution contribution, ChunkContext chunkContext) {
-    var startOfDay = runDate.atStartOfDay(ZoneId.systemDefault()).toOffsetDateTime();
-    var endOfDay = runDate.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toOffsetDateTime();
+    var startOfDay = BankDay.startOf(runDate);
+    var endOfDay = BankDay.startOf(runDate.plusDays(1));
 
     List<AccountCashTotal> accountTotals =
         transactionRepository.sumCashByAccount(startOfDay, endOfDay);

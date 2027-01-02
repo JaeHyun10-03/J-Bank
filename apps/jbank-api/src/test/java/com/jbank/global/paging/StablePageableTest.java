@@ -33,6 +33,17 @@ class StablePageableTest {
   }
 
   @Test
+  void 최신순은_고유키_내림차순을_마지막에_붙인다() {
+    assertThat(StablePageable.newestFirst(PageRequest.of(1, 5), "transactionId").getSort())
+        .isEqualTo(Sort.by(Sort.Order.desc("transactionId")));
+    assertThat(
+            StablePageable.newestFirst(
+                    PageRequest.of(1, 5, Sort.by("amount").ascending()), "transactionId")
+                .getSort())
+        .isEqualTo(Sort.by(Sort.Order.asc("amount"), Sort.Order.desc("transactionId")));
+  }
+
+  @Test
   void 페이지가_없는_요청에도_정렬을_붙인다() {
     Pageable result = StablePageable.of(Pageable.unpaged(), "accountId");
 

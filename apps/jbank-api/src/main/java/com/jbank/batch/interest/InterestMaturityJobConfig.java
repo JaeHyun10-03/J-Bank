@@ -1,10 +1,10 @@
 package com.jbank.batch.interest;
 
+import com.jbank.batch.BankDay;
 import com.jbank.batch.lock.SingleInstanceJobExecutionListener;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.repository.ProductContractRepository;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.redisson.api.RedissonClient;
@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 
-/** 만기 도래 계약에 이자를 지급하고 계약을 만기 상태로 전환한다(구현계획 W5). 청크 크기는 W6에서 측정 후 조정. */
+/** 만기 도래 계약에 원금과 이자를 지급하고 계약을 만기 상태로 전환한다(구현계획 W5). 청크 크기는 W6에서 측정 후 조정. */
 @Configuration
 public class InterestMaturityJobConfig {
 
@@ -59,11 +59,7 @@ public class InterestMaturityJobConfig {
       ProductContractRepository productContractRepository,
       @Value("#{jobParameters['runDate']}") String runDate) {
     // 기준일 당일 만기까지 포함하려고 다음날 자정을 배타적 상한으로 쓴다.
-    var exclusiveUpperBound =
-        LocalDate.parse(runDate)
-            .plusDays(1)
-            .atStartOfDay(ZoneId.systemDefault())
-            .toOffsetDateTime();
+    var exclusiveUpperBound = BankDay.startOf(LocalDate.parse(runDate).plusDays(1));
 
     RepositoryItemReader<ProductContract> reader = new RepositoryItemReader<>();
     reader.setRepository(productContractRepository);

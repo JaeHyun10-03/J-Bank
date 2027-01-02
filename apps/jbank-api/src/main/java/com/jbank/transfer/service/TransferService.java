@@ -14,6 +14,7 @@ import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionException;
 import com.jbank.transfer.domain.TransactionStatus;
 import com.jbank.transfer.domain.TransactionType;
+import com.jbank.transfer.dto.ScheduledExecution;
 import com.jbank.transfer.dto.TransferResponse;
 import com.jbank.transfer.repository.PendingCreditRepository;
 import com.jbank.transfer.repository.TransactionRepository;
@@ -24,10 +25,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TransferService {
+
+  // 감사로그의 행위자 종류. 예약 실행은 사람이 누른 것이 아니라 SYSTEM이다.
+  private static final String CUSTOMER = "CUSTOMER";
+  private static final String SYSTEM = "SYSTEM";
 
   private final AccountRepository accountRepository;
   private final TransactionRepository transactionRepository;
@@ -37,6 +43,8 @@ public class TransferService {
   private final ApplicationEventPublisher eventPublisher;
   private final OtpService otpService;
   private final BigDecimal otpThresholdAmount;
+  // 문자를 보내지 않는 데모에서 인증번호를 화면에 보여주려고 켠다. 켜면 2차 인증의 보안 효과가 없으므로 기본은 꺼짐이다.
+  private final boolean otpDemoExpose;
   private final TransferLockStrategy lockStrategy;
 
   public TransferService(
@@ -48,6 +56,7 @@ public class TransferService {
       ApplicationEventPublisher eventPublisher,
       OtpService otpService,
       @Value("${jbank.transfer.otp.threshold-amount:10000000}") BigDecimal otpThresholdAmount,
+      @Value("${jbank.transfer.otp.demo-expose:false}") boolean otpDemoExpose,
       TransferLockStrategy lockStrategy) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
@@ -57,6 +66,7 @@ public class TransferService {
     this.eventPublisher = eventPublisher;
     this.otpService = otpService;
     this.otpThresholdAmount = otpThresholdAmount;
+    this.otpDemoExpose = otpDemoExpose;
     this.lockStrategy = lockStrategy;
   }
 
@@ -133,11 +143,12 @@ public class TransferService {
       // 금액을 지급정지로 잡아두지 않으면 같은 잔액으로 여러 건의 대기 거래를 만들 수 있다.
       from.hold(amount);
       transaction.markPendingOtp();
-      otpService.issue(transaction.getTransactionId());
-      return toResponse(transaction, from.getCurrentBalanceCache());
+      String code = otpService.issue(transaction.getTransactionId());
+      TransferResponse response = toResponse(transaction, from.getCurrentBalanceCache());
+      return otpDemoExpose ? response.withDemoOtpCode(code) : response;
     }
 
-    executeTransfer(transaction, from, to);
+    executeTransfer(transaction, from, to, CUSTOMER, String.valueOf(requestingCustomerId));
     return toResponse(transaction, from.getCurrentBalanceCache());
   }
 
@@ -155,27 +166,77 @@ public class TransferService {
       throw new TransactionException(ErrorCode.TXN_005_TRANSACTION_NOT_PENDING);
     }
 
-    // 즉시 이체와 같은 락 모드(송금 NO KEY UPDATE, 수신 KEY SHARE). 수신 계좌 상태는 다시 보지 않는다 —
-    // 인증 대기 이체가 들어올 계좌는 해지가 거절되므로(ACC_012) 여기서 해지된 계좌를 만날 수 없다.
-    Mode mode = lockStrategy.mode();
-    boolean forUpdate = mode != Mode.CURRENT;
-    Account from;
-    Account to;
-    if (mode == Mode.UNSORTED_FOR_UPDATE
-        || transaction.getFromAccountId() < transaction.getToAccountId()) {
-      from = lockSender(transaction.getFromAccountId(), forUpdate);
-      to = lockReceiver(transaction.getToAccountId(), forUpdate);
-    } else {
-      to = lockReceiver(transaction.getToAccountId(), forUpdate);
-      from = lockSender(transaction.getFromAccountId(), forUpdate);
+    // 즉시 이체와 같은 락 모드(송금 NO KEY UPDATE, 수신 KEY SHARE). 둘 다 정지의 FOR UPDATE와 충돌하므로
+    // 정지가 먼저 커밋되면 아래에서 막히고, 이 이체가 먼저면 정지가 기다린다.
+    LockedAccounts accounts =
+        lockAccounts(transaction.getFromAccountId(), transaction.getToAccountId());
+    Account from = accounts.from();
+    // 이체를 요청한 뒤 정지·휴면이 된 계좌에서 돈이 나가거나 그 계좌로 들어가지 않게 한다. 거래 취소는 이
+    // 트랜잭션이 되돌려진 뒤 OtpVerificationService가 따로 한다.
+    if (from.getStatus() != AccountStatus.ACTIVE) {
+      throw new AccountException(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
+    }
+    if (accounts.to().getStatus() != AccountStatus.ACTIVE) {
+      throw new TransactionException(ErrorCode.TXN_004_COUNTERPARTY_ACCOUNT_INVALID);
     }
 
     from.release(transaction.getAmount());
-    executeTransfer(transaction, from, to);
+    // 인증번호를 넣은 사람이 보내는 계좌의 주인인지는 OtpVerificationService가 먼저 확인했다.
+    executeTransfer(
+        transaction, from, accounts.to(), CUSTOMER, String.valueOf(from.getCustomerId()));
     return toResponse(transaction, from.getCurrentBalanceCache());
   }
 
-  private void executeTransfer(Transaction transaction, Account from, Account to) {
+  /**
+   * 예약이체 한 회차를 실행한다. 예약을 잠근 트랜잭션에 반드시 참여해, 회차 결과와 함께 커밋되거나 함께 되돌려진다. 인증은 등록할 때 마쳤으므로 임계금액을 넘어도 인증
+   * 대기로 보내지 않는다.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public ScheduledExecution executeScheduled(
+      Long fromAccountId, Long toAccountId, BigDecimal amount, String transactionKey, String memo) {
+    // 멱등 재요청으로 보고 성공을 돌려주면 돈이 빠지지 않은 회차가 완료로 남는다. 키는 로그에 남지 않게 메시지에서 뺀다.
+    if (transactionRepository.findByIdempotencyKey(transactionKey).isPresent()) {
+      throw new IllegalStateException("예약이체 실행용 거래 키의 거래가 이미 있습니다");
+    }
+    LockedAccounts accounts = lockAccounts(fromAccountId, toAccountId);
+    Account from = accounts.from();
+    if (from.getStatus() != AccountStatus.ACTIVE) {
+      return ScheduledExecution.rejected(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
+    }
+    if (accounts.to().getStatus() != AccountStatus.ACTIVE) {
+      return ScheduledExecution.rejected(ErrorCode.TXN_004_COUNTERPARTY_ACCOUNT_INVALID);
+    }
+    if (from.getAvailableBalance().compareTo(amount) < 0) {
+      return ScheduledExecution.rejected(ErrorCode.TXN_001_INSUFFICIENT_BALANCE);
+    }
+    Transaction transaction =
+        transactionRepository.save(
+            new Transaction(
+                TransactionType.TRANSFER,
+                from.getAccountId(),
+                accounts.to().getAccountId(),
+                amount,
+                transactionKey,
+                memo));
+    executeTransfer(transaction, from, accounts.to(), SYSTEM, null);
+    return ScheduledExecution.succeeded(transaction.getTransactionId());
+  }
+
+  private record LockedAccounts(Account from, Account to) {}
+
+  private LockedAccounts lockAccounts(Long fromAccountId, Long toAccountId) {
+    Mode mode = lockStrategy.mode();
+    boolean forUpdate = mode != Mode.CURRENT;
+    if (mode == Mode.UNSORTED_FOR_UPDATE || fromAccountId < toAccountId) {
+      Account from = lockSender(fromAccountId, forUpdate);
+      return new LockedAccounts(from, lockReceiver(toAccountId, forUpdate));
+    }
+    Account to = lockReceiver(toAccountId, forUpdate);
+    return new LockedAccounts(lockSender(fromAccountId, forUpdate), to);
+  }
+
+  private void executeTransfer(
+      Transaction transaction, Account from, Account to, String actorType, String actorId) {
     BigDecimal amount = transaction.getAmount();
     OffsetDateTime occurredAt = OffsetDateTime.now();
     from.debit(amount);
@@ -198,6 +259,8 @@ public class TransferService {
             from.getAccountId(),
             to.getAccountId(),
             amount,
+            actorType,
+            actorId,
             occurredAt));
   }
 

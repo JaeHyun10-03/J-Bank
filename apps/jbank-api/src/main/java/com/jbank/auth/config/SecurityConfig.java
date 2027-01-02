@@ -31,6 +31,8 @@ public class SecurityConfig {
     "/swagger-ui/**",
     "/swagger-ui.html",
     "/api/v1/customers",
+    "/api/v1/customers/phone-verifications", // 가입 전이라 로그인할 수 없다
+    "/api/v1/customers/phone-verifications/*/confirm",
     "/api/v1/auth/login",
     "/api/v1/auth/refresh",
     "/actuator/health/**", // kubelet이 인증 없이 readiness/liveness probe를 호출해야 함
@@ -61,6 +63,14 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(new PrometheusScrapeRequestMatcher(environment))
                     .permitAll()
+                    // 운영자 경로는 OperatorSecurityConfig가 먼저 받는다. 그 설정이 빠지거나 순서가
+                    // 바뀌어도 고객에게 열리지 않도록 여기서도 막는다.
+                    .requestMatchers(OperatorSecurityConfig.OPERATOR_PATHS)
+                    .denyAll()
+                    // 고객 API는 인증 주체를 고객ID로 해석한다. 다른 종류의 인증 주체가 생겨도
+                    // 번호가 같은 고객으로 처리되지 않도록 역할까지 확인한다.
+                    .requestMatchers("/api/v1/**")
+                    .hasRole("CUSTOMER")
                     .anyRequest()
                     .authenticated())
         .exceptionHandling(
@@ -78,7 +88,7 @@ public class SecurityConfig {
   // 호출하지만, 프록시가 브라우저의 Origin 헤더를 그대로 넘기므로 여기서 CORS 검사를 받는다. 그래서 두
   // 프론트 출처도 허용한다. api.j-bank.site는 운영 Swagger용이다. Caddy가 TLS를 끝내 앱은 요청을 http로
   // 보므로, 같은 출처인 https Swagger의 POST도 교차 출처로 판정된다. 운영 도메인이 바뀌면 이 값도 바꿔야 한다.
-  private CorsConfigurationSource corsConfigurationSource() {
+  static CorsConfigurationSource corsConfigurationSource() {
     CorsConfiguration configuration = new CorsConfiguration();
     configuration.setAllowedOrigins(
         List.of(

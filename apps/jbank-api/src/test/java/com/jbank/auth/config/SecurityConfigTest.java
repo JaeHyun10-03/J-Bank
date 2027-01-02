@@ -31,6 +31,11 @@ class SecurityConfigTest {
     assertThat(matchesAny(parser, patterns, "/api/v1/auth/login")).isTrue();
     assertThat(matchesAny(parser, patterns, "/api/v1/auth/refresh")).isTrue();
     assertThat(matchesAny(parser, patterns, "/api/v1/customers")).isTrue();
+    assertThat(matchesAny(parser, patterns, "/api/v1/customers/phone-verifications")).isTrue();
+    assertThat(matchesAny(parser, patterns, "/api/v1/customers/phone-verifications/1/confirm"))
+        .isTrue();
+    // 같은 앞부분을 쓰는 다른 고객 API까지 열리지 않아야 한다.
+    assertThat(matchesAny(parser, patterns, "/api/v1/customers/1/edd")).isFalse();
   }
 
   @Test

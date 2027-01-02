@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jbank.testsupport.PhoneVerifications;
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -42,6 +43,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @TestPropertySource(
     properties = {
       "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false",
+      PhoneVerifications.DEMO_EXPOSE,
       "logging.level.org.springframework.web=TRACE"
     })
 @AutoConfigureMockMvc
@@ -171,12 +174,16 @@ class MalformedRequestIntegrationTest {
             .toList();
     softly
         .assertThat(resolved)
-        .hasSize(2)
-        .allMatch(line -> line.contains("rejected value [***]"))
-        .anyMatch(line -> line.contains("on field 'otpCode'"))
-        .anyMatch(line -> line.contains("on field 'memo'"));
-    softly.assertThat(resolved).noneMatch(line -> line.contains("MARK"));
-    softly.assertThat(output.getAll().contains("MARKOTP")).as("로그에 없어야 함: OTP").isFalse();
+        .singleElement()
+        .asString()
+        .contains("rejected value [***]", "on field 'otpCode'");
+    // 이체는 멱등키 헤더에도 제약이 있어 본문 검증 실패가 다른 예외로 온다. 그 예외의 로그에는 값이 없다.
+    softly
+        .assertThat(output.getAll())
+        .contains("Resolved [org.springframework.web.method.annotation.HandlerMethodValidation");
+    for (String mark : List.of("MARKOTP", "MARKMEMO")) {
+      softly.assertThat(output.getAll().contains(mark)).as("로그에 없어야 함: " + mark).isFalse();
+    }
     softly.assertAll();
   }
 
@@ -201,9 +208,7 @@ class MalformedRequestIntegrationTest {
             "/api/v1/products?sort=MARKSORT",
             customer + "/accounts?sort=MARKSORT",
             customer + "/contracts?sort=MARKSORT",
-            account + "/transactions?sort=MARKSORT",
-            "/api/v1/admin/audit-logs?sort=MARKSORT",
-            "/api/v1/admin/suspicious-transactions?sort=MARKSORT")) {
+            account + "/transactions?sort=MARKSORT")) {
       assertRejected(softly, url, perform(withSession(get(url), session)), 400, BAD_REQUEST);
     }
     softly.assertAll();
@@ -264,10 +269,14 @@ class MalformedRequestIntegrationTest {
   }
 
   private Session signUp(String loginId, String residentRegNo) throws Exception {
+    Map<String, String> body = customer(loginId, residentRegNo);
+    // 가입에는 휴대폰 인증이 필요하다. 번호마다 발급 횟수가 제한돼 고객마다 다른 번호를 쓴다.
+    body.put("phone", "010-7392-58" + loginId.substring(loginId.length() - 2));
+    body.put(
+        "phoneVerificationId",
+        PhoneVerifications.verified(mockMvc, objectMapper, body.get("phone")).toString());
     MockHttpServletResponse registered =
-        perform(
-            post("/api/v1/customers")
-                .content(objectMapper.writeValueAsString(customer(loginId, residentRegNo))));
+        perform(post("/api/v1/customers").content(objectMapper.writeValueAsString(body)));
     assertThat(registered.getStatus()).isEqualTo(201);
     MockHttpServletResponse login =
         perform(

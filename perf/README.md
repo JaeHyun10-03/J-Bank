@@ -319,7 +319,7 @@ W6 화요일분에서 "로컬 계좌 3개로는 재현 불가"로 보류한 병�
 ### 실행
 
 전체 1회 측정은 `perf/run-10m.sh` 하나로 끝난다. 선행 조건: `scripts/dev.sh core`,
-백엔드 기동(`--spring.profiles.active=local`), k6 설치.
+백엔드 기동(`--spring.profiles.active=local`, 가입용 `JBANK_SIGNUP_PHONE_DEMO_EXPOSE=true`), k6 설치.
 
 ```bash
 perf/run-10m.sh

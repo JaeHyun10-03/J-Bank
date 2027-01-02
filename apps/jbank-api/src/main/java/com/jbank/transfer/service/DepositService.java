@@ -4,16 +4,20 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountException;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.common.event.AuditEvent;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.ledger.domain.EntryType;
+import com.jbank.ledger.domain.GlAccount;
 import com.jbank.ledger.domain.LedgerEntry;
-import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.ledger.service.LedgerPosting;
 import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionType;
 import com.jbank.transfer.dto.AccountTransactionResponse;
 import com.jbank.transfer.repository.TransactionRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,18 +27,21 @@ public class DepositService {
 
   private final AccountRepository accountRepository;
   private final TransactionRepository transactionRepository;
-  private final LedgerEntryRepository ledgerEntryRepository;
+  private final LedgerPosting ledgerPosting;
   private final IdempotencyRecovery idempotencyRecovery;
+  private final ApplicationEventPublisher eventPublisher;
 
   public DepositService(
       AccountRepository accountRepository,
       TransactionRepository transactionRepository,
-      LedgerEntryRepository ledgerEntryRepository,
-      IdempotencyRecovery idempotencyRecovery) {
+      LedgerPosting ledgerPosting,
+      IdempotencyRecovery idempotencyRecovery,
+      ApplicationEventPublisher eventPublisher) {
     this.accountRepository = accountRepository;
     this.transactionRepository = transactionRepository;
-    this.ledgerEntryRepository = ledgerEntryRepository;
+    this.ledgerPosting = ledgerPosting;
     this.idempotencyRecovery = idempotencyRecovery;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -56,9 +63,12 @@ public class DepositService {
       throw new AccountException(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
     }
 
+    OffsetDateTime occurredAt = OffsetDateTime.now();
     Transaction transaction =
         new Transaction(
             TransactionType.DEPOSIT, null, account.getAccountId(), amount, idempotencyKey, null);
+    // 완료한 상태로 한 번에 넣는다. 진행 중으로 넣고 고쳐도 커밋 전이라 밖에서는 보이지 않고 쓰기만 한 번 는다.
+    transaction.complete(occurredAt);
     try {
       transaction = transactionRepository.save(transaction);
     } catch (DataIntegrityViolationException e) {
@@ -70,17 +80,25 @@ public class DepositService {
           });
     }
 
-    OffsetDateTime occurredAt = OffsetDateTime.now();
     account.credit(amount);
-    ledgerEntryRepository.save(
+    ledgerPosting.post(
         new LedgerEntry(
             account.getAccountId(),
             transaction.getTransactionId(),
             EntryType.CREDIT,
             amount,
             account.getCurrentBalanceCache(),
-            occurredAt));
-    transaction.complete(occurredAt);
+            occurredAt),
+        GlAccount.CASH);
+    eventPublisher.publishEvent(
+        AuditEvent.byCustomer(
+            account.getCustomerId(),
+            "DEPOSIT_COMPLETED",
+            "TRANSACTION",
+            transaction.getTransactionId(),
+            Map.of(
+                "accountId", String.valueOf(account.getAccountId()),
+                "amount", amount.toPlainString())));
 
     return toResponse(transaction, account.getCurrentBalanceCache());
   }

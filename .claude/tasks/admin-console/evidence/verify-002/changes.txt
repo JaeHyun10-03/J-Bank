@@ -1,0 +1,383 @@
+# 작업 시작 HEAD
+2d15f1bcd2567a3e14984ca35e02fd69abaf61a8
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+A	apps/frontend/__tests__/admin-access.test.ts
+A	apps/frontend/__tests__/admin-shell.test.tsx
+A	apps/frontend/__tests__/admin-work.test.tsx
+M	apps/frontend/__tests__/scheduled-transfer.test.tsx
+M	apps/frontend/__tests__/transfer.test.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/otp/page.tsx
+A	apps/frontend/app/admin/(console)/accounts/[accountId]/page.tsx
+A	apps/frontend/app/admin/(console)/audit-logs/page.tsx
+A	apps/frontend/app/admin/(console)/customers/[customerId]/page.tsx
+A	apps/frontend/app/admin/(console)/customers/page.tsx
+A	apps/frontend/app/admin/(console)/layout.tsx
+A	apps/frontend/app/admin/(console)/operators/page.tsx
+A	apps/frontend/app/admin/(console)/page.tsx
+A	apps/frontend/app/admin/(console)/password/page.tsx
+A	apps/frontend/app/admin/(console)/releases/page.tsx
+A	apps/frontend/app/admin/(console)/suspicious/page.tsx
+A	apps/frontend/app/admin/layout.tsx
+A	apps/frontend/app/admin/login/page.tsx
+A	apps/frontend/components/admin/admin-shell.tsx
+A	apps/frontend/components/admin/case-actions.tsx
+A	apps/frontend/components/admin/parts.tsx
+A	apps/frontend/components/admin/period-fields.tsx
+A	apps/frontend/components/admin/reason-dialog.tsx
+A	apps/frontend/components/admin/release-actions.tsx
+M	apps/frontend/components/bottom-sheet.tsx
+M	apps/frontend/components/text-field.tsx
+A	apps/frontend/e2e/admin.spec.ts
+M	apps/frontend/e2e/helpers.ts
+A	apps/frontend/lib/admin/client.ts
+A	apps/frontend/lib/admin/errors.ts
+A	apps/frontend/lib/admin/format.ts
+A	apps/frontend/lib/admin/labels.ts
+A	apps/frontend/lib/admin/next-path.ts
+A	apps/frontend/lib/admin/operator.tsx
+A	apps/frontend/lib/admin/password-rule.ts
+A	apps/frontend/lib/admin/queries.ts
+A	apps/frontend/lib/admin/use-action.ts
+A	apps/frontend/lib/admin/use-filters.ts
+M	apps/frontend/lib/api-client.ts
+A	apps/frontend/lib/cookie.ts
+A	apps/frontend/lib/use-dialog-focus.ts
+M	apps/frontend/middleware.ts
+M	apps/frontend/types/api.ts
+M	apps/jbank-api/src/main/java/com/jbank/account/controller/AccountController.java
+A	apps/jbank-api/src/main/java/com/jbank/account/domain/AccountReleaseRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/account/domain/ReleaseRequestStatus.java
+M	apps/jbank-api/src/main/java/com/jbank/account/dto/AccountStatusChangeRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/account/repository/AccountReleaseRequestRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/account/repository/AccountRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/account/service/AccountService.java
+A	apps/jbank-api/src/main/java/com/jbank/account/service/PendingReleaseCloser.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminAccountReleaseController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminAuditLogController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminCustomerController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminSummaryController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/controller/AdminSuspiciousTransactionController.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminAccountDetail.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminAccountSummary.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminCustomerDetail.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminCustomerSearchRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminCustomerSummary.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminGradeHistory.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminReleaseRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminSummary.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminSuspiciousTransaction.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/AdminTransaction.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/ReasonRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/dto/SuspiciousConclusionRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/repository/AdminCustomerRepository.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/repository/AdminReleaseRequestRepository.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminAccountReleaseService.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminAuditLogService.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminCustomerService.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminSummaryService.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/AdminSuspiciousTransactionService.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/DemoView.java
+A	apps/jbank-api/src/main/java/com/jbank/admin/service/PersonalDataAccess.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/CsrfDoubleSubmitFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/CurrentOperatorIdArgumentResolver.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/config/DemoRequestLimitFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/OperatorAuthenticationFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/OperatorSecurityConfig.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/config/OperatorViewer.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/RestAccessDeniedHandler.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/controller/OperatorAuthController.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/controller/OperatorManagementController.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/controller/OperatorProfileController.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/domain/Operator.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/domain/OperatorRole.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorCreateRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorLoginResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorPasswordChangeRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorPasswordResetRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorProfileResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorRoleChangeRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/dto/OperatorStatusChangeRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/jwt/JwtTokenProvider.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/repository/OperatorRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/AuthService.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/service/DemoOperatorService.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/LoginAttemptService.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/service/LoginAuditor.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorAuthService.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorBootstrap.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorManagementService.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorPasswordPolicy.java
+M	apps/jbank-api/src/main/java/com/jbank/batch/interest/MaturedContractInterestItemWriter.java
+M	apps/jbank-api/src/main/java/com/jbank/common/event/AccountStatusChangedEvent.java
+A	apps/jbank-api/src/main/java/com/jbank/common/event/AuditEvent.java
+M	apps/jbank-api/src/main/java/com/jbank/common/event/TransferCompletedEvent.java
+A	apps/jbank-api/src/main/java/com/jbank/common/masking/PersonalDataMask.java
+M	apps/jbank-api/src/main/java/com/jbank/global/config/OpenApiConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/global/exception/ErrorCode.java
+A	apps/jbank-api/src/main/java/com/jbank/global/paging/Cursor.java
+A	apps/jbank-api/src/main/java/com/jbank/global/paging/CursorPage.java
+A	apps/jbank-api/src/main/java/com/jbank/global/paging/KeysetPredicates.java
+M	apps/jbank-api/src/main/java/com/jbank/support/audit/AuditLogListener.java
+D	apps/jbank-api/src/main/java/com/jbank/support/audit/controller/AuditLogController.java
+M	apps/jbank-api/src/main/java/com/jbank/support/audit/domain/AuditLog.java
+M	apps/jbank-api/src/main/java/com/jbank/support/audit/dto/AuditLogResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/support/audit/dto/AuditLogSearch.java
+M	apps/jbank-api/src/main/java/com/jbank/support/audit/service/AuditLogService.java
+D	apps/jbank-api/src/main/java/com/jbank/support/fds/controller/SuspiciousTransactionController.java
+A	apps/jbank-api/src/main/java/com/jbank/support/fds/domain/SuspiciousCaseStatus.java
+M	apps/jbank-api/src/main/java/com/jbank/support/fds/domain/SuspiciousTransaction.java
+D	apps/jbank-api/src/main/java/com/jbank/support/fds/dto/SuspiciousTransactionResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/support/fds/dto/SuspiciousTransactionSearch.java
+M	apps/jbank-api/src/main/java/com/jbank/support/fds/repository/SuspiciousTransactionRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/support/fds/service/SuspiciousTransactionService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/controller/TransferController.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/repository/TransactionRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/DepositService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/OtpVerificationService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/TransferService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/WithdrawalService.java
+M	apps/jbank-api/src/main/resources/application.yml
+A	apps/jbank-api/src/main/resources/db/migration/V23__add_audit_log_request_id.sql
+A	apps/jbank-api/src/main/resources/db/migration/V24__index_admin_lists.sql
+A	apps/jbank-api/src/main/resources/db/migration/V25__add_operator_role.sql
+A	apps/jbank-api/src/main/resources/db/migration/V26__index_customer_name_prefix.sql
+A	apps/jbank-api/src/main/resources/db/migration/V27__create_account_release_requests.sql
+A	apps/jbank-api/src/main/resources/db/migration/V28__add_suspicious_case_status.sql
+A	apps/jbank-api/src/main/resources/db/migration/V29__limit_demo_operator_to_one.sql
+M	apps/jbank-api/src/test/java/com/jbank/architecture/DependencyDirectionTest.java
+M	apps/jbank-api/src/test/java/com/jbank/auth/service/AuthServiceTest.java
+M	apps/jbank-api/src/test/java/com/jbank/concurrency/AccountStatusChangeRaceScenarioTest.java
+M	apps/jbank-api/src/test/java/com/jbank/concurrency/ReceiverLockScenarioTest.java
+M	apps/jbank-api/src/test/java/com/jbank/concurrency/SubscribeCloseRaceScenarioTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AbstractAdminIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AbstractRoleIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AccountReleaseIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AccountServiceIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AdminAuditLogIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AdminCustomerIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AdminMigrationIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AdminQueryPlanIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AuditTrailIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/DemoOperatorDisabledIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/DemoOperatorIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/OperatorAccessMatrixIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/OperatorBootstrapTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/OperatorManagementIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/SuspendPendingTransferIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/SuspiciousTransactionCaseIntegrationTest.java
+D	apps/jbank-api/src/test/java/com/jbank/support/audit/controller/AuditLogControllerTest.java
+D	apps/jbank-api/src/test/java/com/jbank/support/audit/service/AuditLogServiceTest.java
+M	apps/jbank-api/src/test/java/com/jbank/testsupport/AuthPostProcessors.java
+A	apps/jbank-api/src/test/java/com/jbank/testsupport/LockWaits.java
+M	contracts/openapi/openapi.yaml
+M	"docs/01_J-Bank_\354\232\224\352\265\254\354\202\254\355\225\255\353\252\205\354\204\270\354\204\234.md"
+M	docs/02_J-Bank_ERD.md
+M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+M	"docs/04_J-Bank_\355\231\224\353\251\264\355\224\214\353\241\234\354\232\260\354\260\250\355\212\270.md"
+M	"docs/05_J-Bank_\355\224\204\353\241\240\355\212\270\354\227\224\353\223\234\352\270\260\354\210\240\354\212\244\355\203\235.md"
+M	"docs/10_J-Bank_\355\217\264\353\215\224\352\265\254\354\241\260.md"
+M	"docs/11_J-Bank_\354\225\214\353\240\244\354\247\204\355\225\234\352\263\204\354\231\200\352\260\234\354\204\240\352\263\274\354\240\234.md"
+M	docs/adr/0016-operator-account.md
+A	docs/adr/0019-admin-roles-and-release-approval.md
+A	"docs/devlog/2027-01-01_\354\226\264\353\223\234\353\257\274\355\231\224\353\251\264\352\263\274\355\225\264\354\240\234\354\212\271\354\235\270.md"
+M	docs/devlog/README.md
+A	docs/runbook/admin-rollback-restore.sql
+A	docs/runbook/admin-rollback.sql
+A	docs/runbook/admin.md
+M	infra/compose/.env.example
+M	infra/compose/docker-compose.yml
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ apps/frontend/__tests__/admin-access.test.ts       |   60 +
+ apps/frontend/__tests__/admin-shell.test.tsx       |  270 ++++
+ apps/frontend/__tests__/admin-work.test.tsx        |  315 +++++
+ .../frontend/__tests__/scheduled-transfer.test.tsx |    7 +-
+ apps/frontend/__tests__/transfer.test.tsx          |   22 +
+ .../app/accounts/[accountId]/transfer/otp/page.tsx |   27 +-
+ .../admin/(console)/accounts/[accountId]/page.tsx  |  226 ++++
+ .../app/admin/(console)/audit-logs/page.tsx        |  209 +++
+ .../(console)/customers/[customerId]/page.tsx      |  114 ++
+ .../app/admin/(console)/customers/page.tsx         |  154 +++
+ apps/frontend/app/admin/(console)/layout.tsx       |   11 +
+ .../app/admin/(console)/operators/page.tsx         |  299 +++++
+ apps/frontend/app/admin/(console)/page.tsx         |   57 +
+ .../frontend/app/admin/(console)/password/page.tsx |   91 ++
+ .../frontend/app/admin/(console)/releases/page.tsx |   93 ++
+ .../app/admin/(console)/suspicious/page.tsx        |  149 +++
+ apps/frontend/app/admin/layout.tsx                 |   11 +
+ apps/frontend/app/admin/login/page.tsx             |   93 ++
+ apps/frontend/components/admin/admin-shell.tsx     |  155 +++
+ apps/frontend/components/admin/case-actions.tsx    |  104 ++
+ apps/frontend/components/admin/parts.tsx           |  288 ++++
+ apps/frontend/components/admin/period-fields.tsx   |   40 +
+ apps/frontend/components/admin/reason-dialog.tsx   |   69 +
+ apps/frontend/components/admin/release-actions.tsx |   90 ++
+ apps/frontend/components/bottom-sheet.tsx          |   36 +-
+ apps/frontend/components/text-field.tsx            |   32 +-
+ apps/frontend/e2e/admin.spec.ts                    |  227 ++++
+ apps/frontend/e2e/helpers.ts                       |   22 +-
+ apps/frontend/lib/admin/client.ts                  |   51 +
+ apps/frontend/lib/admin/errors.ts                  |   41 +
+ apps/frontend/lib/admin/format.ts                  |   46 +
+ apps/frontend/lib/admin/labels.ts                  |  172 +++
+ apps/frontend/lib/admin/next-path.ts               |   26 +
+ apps/frontend/lib/admin/operator.tsx               |   69 +
+ apps/frontend/lib/admin/password-rule.ts           |    8 +
+ apps/frontend/lib/admin/queries.ts                 |   28 +
+ apps/frontend/lib/admin/use-action.ts              |   41 +
+ apps/frontend/lib/admin/use-filters.ts             |   24 +
+ apps/frontend/lib/api-client.ts                    |    7 +-
+ apps/frontend/lib/cookie.ts                        |    5 +
+ apps/frontend/lib/use-dialog-focus.ts              |   42 +
+ apps/frontend/middleware.ts                        |   18 +
+ apps/frontend/types/api.ts                         | 1413 ++++++++++++++++++--
+ .../account/controller/AccountController.java      |    3 +-
+ .../account/domain/AccountReleaseRequest.java      |  114 ++
+ .../jbank/account/domain/ReleaseRequestStatus.java |    9 +
+ .../account/dto/AccountStatusChangeRequest.java    |    5 +-
+ .../AccountReleaseRequestRepository.java           |   31 +
+ .../account/repository/AccountRepository.java      |    4 +
+ .../com/jbank/account/service/AccountService.java  |   18 +-
+ .../account/service/PendingReleaseCloser.java      |   45 +
+ .../controller/AdminAccountReleaseController.java  |   95 ++
+ .../admin/controller/AdminAuditLogController.java  |   63 +
+ .../admin/controller/AdminCustomerController.java  |   80 ++
+ .../admin/controller/AdminSummaryController.java   |   29 +
+ .../AdminSuspiciousTransactionController.java      |   97 ++
+ .../com/jbank/admin/dto/AdminAccountDetail.java    |   45 +
+ .../com/jbank/admin/dto/AdminAccountSummary.java   |   35 +
+ .../com/jbank/admin/dto/AdminCustomerDetail.java   |   53 +
+ .../admin/dto/AdminCustomerSearchRequest.java      |   37 +
+ .../com/jbank/admin/dto/AdminCustomerSummary.java  |   19 +
+ .../com/jbank/admin/dto/AdminGradeHistory.java     |   35 +
+ .../com/jbank/admin/dto/AdminReleaseRequest.java   |   33 +
+ .../java/com/jbank/admin/dto/AdminSummary.java     |    5 +
+ .../admin/dto/AdminSuspiciousTransaction.java      |   62 +
+ .../java/com/jbank/admin/dto/AdminTransaction.java |   29 +
+ .../java/com/jbank/admin/dto/ReasonRequest.java    |    7 +
+ .../admin/dto/SuspiciousConclusionRequest.java     |   11 +
+ .../admin/repository/AdminCustomerRepository.java  |   47 +
+ .../repository/AdminReleaseRequestRepository.java  |   41 +
+ .../admin/service/AdminAccountReleaseService.java  |  230 ++++
+ .../jbank/admin/service/AdminAuditLogService.java  |   31 +
+ .../jbank/admin/service/AdminCustomerService.java  |  248 ++++
+ .../jbank/admin/service/AdminSummaryService.java   |   36 +
+ .../service/AdminSuspiciousTransactionService.java |  147 ++
+ .../java/com/jbank/admin/service/DemoView.java     |  158 +++
+ .../jbank/admin/service/PersonalDataAccess.java    |   76 ++
+ .../jbank/auth/config/CsrfDoubleSubmitFilter.java  |    4 +-
+ .../config/CurrentOperatorIdArgumentResolver.java  |   25 +-
+ .../jbank/auth/config/DemoRequestLimitFilter.java  |   71 +
+ .../auth/config/OperatorAuthenticationFilter.java  |   15 +-
+ .../jbank/auth/config/OperatorSecurityConfig.java  |   77 +-
+ .../java/com/jbank/auth/config/OperatorViewer.java |    8 +
+ .../jbank/auth/config/RestAccessDeniedHandler.java |   17 +-
+ .../auth/controller/OperatorAuthController.java    |   38 +-
+ .../controller/OperatorManagementController.java   |   91 ++
+ .../auth/controller/OperatorProfileController.java |   63 +
+ .../main/java/com/jbank/auth/domain/Operator.java  |   39 +-
+ .../java/com/jbank/auth/domain/OperatorRole.java   |   13 +
+ .../com/jbank/auth/dto/OperatorCreateRequest.java  |   23 +
+ .../com/jbank/auth/dto/OperatorLoginResponse.java  |   12 +-
+ .../auth/dto/OperatorPasswordChangeRequest.java    |   12 +
+ .../auth/dto/OperatorPasswordResetRequest.java     |   11 +
+ .../jbank/auth/dto/OperatorProfileResponse.java    |   20 +
+ .../java/com/jbank/auth/dto/OperatorResponse.java  |   25 +
+ .../jbank/auth/dto/OperatorRoleChangeRequest.java  |    6 +
+ .../auth/dto/OperatorStatusChangeRequest.java      |    6 +
+ .../java/com/jbank/auth/jwt/JwtTokenProvider.java  |   22 +-
+ .../jbank/auth/repository/OperatorRepository.java  |   20 +-
+ .../java/com/jbank/auth/service/AuthService.java   |   12 +-
+ .../jbank/auth/service/DemoOperatorService.java    |  114 ++
+ .../jbank/auth/service/LoginAttemptService.java    |   12 +-
+ .../java/com/jbank/auth/service/LoginAuditor.java  |   63 +
+ .../jbank/auth/service/OperatorAuthService.java    |  143 +-
+ .../com/jbank/auth/service/OperatorBootstrap.java  |   17 +-
+ .../auth/service/OperatorManagementService.java    |  170 +++
+ .../jbank/auth/service/OperatorPasswordPolicy.java |   28 +
+ .../MaturedContractInterestItemWriter.java         |   18 +-
+ .../common/event/AccountStatusChangedEvent.java    |    4 +
+ .../java/com/jbank/common/event/AuditEvent.java    |   59 +
+ .../jbank/common/event/TransferCompletedEvent.java |    3 +
+ .../com/jbank/common/masking/PersonalDataMask.java |   48 +
+ .../com/jbank/global/config/OpenApiConfig.java     |    6 +-
+ .../java/com/jbank/global/exception/ErrorCode.java |    4 +
+ .../main/java/com/jbank/global/paging/Cursor.java  |   54 +
+ .../java/com/jbank/global/paging/CursorPage.java   |   28 +
+ .../com/jbank/global/paging/KeysetPredicates.java  |   54 +
+ .../com/jbank/support/audit/AuditLogListener.java  |   99 +-
+ .../audit/controller/AuditLogController.java       |   49 -
+ .../com/jbank/support/audit/domain/AuditLog.java   |   11 +-
+ .../jbank/support/audit/dto/AuditLogResponse.java  |    6 +-
+ .../jbank/support/audit/dto/AuditLogSearch.java    |   15 +
+ .../support/audit/service/AuditLogService.java     |   79 +-
+ .../SuspiciousTransactionController.java           |   52 -
+ .../support/fds/domain/SuspiciousCaseStatus.java   |   15 +
+ .../support/fds/domain/SuspiciousTransaction.java  |   67 +
+ .../fds/dto/SuspiciousTransactionResponse.java     |   14 -
+ .../fds/dto/SuspiciousTransactionSearch.java       |    9 +
+ .../SuspiciousTransactionRepository.java           |   12 +
+ .../fds/service/SuspiciousTransactionService.java  |   58 +-
+ .../transfer/controller/TransferController.java    |    4 +-
+ .../transfer/repository/TransactionRepository.java |   15 +
+ .../com/jbank/transfer/service/DepositService.java |   17 +-
+ .../transfer/service/OtpVerificationService.java   |   18 +-
+ .../jbank/transfer/service/TransferService.java    |   29 +-
+ .../jbank/transfer/service/WithdrawalService.java  |   17 +-
+ apps/jbank-api/src/main/resources/application.yml  |    2 +
+ .../db/migration/V23__add_audit_log_request_id.sql |    6 +
+ .../db/migration/V24__index_admin_lists.sql        |   13 +
+ .../db/migration/V25__add_operator_role.sql        |    9 +
+ .../migration/V26__index_customer_name_prefix.sql  |    2 +
+ .../V27__create_account_release_requests.sql       |   29 +
+ .../migration/V28__add_suspicious_case_status.sql  |   18 +
+ .../migration/V29__limit_demo_operator_to_one.sql  |    2 +
+ .../architecture/DependencyDirectionTest.java      |   12 +
+ .../com/jbank/auth/service/AuthServiceTest.java    |    4 +-
+ .../AccountStatusChangeRaceScenarioTest.java       |    8 +-
+ .../concurrency/ReceiverLockScenarioTest.java      |    8 +-
+ .../SubscribeCloseRaceScenarioTest.java            |    2 +
+ .../integration/AbstractAdminIntegrationTest.java  |   96 ++
+ .../integration/AbstractRoleIntegrationTest.java   |    2 +-
+ .../integration/AccountReleaseIntegrationTest.java |  428 ++++++
+ .../integration/AccountServiceIntegrationTest.java |    2 +
+ .../integration/AdminAuditLogIntegrationTest.java  |  207 +++
+ .../integration/AdminCustomerIntegrationTest.java  |  260 ++++
+ .../integration/AdminMigrationIntegrationTest.java |  169 +++
+ .../integration/AdminQueryPlanIntegrationTest.java |  255 ++++
+ .../integration/AuditTrailIntegrationTest.java     |  513 +++++++
+ .../DemoOperatorDisabledIntegrationTest.java       |   34 +
+ .../integration/DemoOperatorIntegrationTest.java   |  376 ++++++
+ .../OperatorAccessMatrixIntegrationTest.java       |  308 +++++
+ .../jbank/integration/OperatorBootstrapTest.java   |   15 +
+ .../OperatorManagementIntegrationTest.java         |  262 ++++
+ .../SuspendPendingTransferIntegrationTest.java     |  263 ++++
+ .../SuspiciousTransactionCaseIntegrationTest.java  |  213 +++
+ .../audit/controller/AuditLogControllerTest.java   |   99 --
+ .../support/audit/service/AuditLogServiceTest.java |   49 -
+ .../com/jbank/testsupport/AuthPostProcessors.java  |    4 +-
+ .../test/java/com/jbank/testsupport/LockWaits.java |   55 +
+ contracts/openapi/openapi.yaml                     | 1346 +++++++++++++++++--
+ ...225\255\353\252\205\354\204\270\354\204\234.md" |   23 +-
+ docs/02_J-Bank_ERD.md                              |   53 +-
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |  116 +-
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |   33 +-
+ ...270\260\354\210\240\354\212\244\355\203\235.md" |    3 +-
+ ...217\264\353\215\224\352\265\254\354\241\260.md" |    8 +
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |   32 +-
+ docs/adr/0016-operator-account.md                  |    2 +-
+ docs/adr/0019-admin-roles-and-release-approval.md  |   82 ++
+ ...225\264\354\240\234\354\212\271\354\235\270.md" |   39 +
+ docs/devlog/README.md                              |    1 +
+ docs/runbook/admin-rollback-restore.sql            |   10 +
+ docs/runbook/admin-rollback.sql                    |   20 +
+ docs/runbook/admin.md                              |   68 +
+ infra/compose/.env.example                         |    2 +
+ infra/compose/docker-compose.yml                   |    1 +
+ 186 files changed, 14049 insertions(+), 796 deletions(-)
+

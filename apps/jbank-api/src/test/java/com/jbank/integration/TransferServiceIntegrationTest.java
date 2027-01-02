@@ -10,6 +10,7 @@ import com.jbank.account.domain.AccountType;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.common.crypto.HmacKeyHolder;
 import com.jbank.common.crypto.PiiEncryptionKeyHolder;
+import com.jbank.common.otp.OneTimeCodeStore;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.CustomerStatus;
 import com.jbank.customer.domain.IdentityVerificationMethod;
@@ -166,6 +167,8 @@ class TransferServiceIntegrationTest {
             from.getCustomerId());
 
     assertThat(response.status()).isEqualTo(TransactionStatus.PENDING_OTP);
+    // 데모 설정을 켜지 않은 기본 상태에서는 번호를 응답에 넣지 않는다.
+    assertThat(response.demoOtpCode()).isNull();
     assertThat(response.processedAt()).isNull();
     assertThat(response.fromAccountBalanceAfter()).isEqualByComparingTo("20000000.00");
     Account unchangedFrom = accountRepository.findById(from.getAccountId()).orElseThrow();
@@ -178,7 +181,7 @@ class TransferServiceIntegrationTest {
     assertThat(ledgerEntryRepository.findByAccountId(to.getAccountId())).isEmpty();
     Long transactionId = Long.valueOf(response.transactionId());
     assertThat(otpService.verify(transactionId, "wrong-code"))
-        .isEqualTo(OtpService.VerifyResult.MISMATCH);
+        .isEqualTo(OneTimeCodeStore.Result.MISMATCH);
   }
 
   @Test

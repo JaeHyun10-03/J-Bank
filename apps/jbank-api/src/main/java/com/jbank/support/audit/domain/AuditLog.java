@@ -45,6 +45,9 @@ public class AuditLog {
   @Column(name = "occurred_at", nullable = false)
   private OffsetDateTime occurredAt;
 
+  @Column(name = "request_id", length = 36)
+  private String requestId;
+
   protected AuditLog() {}
 
   public AuditLog(
@@ -54,7 +57,8 @@ public class AuditLog {
       String targetType,
       String targetId,
       Map<String, Object> detail,
-      OffsetDateTime occurredAt) {
+      OffsetDateTime occurredAt,
+      String requestId) {
     this.eventType = eventType;
     this.actorType = actorType;
     this.actorId = actorId;
@@ -62,6 +66,7 @@ public class AuditLog {
     this.targetId = targetId;
     this.detail = detail;
     this.occurredAt = occurredAt;
+    this.requestId = requestId;
   }
 
   public Long getLogId() {
@@ -94,5 +99,9 @@ public class AuditLog {
 
   public OffsetDateTime getOccurredAt() {
     return occurredAt;
+  }
+
+  public String getRequestId() {
+    return requestId;
   }
 }

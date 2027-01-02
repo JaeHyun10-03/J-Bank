@@ -39,7 +39,7 @@ describe("가져오기의 출금 계좌", () => {
     expect(await screen.findByText(NOT_TRADABLE)).toBeInTheDocument();
     await openSourceSheet();
     await userEvent.click(screen.getByText("110-000002-1"));
-    await userEvent.click(screen.getByRole("button", { name: /^금액/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^가져올 금액/ }));
     await userEvent.click(screen.getByRole("button", { name: "전액" }));
     await userEvent.click(screen.getByRole("button", { name: "확인" }));
     expect(screen.getByRole("button", { name: "가져오기" })).toBeDisabled();

@@ -8,7 +8,10 @@ import com.jbank.auth.dto.RefreshResponse;
 import com.jbank.auth.service.AuthResult;
 import com.jbank.customer.dto.CustomerRegisterRequest;
 import com.jbank.customer.dto.EddRegisterRequest;
+import com.jbank.customer.dto.PhoneVerificationConfirmRequest;
 import com.jbank.transfer.dto.OtpVerificationRequest;
+import com.jbank.transfer.dto.RecipientResponse;
+import com.jbank.transfer.dto.TransactionSummaryResponse;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -47,7 +50,8 @@ class SensitiveRecordMaskingTest {
           "supportingdocument");
 
   // productName처럼 민감하지 않은 이름이 걸리지 않게 정확히 같을 때만 본다.
-  private static final Set<String> SENSITIVE_NAMES = Set.of("name", "customername");
+  private static final Set<String> SENSITIVE_NAMES =
+      Set.of("name", "customername", "recipientname", "counterpartyname");
 
   private static final String TEXT_MARK = "SENSITIVE-MARK";
   private static final LocalDate DATE_MARK = LocalDate.of(1912, 3, 4);
@@ -84,7 +88,10 @@ class SensitiveRecordMaskingTest {
             AuthResult.class,
             CustomerRegisterRequest.class,
             EddRegisterRequest.class,
-            OtpVerificationRequest.class)
+            OtpVerificationRequest.class,
+            PhoneVerificationConfirmRequest.class,
+            RecipientResponse.class,
+            TransactionSummaryResponse.class)
         // 중첩 private record도 찾는지 확인한다.
         .anyMatch(type -> type.getName().equals("com.jbank.auth.service.AuthService$Tokens"));
   }

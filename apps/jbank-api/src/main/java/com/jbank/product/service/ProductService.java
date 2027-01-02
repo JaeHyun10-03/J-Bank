@@ -66,9 +66,12 @@ public class ProductService {
       throw new ProductException(ErrorCode.PRD_001_MIN_AMOUNT_NOT_MET);
     }
 
+    // 이 트랜잭션에서 계좌를 처음 읽을 때부터 잠근다. 락 없이 먼저 읽으면 영속성 컨텍스트가 그 값을 붙들고 있어,
+    // 뒤에 WithdrawalService가 잠그며 다시 읽어도 옛 상태·잔액으로 판정한다. 그러면 동시에 두 번 가입했을 때 돈은
+    // 한 번만 빠지고, 그 사이 해지된 계좌에도 가입된다.
     Account account =
         accountRepository
-            .findByAccountNumber(request.accountNumber())
+            .findByAccountNumberForUpdate(request.accountNumber())
             .orElseThrow(() -> new AccountException(ErrorCode.COMMON_004_NOT_FOUND));
     if (!account.getCustomerId().equals(requestingCustomerId)) {
       throw new AccountException(ErrorCode.COMMON_003_FORBIDDEN);
@@ -90,7 +93,8 @@ public class ProductService {
             ContractStatus.ACTIVE);
     Long contractId = productContractRepository.save(contract).getContractId();
     // 가입 계약·출금·원장 기록이 같은 트랜잭션에 참여하므로 하나라도 실패하면 모두 롤백한다.
-    withdrawalService.withdraw(
+    // 같은 키의 거래가 이미 있으면 돈이 빠지지 않은 것이므로 가입도 되돌린다.
+    withdrawalService.withdrawForSubscription(
         account.getAccountId(),
         request.subscriptionAmount(),
         "SUBSCRIBE-" + contractId,

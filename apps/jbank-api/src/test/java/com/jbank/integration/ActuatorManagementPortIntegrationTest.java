@@ -33,7 +33,11 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @AutoConfigureObservability
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(
-    properties = {"jbank.transfer.credit-worker.enabled=false", "management.server.port=9095"})
+    properties = {
+      "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false",
+      "management.server.port=9095"
+    })
 class ActuatorManagementPortIntegrationTest {
 
   static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");

@@ -3,6 +3,7 @@ package com.jbank.transfer.service;
 import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountException;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.common.otp.OneTimeCodeStore;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionException;
@@ -54,18 +55,37 @@ public class OtpVerificationService {
       throw new AccountException(ErrorCode.COMMON_003_FORBIDDEN);
     }
 
-    OtpService.VerifyResult result = otpService.verify(transactionId, otpCode);
+    OneTimeCodeStore.Result result = otpService.verify(transactionId, otpCode);
     return switch (result) {
-      case MATCH -> transferService.completeAfterOtp(transactionId);
+      case MATCH -> completeOrCancel(transactionId);
       case MISMATCH -> throw new TransactionException(ErrorCode.AUTH_004_OTP_MISMATCH);
       case LIMIT_EXCEEDED -> {
         pendingOtpCancellationService.cancel(transactionId);
         throw new TransactionException(ErrorCode.AUTH_004_OTP_MISMATCH);
       }
+        // 먼저 온 요청이 이 이체를 완료하는 중이다. 만료로 보고 취소하면 정상 인증한 이체가 사라진다.
+      case ALREADY_USED ->
+          throw new TransactionException(ErrorCode.TXN_005_TRANSACTION_NOT_PENDING);
       case EXPIRED -> {
         pendingOtpCancellationService.cancel(transactionId);
         throw new TransactionException(ErrorCode.AUTH_005_OTP_EXPIRED);
       }
     };
+  }
+
+  /**
+   * 번호가 맞아도 두 계좌 중 하나가 정상이 아니면 이체하지 않고 취소한다. 완료 트랜잭션이 되돌려져 락을 놓은 뒤 새 트랜잭션에서 취소하므로, 오류 응답이 취소를 되돌리지
+   * 않는다. 취소 직전에 서버가 멈추면 만료 정리 스케줄러가 취소한다.
+   */
+  private TransferResponse completeOrCancel(Long transactionId) {
+    try {
+      return transferService.completeAfterOtp(transactionId);
+    } catch (AccountException | TransactionException e) {
+      if (e.getErrorCode() == ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID
+          || e.getErrorCode() == ErrorCode.TXN_004_COUNTERPARTY_ACCOUNT_INVALID) {
+        pendingOtpCancellationService.cancel(transactionId);
+      }
+      throw e;
+    }
   }
 }

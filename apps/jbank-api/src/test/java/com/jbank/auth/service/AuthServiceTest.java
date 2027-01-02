@@ -31,6 +31,7 @@ class AuthServiceTest {
   @Mock private JwtTokenProvider jwtTokenProvider;
   @Mock private RefreshTokenStore refreshTokenStore;
   @Mock private LoginAttemptService loginAttemptService;
+  @Mock private LoginAuditor loginAuditor;
   @Mock private Customer customer;
 
   private AuthService authService;
@@ -43,7 +44,8 @@ class AuthServiceTest {
             passwordEncoder,
             jwtTokenProvider,
             refreshTokenStore,
-            loginAttemptService);
+            loginAttemptService,
+            loginAuditor);
   }
 
   @Test

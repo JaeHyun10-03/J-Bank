@@ -18,7 +18,7 @@ import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.PageResponse;
-import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.ledger.service.LedgerPosting;
 import com.jbank.product.domain.Product;
 import com.jbank.product.domain.ProductException;
 import com.jbank.product.domain.ProductStatus;
@@ -38,8 +38,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentMatchers;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -48,7 +46,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -59,6 +56,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
+  LedgerPosting.class,
   PiiEncryptionKeyHolder.class,
   HmacKeyHolder.class,
   ProductService.class,
@@ -85,8 +83,6 @@ class ProductServiceIntegrationTest {
   @Autowired private AccountRepository accountRepository;
   @Autowired private ProductService productService;
   @Autowired private JdbcTemplate jdbcTemplate;
-
-  @MockitoSpyBean private LedgerEntryRepository ledgerEntryRepository;
 
   @Test
   void 판매중인_상품만_목록에_나온다() {
@@ -256,6 +252,12 @@ class ProductServiceIntegrationTest {
     assertThat(productContractRepository.findById(Long.valueOf(response.contractNumber())))
         .isPresent();
     assertThat(
+            jdbcTemplate.queryForList(
+                "select transaction_type from transactions where idempotency_key = ?",
+                String.class,
+                "SUBSCRIBE-" + response.contractNumber()))
+        .containsExactly("SUBSCRIPTION");
+    assertThat(
             jdbcTemplate.queryForObject(
                 "select count(*) from ledger_entries where account_id = ? and entry_type = 'DEBIT' and amount = 100000",
                 Long.class,
@@ -270,9 +272,8 @@ class ProductServiceIntegrationTest {
     Product product = saveProduct("ATOMIC-ROLLBACK", 12, ProductStatus.ON_SALE);
     Long customerId = saveCustomer();
     Account account = saveAccount(customerId, AccountStatus.ACTIVE);
-    Mockito.doThrow(new IllegalStateException("원장 저장 장애"))
-        .when(ledgerEntryRepository)
-        .save(ArgumentMatchers.any());
+    jdbcTemplate.execute(
+        "alter table ledger_entries add constraint force_failure check (entry_id < 0) not valid");
     // when
     try {
       assertThatThrownBy(
@@ -282,9 +283,9 @@ class ProductServiceIntegrationTest {
                       new ProductSubscribeRequest(
                           account.getAccountNumber(), new BigDecimal("100000")),
                       customerId))
-          .isInstanceOf(IllegalStateException.class);
+          .isInstanceOf(RuntimeException.class);
     } finally {
-      Mockito.reset(ledgerEntryRepository);
+      jdbcTemplate.execute("alter table ledger_entries drop constraint force_failure");
     }
     // then
     assertThat(productContractRepository.findByCustomerId(customerId, PageRequest.of(0, 20)))

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { loginPath } from "@/lib/admin/next-path";
 
 /**
  * 화면플로우차트 3절의 "인증 쿠키 있음?" 분기를 라우팅 단계에서 처리한다. access_token은
@@ -13,17 +14,31 @@ const PUBLIC_PATHS = [
   "/login",
   "/login/id",
   "/signup",
-  "/signup/permissions",
-  "/signup/onboard",
   "/signup/name",
   "/signup/ssn",
   "/signup/phone",
   "/signup/otp",
-  "/signup/device-done",
   "/signup/pin",
 ];
 
+/**
+ * 어드민은 고객과 다른 쿠키를 쓴다. 고객으로 로그인했어도 운영자 쿠키가 없으면 어드민 로그인으로 보내고,
+ * 운영자 쿠키로는 고객 화면에 들어가지 못한다. 쿠키가 진짜인지는 API가 판정한다.
+ */
+function adminMiddleware(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  if (pathname === "/admin/login" || request.cookies.has("operator_token")) {
+    return NextResponse.next();
+  }
+  return NextResponse.redirect(new URL(loginPath(pathname + search), request.url));
+}
+
 export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return adminMiddleware(request);
+  }
+
   if (PUBLIC_PATHS.includes(request.nextUrl.pathname)) {
     return NextResponse.next();
   }

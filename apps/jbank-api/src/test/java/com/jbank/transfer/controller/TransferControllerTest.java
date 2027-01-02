@@ -19,6 +19,7 @@ import com.jbank.transfer.dto.OtpVerificationRequest;
 import com.jbank.transfer.dto.TransferRequest;
 import com.jbank.transfer.dto.TransferResponse;
 import com.jbank.transfer.service.OtpVerificationService;
+import com.jbank.transfer.service.RecipientService;
 import com.jbank.transfer.service.TransferService;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -42,12 +43,18 @@ class TransferControllerTest {
 
   @MockitoBean private TransferService transferService;
   @MockitoBean private OtpVerificationService otpVerificationService;
+  @MockitoBean private RecipientService recipientService;
 
   @Test
   void 유효한_요청이면_201과_이체결과를_반환한다() throws Exception {
     given(
             transferService.transfer(
-                eq("110-000001-4"), eq("110-000002-1"), any(), eq("idem-key-1"), any(), eq(1L)))
+                eq("110-000001-4"),
+                eq("110-000002-1"),
+                any(),
+                eq("11111111-1111-4111-8111-111111111111"),
+                any(),
+                eq(1L)))
         .willReturn(
             new TransferResponse(
                 "20",
@@ -58,7 +65,7 @@ class TransferControllerTest {
     mockMvc
         .perform(
             post("/api/v1/transfers")
-                .header("Idempotency-Key", "idem-key-1")
+                .header("Idempotency-Key", "11111111-1111-4111-8111-111111111111")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -75,7 +82,12 @@ class TransferControllerTest {
   void 임계금액을_초과하면_202와_인증대기_상태를_반환한다() throws Exception {
     given(
             transferService.transfer(
-                eq("110-000001-4"), eq("110-000002-1"), any(), eq("idem-key-otp"), any(), eq(1L)))
+                eq("110-000001-4"),
+                eq("110-000002-1"),
+                any(),
+                eq("44444444-4444-4444-8444-444444444444"),
+                any(),
+                eq(1L)))
         .willReturn(
             new TransferResponse(
                 "21", TransactionStatus.PENDING_OTP, new BigDecimal("1200000.00"), null));
@@ -83,7 +95,7 @@ class TransferControllerTest {
     mockMvc
         .perform(
             post("/api/v1/transfers")
-                .header("Idempotency-Key", "idem-key-otp")
+                .header("Idempotency-Key", "44444444-4444-4444-8444-444444444444")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(
@@ -92,7 +104,8 @@ class TransferControllerTest {
                 .with(AuthPostProcessors.asCustomer(1L))
                 .with(AuthPostProcessors.csrf()))
         .andExpect(status().isAccepted())
-        .andExpect(jsonPath("$.data.status").value("PENDING_OTP"));
+        .andExpect(jsonPath("$.data.status").value("PENDING_OTP"))
+        .andExpect(jsonPath("$.data.demoOtpCode").doesNotExist());
   }
 
   @Test
@@ -115,7 +128,7 @@ class TransferControllerTest {
     mockMvc
         .perform(
             post("/api/v1/transfers")
-                .header("Idempotency-Key", "idem-key-2")
+                .header("Idempotency-Key", "22222222-2222-4222-8222-222222222222")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(

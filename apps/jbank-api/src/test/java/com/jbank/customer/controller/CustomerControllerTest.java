@@ -20,10 +20,12 @@ import com.jbank.customer.dto.CustomerRegisterResponse;
 import com.jbank.customer.dto.EddRegisterRequest;
 import com.jbank.customer.dto.EddRegisterResponse;
 import com.jbank.customer.service.CustomerService;
+import com.jbank.customer.service.SignupService;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.testsupport.AuthPostProcessors;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -43,6 +45,7 @@ class CustomerControllerTest {
   @Autowired private ObjectMapper objectMapper;
 
   @MockitoBean private CustomerService customerService;
+  @MockitoBean private SignupService signupService;
 
   private static CustomerRegisterRequest validRequest() {
     return new CustomerRegisterRequest(
@@ -56,13 +59,14 @@ class CustomerControllerTest {
         "회사원",
         IdentityVerificationMethod.FACE_TO_FACE,
         null,
-        null);
+        null,
+        UUID.randomUUID());
   }
 
   @Test
   void 유효한_요청이면_201과_등록결과를_반환한다() throws Exception {
     // given
-    given(customerService.register(any()))
+    given(signupService.register(any()))
         .willReturn(
             new CustomerRegisterResponse(
                 "1", KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE, false));
@@ -94,7 +98,8 @@ class CustomerControllerTest {
             null,
             IdentityVerificationMethod.FACE_TO_FACE,
             null,
-            null);
+            null,
+            UUID.randomUUID());
 
     // when & then
     mockMvc
@@ -109,7 +114,7 @@ class CustomerControllerTest {
   @Test
   void 중복된_실명번호면_409를_반환한다() throws Exception {
     // given
-    given(customerService.register(any()))
+    given(signupService.register(any()))
         .willThrow(new CustomerException(ErrorCode.ACC_001_DUPLICATE_RESIDENT_REG_NO));
 
     // when & then

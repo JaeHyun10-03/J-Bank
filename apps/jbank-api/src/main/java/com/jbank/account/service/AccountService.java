@@ -23,8 +23,10 @@ import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.paging.StablePageable;
 import com.jbank.global.response.PageResponse;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,23 +36,32 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccountService {
 
+  private static final String ACTOR_OPERATOR = "OPERATOR";
+  private static final String ACTOR_CUSTOMER = "CUSTOMER";
+
   private final AccountRepository accountRepository;
   private final CustomerRepository customerRepository;
   private final CustomerRiskAssessmentHistoryRepository historyRepository;
   private final AccountNumberGenerator accountNumberGenerator;
+  private final PendingReleaseCloser pendingReleaseCloser;
   private final ApplicationEventPublisher eventPublisher;
+  private final Clock clock;
 
   public AccountService(
       AccountRepository accountRepository,
       CustomerRepository customerRepository,
       CustomerRiskAssessmentHistoryRepository historyRepository,
       AccountNumberGenerator accountNumberGenerator,
-      ApplicationEventPublisher eventPublisher) {
+      PendingReleaseCloser pendingReleaseCloser,
+      ApplicationEventPublisher eventPublisher,
+      Clock clock) {
     this.accountRepository = accountRepository;
     this.customerRepository = customerRepository;
     this.historyRepository = historyRepository;
     this.accountNumberGenerator = accountNumberGenerator;
+    this.pendingReleaseCloser = pendingReleaseCloser;
     this.eventPublisher = eventPublisher;
+    this.clock = clock;
   }
 
   @Transactional
@@ -113,20 +124,31 @@ public class AccountService {
 
   @Transactional
   public AccountStatusChangeResponse changeStatus(
-      Long accountId, AccountStatusChangeRequest request) {
+      Long accountId, AccountStatusChangeRequest request, Long operatorId) {
     Account account =
         accountRepository
             .lockForStatusChange(accountId)
             .orElseThrow(() -> new AccountException(ErrorCode.COMMON_004_NOT_FOUND));
 
     AccountStatus previousStatus = account.getStatus();
+    if (request.targetStatus() == AccountStatus.ACTIVE
+        && (previousStatus == AccountStatus.SUSPENDED || previousStatus == AccountStatus.DORMANT)) {
+      throw new AccountException(ErrorCode.ACC_015_RELEASE_APPROVAL_REQUIRED);
+    }
     if (!isTransitionAllowed(previousStatus, request.targetStatus())) {
       throw new AccountException(ErrorCode.ACC_007_INVALID_STATUS_TRANSITION);
     }
     account.changeStatus(request.targetStatus());
+    pendingReleaseCloser.closeByAccountChange(accountId);
     eventPublisher.publishEvent(
         new AccountStatusChangedEvent(
-            accountId, previousStatus.name(), request.targetStatus().name(), OffsetDateTime.now()));
+            accountId,
+            previousStatus.name(),
+            request.targetStatus().name(),
+            ACTOR_OPERATOR,
+            String.valueOf(operatorId),
+            Map.of("reason", request.reason().strip()),
+            OffsetDateTime.now()));
 
     return new AccountStatusChangeResponse(
         String.valueOf(accountId), previousStatus, request.targetStatus());
@@ -145,6 +167,13 @@ public class AccountService {
     if (account.getStatus() == AccountStatus.CLOSED) {
       throw new AccountException(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
     }
+    // 만기 원금이 돌아올 계좌라 잔액보다 먼저 확인한다. 잔액을 다 비운 뒤에야 해지할 수 없다고 알리지 않는다.
+    if (accountRepository.hasActiveContract(accountId)) {
+      throw new AccountException(ErrorCode.ACC_013_ACTIVE_CONTRACT_EXISTS);
+    }
+    if (accountRepository.hasScheduledTransfer(accountId, OffsetDateTime.now(clock))) {
+      throw new AccountException(ErrorCode.ACC_014_SCHEDULED_TRANSFER_EXISTS);
+    }
     if (account.getCurrentBalanceCache().compareTo(BigDecimal.ZERO) != 0) {
       throw new AccountException(ErrorCode.ACC_008_BALANCE_NOT_ZERO);
     }
@@ -159,9 +188,16 @@ public class AccountService {
 
     AccountStatus previousStatus = account.getStatus();
     account.close();
+    pendingReleaseCloser.closeByAccountChange(accountId);
     eventPublisher.publishEvent(
         new AccountStatusChangedEvent(
-            accountId, previousStatus.name(), account.getStatus().name(), OffsetDateTime.now()));
+            accountId,
+            previousStatus.name(),
+            account.getStatus().name(),
+            ACTOR_CUSTOMER,
+            String.valueOf(requestingCustomerId),
+            Map.of(),
+            OffsetDateTime.now()));
     return new AccountCloseResponse(
         String.valueOf(accountId), account.getStatus(), account.getClosedAt());
   }
@@ -217,15 +253,15 @@ public class AccountService {
   }
 
   // 해지(CLOSED)는 API-005 전용이라 이 경로로는 진입/이탈 모두 허용하지 않는다.
+  // 정상으로 되돌리는 것은 다른 운영자의 승인이 필요해 여기서 허용하지 않는다(AdminAccountReleaseService).
   private static boolean isTransitionAllowed(AccountStatus from, AccountStatus to) {
     if (from == to || to == AccountStatus.CLOSED || from == AccountStatus.CLOSED) {
       return false;
     }
     return switch (from) {
       case ACTIVE -> to == AccountStatus.SUSPENDED || to == AccountStatus.DORMANT;
-      case SUSPENDED -> to == AccountStatus.ACTIVE || to == AccountStatus.DORMANT;
-      case DORMANT -> to == AccountStatus.ACTIVE;
-      case CLOSED -> false;
+      case SUSPENDED -> to == AccountStatus.DORMANT;
+      case DORMANT, CLOSED -> false;
     };
   }
 }

@@ -9,6 +9,7 @@
 | v1.2 | 2026-07-21 | 배포 대상을 EKS 워크로드에서 Vercel로 변경. 프론트엔드-백엔드 간 same-site 쿠키 유지를 위한 API 프록시 구조 추가 |
 | v1.3 | 2026-07-26 | 7절의 미해결 표기를 정리. 쿠키 발급 방식이 API설계 v1.1에 반영 완료되어 발급 쿠키 3종과 위조 방지 토큰 처리 방식을 확정 서술로 전환. 프록시의 쿠키 헤더 재작성 책임과 출금 가능 금액 표시 규칙 추가 |
 | v1.4 | 2026-11-25 | 배포 프론트의 CORS 서술 정정. 브라우저의 CORS 검사는 없지만 백엔드 허용 목록에 프론트 출처가 필요하다 |
+| v1.5 | 2027-01-01 | 운영자 화면의 쿠키와 요청 도구 추가 |
 
 ## 관련 문서
 
@@ -63,7 +64,7 @@ Tailwind CSS와 shadcn/ui 조합을 사용한다. shadcn/ui는 컴포넌트 코�
 
 Axios 인스턴스를 하나 두고, 요청과 응답 인터셉터에서 API설계.md의 공통 규칙을 전부 처리한다.
 
-요청 인터셉터가 하는 일은 두 가지다. 첫째, 입금/출금/이체처럼 Idempotency-Key가 필요한 요청에는 헤더가 비어 있을 때만 UUID를 생성해 채운다. 둘째, 상태를 바꾸는 요청에는 `XSRF-TOKEN` 쿠키에서 값을 읽어 `X-CSRF-TOKEN` 헤더에 복사한다.
+요청 인터셉터가 하는 일은 두 가지다. 첫째, 입금/출금/이체처럼 Idempotency-Key가 필요한 요청에는 헤더가 비어 있을 때만 UUID를 생성해 채운다. 송금·입출금·예약 등록 화면은 `lib/money-request.ts`로 키를 직접 넣는다. 보낼 내용이 그대로면 같은 키를 다시 써, 응답이 끊긴 뒤 한 번 더 눌러도 두 번 처리되지 않는다. 둘째, 상태를 바꾸는 요청에는 `XSRF-TOKEN` 쿠키에서 값을 읽어 `X-CSRF-TOKEN` 헤더에 복사한다.
 
 인증 토큰을 헤더에 싣는 처리는 하지 않는다. 인증 쿠키는 브라우저가 자동으로 실어 보내고, 그 값은 스크립트가 읽을 수 없다. 인스턴스 설정에서 자격 증명 전송을 켜두는 것으로 충분하다.
 
@@ -87,6 +88,8 @@ v1.2까지는 API설계 문서가 토큰을 응답 본문에 JSON으로 내려�
 | `refresh_token` | 14일 | 차단 | 인증 쿠키 재발급 |
 | `XSRF-TOKEN` | 14일 | 허용 | 위조 방지 토큰, 헤더로 복사 |
 
+운영자 API는 이름이 다른 쿠키를 쓴다. `operator_token`(30분, 스크립트 차단)과 `OPERATOR-XSRF-TOKEN`(30분, 허용)이며 갱신 쿠키는 없다. 고객 화면은 이 쿠키를 쓰지 않는다(ADR 0016). 운영자 화면은 `lib/admin/client.ts`의 별도 요청 도구를 쓴다. 고객용 도구는 401을 받으면 고객 토큰을 재발급하므로 함께 쓰면 안 된다. 조회 캐시도 운영자 번호마다 새로 만들어, 다른 운영자로 로그인하면 앞 사람이 본 고객 정보가 남지 않는다. 체험 로그인은 쿠키 이름이 같고 토큰 종류만 `DEMO`다.
+
 초기 버전에서는 인증 토큰을 메모리에만 두는 방식을 검토했으나, 두 가지 이유로 폐기했다. 첫째, 스크립트 주입이 성공하면 페이지와 같은 실행 컨텍스트에서 코드가 돌기 때문에 메모리에 있는 값도 그대로 읽힌다. httpOnly 쿠키는 브라우저가 `document.cookie` 접근 자체를 차단하므로, 이 기준에서는 메모리 보관보다 오히려 httpOnly 쿠키가 더 안전하다. 둘째, 인증 토큰이 메모리에만 있으면 새로고침 시점에 서버가 렌더링을 시작할 때 그 값에 접근할 방법이 없어, 서버 사이드 렌더링이나 미들웨어 기반 접근 제어와 근본적으로 맞지 않는다.
 
 쿠키 기반으로 전환하면서 새로 관리해야 하는 위험은 요청 위조다. 쿠키는 브라우저가 요청마다 자동으로 실어 보내므로, 다른 사이트가 사용자 브라우저를 통해 상태를 변경하는 요청을 몰래 보낼 수 있다. `SameSite=Lax` 설정으로 대부분의 교차 사이트 요청을 막고, 상태를 바꾸는 요청에는 `XSRF-TOKEN` 쿠키 값을 `X-CSRF-TOKEN` 헤더로 함께 제출해 서버가 두 값의 일치를 검증하는 이중 방어를 둔다.
@@ -99,21 +102,24 @@ v1.2까지는 API설계 문서가 토큰을 응답 본문에 JSON으로 내려�
 
 | 화면 | 라우트 |
 |---|---|
-| 로그인 | `/login` |
-| 회원가입 - 정보입력 | `/signup` |
+| 시작 | `/welcome` |
+| 로그인(간편비밀번호, 아이디) | `/login`, `/login/id` |
+| 회원가입 1~5단계 | `/signup/name`, `/signup/ssn`, `/signup/phone`, `/signup/otp`, `/signup/pin` |
 | 강화된 고객확인 입력 | `/signup/edd` |
-| 계좌개설 | `/accounts/new` |
-| 홈 - 계좌목록 | `/` |
+| 계좌개설 | `/accounts/open` |
+| 홈 | `/` |
 | 계좌상세 | `/accounts/[accountId]` |
-| 거래내역 조회 | `/accounts/[accountId]/transactions` |
-| 입금 | `/accounts/[accountId]/deposit` |
-| 출금 | `/accounts/[accountId]/withdraw` |
-| 이체 - 입력/확인 | `/accounts/[accountId]/transfer` |
-| OTP 검증 | `/transfers/[transactionId]/otp` |
-| 상품목록 | `/products` |
-| 상품상세 | `/products/[productCode]` |
-| 상품가입 신청 | `/products/[productCode]/subscribe` |
+| 거래내역(전체 계좌, 계좌별) | `/history`, `/accounts/[accountId]/transactions` |
+| 입금, 출금 | `/accounts/[accountId]/deposit`, `/accounts/[accountId]/withdraw` |
+| 이체 입력, 확인, 인증번호 | `/accounts/[accountId]/transfer`, `.../transfer/confirm`, `.../transfer/otp` |
+| 가져오기(내 다른 계좌에서) | `/accounts/[accountId]/pull` |
+| 계좌해지 | `/accounts/[accountId]/close` |
+| 예약·자동이체 목록, 등록, 상세 | `/scheduled-transfers`, `/scheduled-transfers/new`, `/scheduled-transfers/[scheduledTransferId]` |
+| 상품목록, 상세, 가입 | `/products`, `/products/[productCode]`, `/products/[productCode]/subscribe` |
 | 내 가입상품 | `/contracts` |
+| 전체 메뉴 | `/menu` |
+
+없앤 화면의 주소는 `next.config.mjs`의 redirects가 새 화면으로 보낸다. 나중에 같은 주소를 다시 쓸 수 있게 브라우저가 기억하지 않는 307을 쓴다.
 
 여기에 화면이 아닌 경로 하나가 더 있다. 10절의 프록시용 라우트 핸들러가 `/api/proxy/[...path]`에 위치한다.
 
@@ -123,7 +129,7 @@ v1.2까지는 API설계 문서가 토큰을 응답 본문에 JSON으로 내려�
 
 컴포넌트 단위 테스트는 Jest와 React Testing Library로 작성한다. 폼 검증 로직과 금액 포맷팅 유틸리티처럼 로직이 있는 부분을 우선순위로 둔다. 잔액과 출금 가능 금액의 표시 분기 로직도 여기에 포함한다.
 
-E2E 테스트는 Playwright로 작성하고, 화면플로우차트.md에 그린 7개 흐름을 그대로 테스트 시나리오로 옮긴다. 특히 이체 플로우는 임계금액 이하/초과 두 경로, OTP 불일치/만료 두 실패 케이스까지 포함해 시나리오를 짠다. 이 매핑 덕분에 설계 문서가 그대로 테스트 커버리지 체크리스트 역할도 하게 된다.
+E2E 테스트는 Playwright로 작성하고, 화면플로우차트.md에 그린 흐름을 그대로 테스트 시나리오로 옮긴다. 특히 이체 플로우는 임계금액 이하/초과 두 경로, OTP 불일치/만료 두 실패 케이스까지 포함해 시나리오를 짠다. 예약이체는 화면에서 등록한 뒤 시험 도우미가 로컬 DB의 예정일만 어제로 바꾸고 실제 워커의 실행을 기다린다. 운영 코드에는 날짜를 바꾸는 기능을 두지 않는다. 09시(한국 시간) 전에는 실행되지 않으므로 건너뛴 것으로 표시된다. 이 매핑 덕분에 설계 문서가 그대로 테스트 커버리지 체크리스트 역할도 하게 된다.
 
 ## 10. 배포 전략
 

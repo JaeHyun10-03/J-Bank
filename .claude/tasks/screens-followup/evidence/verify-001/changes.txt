@@ -1,0 +1,53 @@
+# 작업 시작 HEAD
+f24cae119657f878277010a0b42a2ecd515e6009
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+M	apps/frontend/__tests__/scheduled-transfer.test.tsx
+M	apps/frontend/__tests__/transfer.test.tsx
+M	apps/frontend/app/accounts/[accountId]/pull/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/confirm/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/otp/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/page.tsx
+M	apps/frontend/app/scheduled-transfers/new/page.tsx
+M	apps/frontend/components/cash-page.tsx
+M	apps/frontend/e2e/transfer.spec.ts
+M	apps/frontend/lib/money-request.ts
+M	apps/frontend/lib/test-support.tsx
+M	apps/frontend/lib/transfer-wizard-store.ts
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/TransactionHistoryService.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/RecipientQueryPlanIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/TransactionHistoryServiceIntegrationTest.java
+M	"docs/01_J-Bank_\354\232\224\352\265\254\354\202\254\355\225\255\353\252\205\354\204\270\354\204\234.md"
+M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+M	"docs/04_J-Bank_\355\231\224\353\251\264\355\224\214\353\241\234\354\232\260\354\260\250\355\212\270.md"
+M	"docs/11_J-Bank_\354\225\214\353\240\244\354\247\204\355\225\234\352\263\204\354\231\200\352\260\234\354\204\240\352\263\274\354\240\234.md"
+A	"docs/devlog/2026-12-30_\353\202\250\354\235\200\354\235\264\354\244\221\354\206\241\352\270\210\352\262\275\353\241\234.md"
+M	docs/devlog/README.md
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ .../frontend/__tests__/scheduled-transfer.test.tsx |  65 +++++
+ apps/frontend/__tests__/transfer.test.tsx          | 283 ++++++++++++++++++++-
+ .../app/accounts/[accountId]/pull/page.tsx         |  24 +-
+ .../accounts/[accountId]/transfer/confirm/page.tsx |  20 +-
+ .../app/accounts/[accountId]/transfer/otp/page.tsx |  13 +-
+ .../app/accounts/[accountId]/transfer/page.tsx     |   7 +-
+ apps/frontend/app/scheduled-transfers/new/page.tsx |  19 +-
+ apps/frontend/components/cash-page.tsx             |   7 +-
+ apps/frontend/e2e/transfer.spec.ts                 |  75 +++++-
+ apps/frontend/lib/money-request.ts                 |  14 +-
+ apps/frontend/lib/test-support.tsx                 |   6 +
+ apps/frontend/lib/transfer-wizard-store.ts         |  14 +-
+ .../service/TransactionHistoryService.java         |   6 +-
+ .../RecipientQueryPlanIntegrationTest.java         |  17 +-
+ .../TransactionHistoryServiceIntegrationTest.java  |  96 ++++++-
+ ...225\255\353\252\205\354\204\270\354\204\234.md" |   2 +-
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    |   2 +
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |   4 +-
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |   2 +-
+ ...206\241\352\270\210\352\262\275\353\241\234.md" |  29 +++
+ docs/devlog/README.md                              |   1 +
+ 21 files changed, 659 insertions(+), 47 deletions(-)
+

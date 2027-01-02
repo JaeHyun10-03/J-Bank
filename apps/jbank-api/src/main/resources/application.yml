@@ -21,6 +21,15 @@ spring:
     locations: classpath:db/migration
 
 jbank:
+  # 운영자가 한 명도 없을 때 기동하면서 만들 최초 계정(ADR 0016). 이미 있으면 쓰지 않는다.
+  operator:
+    login-id: ${JBANK_OPERATOR_LOGIN_ID:}
+    password: ${JBANK_OPERATOR_PASSWORD:}
+    # true면 누구나 비밀번호 없이 가린 자료를 볼 수 있다. 시연 환경에서만 켠다.
+    demo-login: ${JBANK_OPERATOR_DEMO_LOGIN:false}
+  server-log:
+    # 어드민의 서버 로그 검색이 읽는 Loki(ADR 0014). 비우면 검색만 503이고 나머지는 그대로 동작한다.
+    loki-url: ${JBANK_LOKI_URL:}
   batch:
     interest:
       rounding-mode: DOWN
@@ -33,17 +42,34 @@ jbank:
         min-count: 3
       late-night:
         threshold: 3000000
+  signup:
+    phone-verification:
+      # 실제 문자를 보내지 않는 데모에서 가입 인증번호를 응답에 넣는다. 켜면 본인확인 효과가 없다.
+      demo-expose: ${JBANK_SIGNUP_PHONE_DEMO_EXPOSE:false}
   transfer:
     otp:
       threshold-amount: 10000000
       expiry-minutes: 3
       max-attempts: 5
+      # 실제 문자를 보내지 않는 데모에서 인증번호를 이체 응답에 넣는다. 켜면 2차 인증의 보안 효과가 없다.
+      demo-expose: ${JBANK_TRANSFER_OTP_DEMO_EXPOSE:false}
       cleanup:
         poll-interval-ms: 60000
     # 이체의 수신 측 반영 워커(ADR 0012). 코드 기본값은 꺼짐이라 테스트·배치에서는 켜지 않는다.
     credit-worker:
       enabled: true
       poll-interval-ms: 200
+  # 예약·자동이체 실행 워커. 코드 기본값은 꺼짐이고 api에서만 켠다(로컬 포함). 배치는 끈다(ADR 0018).
+  scheduled-transfer:
+    worker:
+      enabled: true
+      poll-interval-ms: 60000
+      batch-size: 100
+
+logging:
+  level:
+    # DB 오류 메시지를 고객이 넣은 값까지 그대로 적는다. 오류의 종류와 제약 이름은 UnexpectedErrorLog가 남긴다.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
 
 management:
   endpoints:

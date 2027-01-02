@@ -1,0 +1,54 @@
+{
+  "id": "core-accounting",
+  "phase": "done",
+  "spec_protocol": 1,
+  "base_head": "e78236173d7ed0e2c6e296120c59c72e0d145dbe",
+  "base_status": "",
+  "updated_at": "2027-01-02T10:45:57.653930+00:00",
+  "verifier_calls": [
+    {
+      "at": "2027-01-02T04:20:39.305691+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "d3274653acb77a76e909dec9c64db63e39dbd216bb01c056b5343f5ee39b444d"
+    },
+    {
+      "at": "2027-01-02T04:54:01.204460+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "56143d4924f6efe3eb318b43abfb9e66b3433e4af6c119f9f119069c83b1c7fe"
+    },
+    {
+      "at": "2027-01-02T04:58:46.586013+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "78a267b6b7bf65a34fd2ebd418679a15b906891443df3e3a25e4fa47c101f2c4"
+    },
+    {
+      "at": "2027-01-02T09:27:41.768667+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "063bc04216eeae35f5ae495aac5a2d216c48feaad5911ed5b7530e5c0c63b0e4",
+      "plan_snapshot": null
+    },
+    {
+      "at": "2027-01-02T10:42:32.752093+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 2,
+      "snapshot": "d52e3aa85ae6335f29a62079075f71205df527ac73fc4207a205f1183361de23",
+      "plan_snapshot": null
+    }
+  ],
+  "approved_plan_snapshot": "78a267b6b7bf65a34fd2ebd418679a15b906891443df3e3a25e4fa47c101f2c4",
+  "started": true,
+  "verify_attempts": 5,
+  "review_attempts": 2
+}

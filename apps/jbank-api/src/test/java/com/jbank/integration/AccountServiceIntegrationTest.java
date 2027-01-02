@@ -17,6 +17,7 @@ import com.jbank.account.dto.AccountStatusChangeResponse;
 import com.jbank.account.dto.CustomerAccountSummaryResponse;
 import com.jbank.account.repository.AccountRepository;
 import com.jbank.account.service.AccountService;
+import com.jbank.account.service.PendingReleaseCloser;
 import com.jbank.common.crypto.HmacKeyHolder;
 import com.jbank.common.crypto.PiiEncryptionKeyHolder;
 import com.jbank.customer.domain.Customer;
@@ -25,6 +26,7 @@ import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
+import com.jbank.global.config.ClockConfig;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.PageResponse;
 import com.jbank.support.audit.AuditLogListener;
@@ -65,6 +67,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
   HmacKeyHolder.class,
   AccountNumberGenerator.class,
   AccountService.class,
+  PendingReleaseCloser.class,
+  ClockConfig.class,
   AuditLogListener.class
 })
 class AccountServiceIntegrationTest {
@@ -84,11 +88,11 @@ class AccountServiceIntegrationTest {
   @Autowired private CustomerRepository customerRepository;
   @Autowired private AccountRepository accountRepository;
   @Autowired private AccountService accountService;
+  @Autowired private JdbcTemplate jdbcTemplate;
   @Autowired private AccountNumberGenerator accountNumberGenerator;
   @Autowired private AuditLogRepository auditLogRepository;
   @Autowired private TransactionRepository transactionRepository;
   @Autowired private PendingCreditRepository pendingCreditRepository;
-  @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
   void 정상_고객이면_잔액0원_계좌를_개설한다() {
@@ -237,7 +241,7 @@ class AccountServiceIntegrationTest {
     // when
     AccountStatusChangeResponse response =
         accountService.changeStatus(
-            accountId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "이상거래 의심"));
+            accountId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "이상거래 의심"), 7L);
 
     // then
     assertThat(response.previousStatus()).isEqualTo(AccountStatus.ACTIVE);
@@ -262,7 +266,9 @@ class AccountServiceIntegrationTest {
     assertThatThrownBy(
             () ->
                 accountService.changeStatus(
-                    accountId, new AccountStatusChangeRequest(AccountStatus.CLOSED, "임의 해지 시도")))
+                    accountId,
+                    new AccountStatusChangeRequest(AccountStatus.CLOSED, "임의 해지 시도"),
+                    7L))
         .isInstanceOf(AccountException.class)
         .satisfies(
             ex ->
@@ -364,6 +370,48 @@ class AccountServiceIntegrationTest {
                     .isEqualTo(ErrorCode.ACC_012_PENDING_CREDIT_EXISTS));
   }
 
+  @Test
+  void 가입_중인_상품이_있으면_잔액이_0원이어도_해지를_거절한다() {
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    Account account = saveZeroAccount(customerId);
+    saveContract(account, "MATURED");
+    saveContract(account, "ACTIVE");
+
+    assertThatThrownBy(() -> accountService.close(account.getAccountId(), customerId))
+        .isInstanceOf(AccountException.class)
+        .satisfies(
+            ex ->
+                assertThat(((AccountException) ex).getErrorCode())
+                    .isEqualTo(ErrorCode.ACC_013_ACTIVE_CONTRACT_EXISTS));
+    assertThat(accountRepository.findById(account.getAccountId()).orElseThrow().getStatus())
+        .isEqualTo(AccountStatus.ACTIVE);
+  }
+
+  @Test
+  void 만기되거나_해지된_상품만_있으면_계좌를_해지할_수_있다() {
+    Long customerId = saveCustomer(KycGrade.GENERAL, RiskLevel.LOW, CustomerStatus.ACTIVE);
+    Account account = saveZeroAccount(customerId);
+    saveContract(account, "MATURED");
+    saveContract(account, "TERMINATED");
+    // 다른 계좌의 가입 중인 상품은 영향을 주지 않는다.
+    saveContract(saveZeroAccount(customerId), "ACTIVE");
+
+    assertThat(accountService.close(account.getAccountId(), customerId).status())
+        .isEqualTo(AccountStatus.CLOSED);
+  }
+
+  private void saveContract(Account account, String status) {
+    jdbcTemplate.update(
+        "insert into products (product_code, product_name, interest_rate, min_subscription_amount, contract_period_months)"
+            + " values ('CLOSE-TEST', '해지 검증용', 0.0300, 1000, 12) on conflict do nothing");
+    jdbcTemplate.update(
+        "insert into product_contracts (customer_id, product_code, account_id, subscription_amount, subscribed_at, maturity_at, status)"
+            + " values (?, 'CLOSE-TEST', ?, 1000, now(), now(), ?)",
+        account.getCustomerId(),
+        account.getAccountId(),
+        status);
+  }
+
   private Account saveZeroAccount(Long customerId) {
     return accountRepository.saveAndFlush(
         new Account(
@@ -408,7 +456,7 @@ class AccountServiceIntegrationTest {
                 .open(new AccountOpenRequest(AccountType.CHECKING, BigDecimal.ZERO), customerId)
                 .accountId());
     accountService.changeStatus(
-        toSuspendId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"));
+        toSuspendId, new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"), 7L);
 
     // when
     PageResponse<CustomerAccountSummaryResponse> response =
@@ -462,7 +510,8 @@ class AccountServiceIntegrationTest {
     List<String> openedOrder = saveAccounts(customerId, 4);
     accountService.changeStatus(
         Long.valueOf(openedOrder.get(1)),
-        new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"));
+        new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"),
+        7L);
     accountRepository.flush();
     forceSequentialScan();
     moveRowToEnd(openedOrder.get(0));
@@ -489,9 +538,11 @@ class AccountServiceIntegrationTest {
     List<String> ids = saveAccounts(customerId, 4);
     accountService.close(Long.valueOf(ids.get(0)), customerId);
     accountService.changeStatus(
-        Long.valueOf(ids.get(1)), new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"));
+        Long.valueOf(ids.get(1)),
+        new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "테스트"),
+        7L);
     accountService.changeStatus(
-        Long.valueOf(ids.get(2)), new AccountStatusChangeRequest(AccountStatus.DORMANT, "테스트"));
+        Long.valueOf(ids.get(2)), new AccountStatusChangeRequest(AccountStatus.DORMANT, "테스트"), 7L);
 
     // when & then
     assertThat(

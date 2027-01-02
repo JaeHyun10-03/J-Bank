@@ -13,6 +13,11 @@ DB: PostgreSQL 기준
 | v1.1 | 2026-07-21 | CustomerRiskAssessmentHistory, CtrReportQueue 엔티티 추가 |
 | v1.2 | 2026-07-26 | Account에 지급정지 금액 컬럼 추가, Transaction 상태 기계 정의, 관련 인덱스 반영 |
 | v1.3 | 2026-07-29 | kyc_grade 값 체계를 GENERAL/CDD/EDD 3단계로 명시(API설계 문서 API-001 응답 예시와 통일, 기존 "CDD 또는 EDD" 표기 오류 수정) |
+| v1.4 | 2026-12-24 | Operator 추가, 거래 유형에 INTEREST·MATURITY_PRINCIPAL 명시, 가입 중 계약의 계좌 부분 인덱스 추가, assessed_by 값 정정 |
+| v1.5 | 2026-12-24 | ScheduledTransfer·ScheduledTransferRun 추가(V22), 원장의 거래 뒤 잔액 조회 인덱스 추가(V21) |
+| v1.6 | 2027-01-01 | Operator에 역할·비밀번호 변경 필요 추가(V25·V29), AuditLog에 요청 번호 추가(V23), AccountReleaseRequest·SuspiciousTransaction 추가(V27·V28), 운영자 목록용 인덱스 반영(V24·V26) |
+| v1.7 | 2027-01-01 | ReconciliationRun·ReconciliationMismatch 추가(V30), 고액현금거래의 거래일 인덱스를 실제로 생성(V31) |
+| v1.8 | 2027-01-02 | GlEntry·DailyClosing 추가(V32), ReconciliationRun에 은행 쪽 검사 추가(V33), 거래 유형에 SUBSCRIPTION 추가 |
 
 ## 1. ERD 다이어그램
 
@@ -128,6 +133,15 @@ erDiagram
         created_at timestamptz
     }
 
+    OPERATOR {
+        operator_id bigint PK
+        login_id varchar
+        password_hash varchar
+        status varchar
+        token_version bigint
+        created_at timestamptz
+    }
+
     AUDIT_LOG {
         log_id bigint PK
         event_type varchar
@@ -230,11 +244,11 @@ balance_after_snapshot은 지급정지를 반영하지 않은 잔액이다. 원�
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | transaction_id | BIGSERIAL | PK | |
-| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER |
+| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER, INTEREST(만기 이자), MATURITY_PRINCIPAL(만기 원금), SUBSCRIPTION(상품 가입). v1.8 전의 가입은 WITHDRAWAL로 남아 있고 `is_subscription` 함수로 알아본다 |
 | from_account_id | BIGINT | NULL, FK → account.account_id | 출금 계좌, 입금 단독 거래 시 NULL |
 | to_account_id | BIGINT | NULL, FK → account.account_id | 입금 계좌, 출금 단독 거래 시 NULL |
 | amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
-| idempotency_key | VARCHAR(64) | NOT NULL, UNIQUE | 클라이언트가 제공하는 멱등성 키 |
+| idempotency_key | VARCHAR(64) | NOT NULL, UNIQUE | 고객 요청은 UUID만 받는다. 서버가 만드는 거래는 `SUBSCRIBE-`·`PRINCIPAL-`·`INTEREST-` 접두어(상품)나 임의 UUID(예약이체)를 쓴다. 형식을 제한하지 않으면 고객이 시스템 키를 먼저 써 돈이 빠지지 않는 가입을 만들 수 있다 |
 | status | VARCHAR(20) | NOT NULL | 아래 상태 기계 참조 |
 | memo | VARCHAR(200) | NULL | |
 | processed_at | TIMESTAMPTZ | NULL | |
@@ -287,7 +301,7 @@ ProductContract: contract_id(PK), customer_id(FK), product_code(FK), account_id(
 | aml_risk_level | VARCHAR(10) | NOT NULL | |
 | transaction_purpose | VARCHAR(200) | NULL | |
 | fund_source | VARCHAR(200) | NULL | |
-| assessed_by | VARCHAR(50) | NOT NULL | SYSTEM 또는 운영자 ID |
+| assessed_by | VARCHAR(50) | NOT NULL | SYSTEM(가입 때 자동 판정) 또는 CUSTOMER(본인이 EDD 제출) |
 | assessed_at | TIMESTAMPTZ | NOT NULL | |
 
 Customer 테이블은 현재 시점의 KYC등급과 AML위험도만 들고 있는데, 감독당국 검사 시에는 특정 시점에 왜 그 등급으로 판단했는지 근거를 제출해야 한다. 그래서 등급이 바뀔 때마다 이 이력 테이블에 스냅샷을 남긴다.
@@ -313,11 +327,145 @@ FR-SUP-004의 판별 결과를 적재하는 큐 테이블. 실제 전송 대신 
 | log_id | BIGSERIAL | PK | |
 | event_type | VARCHAR(50) | NOT NULL | 예: ACCOUNT_STATUS_CHANGED, TRANSFER_COMPLETED |
 | actor_type | VARCHAR(20) | NOT NULL | CUSTOMER, SYSTEM, OPERATOR |
-| actor_id | VARCHAR(50) | NULL | |
-| target_type | VARCHAR(50) | NOT NULL | ACCOUNT, CUSTOMER, TRANSACTION 등 |
+| actor_id | VARCHAR(50) | NULL | SYSTEM이면 비어 있다 |
+| target_type | VARCHAR(50) | NOT NULL | ACCOUNT, CUSTOMER, TRANSACTION, OPERATOR, SUSPICIOUS_TRANSACTION, LIST(목록 열람) |
 | target_id | VARCHAR(50) | NOT NULL | |
 | detail | JSONB | NULL | 변경 전/후 값 등 구조화된 상세 |
 | occurred_at | TIMESTAMPTZ | NOT NULL | |
+| request_id | VARCHAR(36) | NULL | 응답의 `X-Request-Id`, 서버 로그의 `traceId`와 같은 값. 배치와 워커의 기록은 비어 있다 |
+
+비밀번호, 인증번호, 토큰, 검색어, 고객의 이름·전화번호·주소는 `detail`에 넣지 않는다.
+
+### 2.9 Operator
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| operator_id | BIGSERIAL | PK | |
+| login_id | VARCHAR(50) | NOT NULL, UNIQUE | |
+| password_hash | VARCHAR(255) | NOT NULL | bcrypt |
+| role | VARCHAR(20) | NOT NULL, DEFAULT 'VIEWER', CHECK | VIEWER(조회), PROCESSOR(처리), ADMIN(관리자), DEMO(체험). 기본값은 권한이 가장 적은 역할이다 |
+| password_change_required | BOOLEAN | NOT NULL, DEFAULT FALSE | 임시 비밀번호를 본인이 바꿀 때까지 true. 그동안 다른 기능을 쓸 수 없다 |
+| status | VARCHAR(20) | NOT NULL, CHECK | ACTIVE, DISABLED |
+| token_version | BIGINT | NOT NULL, DEFAULT 0 | 로그아웃, 사용 중지, 비밀번호 변경·초기화 때 1 늘려 이미 발급된 토큰을 무효로 한다 |
+| created_at | TIMESTAMPTZ | NOT NULL, DEFAULT now() | |
+
+고객과 관계가 없는 별도 계정이다(ADR 0016). 감사로그의 `actor_type=OPERATOR`일 때 `actor_id`가 이 표의 operator_id다.
+
+체험 계정은 모두가 함께 쓰는 한 행이다. 비밀번호 해시 자리에는 어떤 입력과도 맞지 않는 값을 넣어 아이디로 로그인할 수 없다(ADR 0019).
+
+### 2.10 ScheduledTransfer / ScheduledTransferRun
+
+`scheduled_transfers`는 등록 한 건이다. 매달 반복도 다음 회차 하나만 들고 있고, 지난 회차는 `scheduled_transfer_runs`에 남긴다.
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| scheduled_transfer_id | BIGSERIAL | PK | |
+| customer_id | BIGINT | NOT NULL, FK | |
+| from_account_id, to_account_id | BIGINT | NOT NULL, FK, 서로 다름 | |
+| amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
+| memo | VARCHAR(200) | NULL | |
+| repeat_type | VARCHAR(10) | NOT NULL, CHECK | ONCE, MONTHLY |
+| day_of_month | INTEGER | MONTHLY면 필수(1~31), ONCE면 NULL | 없는 달은 말일 |
+| start_date, end_date | DATE | start_date만 NOT NULL | end_date는 MONTHLY에서만 선택 |
+| status | VARCHAR(20) | NOT NULL, CHECK | PENDING_OTP, ACTIVE, COMPLETED, CANCELLED |
+| next_due_date | DATE | NULL | 다음 회차의 예정일 |
+| next_run_at | TIMESTAMPTZ | CHECK: ACTIVE일 때만 값이 있다 | 재시도를 기다리면 재시도 시각 |
+| otp_expires_at | TIMESTAMPTZ | PENDING_OTP면 필수 | |
+| activated_at | TIMESTAMPTZ | NULL | 비어 있으면 인증을 마치지 않아 시작된 적이 없다 |
+| idempotency_key | VARCHAR(64) | UNIQUE(customer_id, idempotency_key) | |
+| created_at, updated_at | TIMESTAMPTZ | NOT NULL | |
+
+| 컬럼(runs) | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| run_id | BIGSERIAL | PK | |
+| scheduled_transfer_id, due_date | BIGINT, DATE | UNIQUE(둘 다), FK | 같은 회차가 두 번 생기지 않는다 |
+| status | VARCHAR(20) | NOT NULL, CHECK | RETRYING, SUCCEEDED, FAILED, CANCELLED |
+| transaction_key | VARCHAR(64) | NOT NULL, UNIQUE | 거래 멱등키로 쓸 임의 UUID |
+| transaction_id | BIGINT | UNIQUE, FK, CHECK: SUCCEEDED일 때만 값이 있다 | |
+| failure_code | VARCHAR(60) | NULL | |
+| first_attempted_at, last_attempted_at, created_at | TIMESTAMPTZ | NOT NULL | 재시도 기한은 첫 시도일로 판단한다 |
+
+### 2.11 AccountReleaseRequest
+
+정지·휴면 계좌를 정상으로 되돌리는 요청이다. 요청한 사람과 승인한 사람이 달라야 한다(ADR 0019).
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| release_request_id | BIGSERIAL | PK | |
+| account_id | BIGINT | FK, NOT NULL | |
+| status | VARCHAR(20) | NOT NULL, CHECK | PENDING, APPROVED, REJECTED, CANCELLED |
+| reason | VARCHAR(200) | NOT NULL | 해제 사유 |
+| requested_by / requested_at | BIGINT FK / TIMESTAMPTZ | NOT NULL | 요청한 운영자와 시각 |
+| decided_by / decided_at | BIGINT FK / TIMESTAMPTZ | NULL | 처리한 운영자와 시각. 계좌 상태가 바뀌어 저절로 닫히면 처리한 사람이 없다 |
+| decision_reason | VARCHAR(200) | NULL | 반려 사유, 저절로 닫힌 이유 |
+
+CHECK 제약으로 승인된 행은 `decided_by`가 있고 `requested_by`와 달라야 한다. 애플리케이션에 결함이 있어도 혼자 승인한 기록은 저장되지 않는다.
+
+### 2.12 SuspiciousTransaction
+
+탐지 배치가 규칙에 걸린 거래를 넣고, 운영자가 처리 상태를 바꾼다. 같은 거래가 여러 규칙에 걸리면 규칙마다 한 행이다.
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| suspicious_transaction_id | BIGSERIAL | PK | |
+| transaction_id, account_id | BIGINT | FK, NOT NULL | 걸린 거래와 보낸 계좌 |
+| rule_type, amount, detail, detected_at | | NOT NULL | 탐지 결과. 배치만 쓴다 |
+| case_status | VARCHAR(20) | NOT NULL, DEFAULT 'OPEN', CHECK | OPEN(미확인), INVESTIGATING(확인 중), CLEARED(정상), CONFIRMED(의심 확정) |
+| assigned_to / assigned_at | BIGINT FK / TIMESTAMPTZ | NULL | 담당자. 미확인이면 비어 있고 그 밖에는 반드시 있다 |
+| concluded_by / concluded_at | BIGINT FK / TIMESTAMPTZ | NULL | 결론을 낸 운영자 |
+| conclusion_memo | VARCHAR(500) | NULL | 결론이 나면 필수 |
+
+### 2.13 ReconciliationRun, ReconciliationMismatch
+
+원장 대사를 실행할 때마다 한 건, 어긋난 계좌마다 한 행을 남긴다(ADR 0020).
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| run_id | BIGSERIAL | PK | |
+| finished_at | TIMESTAMPTZ | NOT NULL | |
+| checked_accounts, mismatched_accounts | INTEGER | NOT NULL | 확인한 계좌와 어긋난 계좌의 수. 100건이 넘어도 전체를 센다 |
+| transfer_debit_total, transfer_credit_total, unapplied_credit_total | NUMERIC(25,2) | NOT NULL | 이체의 차변·대변 합과 미반영 입금 합 |
+| transfer_balanced | BOOLEAN | NOT NULL | 차변 = 대변 + 미반영 입금 |
+| stale_credit_count | BIGINT | NOT NULL | 1분 넘게 반영되지 않은 입금 수 |
+
+`reconciliation_mismatches`의 기본 키는 (run_id, account_id)이고 잔액 캐시와 원장 합을 담는다. 실행마다 최대 100건이다. 저장할 때 계좌 행을 잠그지 않도록 계좌에 외래 키를 걸지 않는다.
+
+V33이 은행 쪽 검사의 값을 더했다: 모든 계정의 차변·대변 합, 정기예금 잔액과 가입 중인 계약의 합, 마감한 보통예금 잔액과 원장 합, 다음 마감에 들어갈 늦은 기록의 수. 검사하지 않던 때의 기록은 NULL이다.
+
+### 2.14 GlEntry
+
+고객 원장 한 줄의 상대가 되는 은행 쪽 기록이다(ADR 0021). 같은 트랜잭션에서 같은 금액과 시각으로 남는다. 이체는 양쪽이 고객 원장이라 여기에 적지 않는다.
+
+| 컬럼 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| gl_entry_id | BIGSERIAL | PK | |
+| transaction_id | BIGINT | FK, NOT NULL, UNIQUE | 한 거래에 한 줄 |
+| account_code | VARCHAR(30) | NOT NULL, CHECK | CASH(현금), TIME_DEPOSIT(정기예금), INTEREST_EXPENSE(이자비용) |
+| entry_type | VARCHAR(10) | NOT NULL, CHECK | DEBIT, CREDIT |
+| amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
+| occurred_at | TIMESTAMPTZ | NOT NULL | |
+
+| 거래 | 차변 | 대변 |
+|---|---|---|
+| 입금 | 현금 | 보통예금 |
+| 출금 | 보통예금 | 현금 |
+| 상품 가입 | 보통예금 | 정기예금 |
+| 만기 원금 | 정기예금 | 보통예금 |
+| 이자 | 이자비용 | 보통예금 |
+| 이체, 이체 반영 | 보통예금 → 이체 미결제 | 이체 미결제 → 보통예금 |
+
+보통예금은 `ledger_entries`이고 이체 미결제는 `pending_credits`에서 계산한다. 뷰 `accounting_entries`가 세 곳을 한 모양으로 보여준다. 뷰 `current_transaction`은 마감이 본 기록인지 판단할 때 쓰는 지금의 트랜잭션 번호다.
+
+### 2.15 DailyClosing과 딸린 표
+
+| 테이블 | 내용 |
+|---|---|
+| daily_closings | 하루의 마감 한 건. 종류(OPENING 기초잔액, DAILY), 날짜, 상태(CLOSED, BLOCKED), 구간의 시작과 끝, 마감이 본 `pg_snapshot`, 막힌 이유, 어긋난 거래와 늦은 기록의 수. DAILY는 날짜마다 하나, OPENING은 전체에 하나다 |
+| daily_closing_balances | 계정마다 앞 잔액·차변·대변·잔액과 그중 늦은 기록의 몫. 잔액은 그 계정이 늘어나는 쪽을 양수로 적는다 |
+| daily_closing_mismatches | 막힌 날의 어긋난 거래와 이유. 최대 100건이고 전체 수는 daily_closings에 있다 |
+| daily_closing_late_entries | 앞 구간의 시각으로 늦게 들어와 이 마감에 넣은 기록. 한 기록은 한 마감에만 들어간다 |
+
+기초잔액에만 있는 계정은 미지급 원금(UNPAID_PRINCIPAL), 이월 손익(RETAINED_EARNINGS), 원인 미상 차액(SUSPENSE)이다.
 
 ## 3. 인덱스 설계
 
@@ -326,11 +474,26 @@ FR-SUP-004의 판별 결과를 적재하는 큐 테이블. 실제 전송 대신 
 | customer | UNIQUE(resident_reg_no_hash) | CIF 중복 방지 |
 | account | UNIQUE(account_number), INDEX(customer_id) | 계좌 조회, 고객별 계좌 목록 |
 | ledger_entry | INDEX(account_id, occurred_at), INDEX(transaction_id) | 거래내역 조회, 잔액 계산 |
+| ledger_entry | INDEX(account_id, transaction_id) | 거래내역 한 페이지의 거래 뒤 잔액 조회(V21) |
+| ledger_entry, gl_entry, transaction, pending_credit | BRIN(occurred_at, processed_at, applied_at) | 일마감이 하루치만 읽는다(V32). 시각 순서로 쌓여 B-tree보다 쓰기 비용이 작다 |
 | transaction | UNIQUE(idempotency_key), INDEX(from_account_id), INDEX(to_account_id) | 멱등성 보장, 계좌별 거래 조회 |
 | transaction | INDEX(status, created_at) WHERE status = 'PENDING_OTP' | 만료된 대기 거래 정리 스케줄러 |
 | product_contract | INDEX(customer_id), INDEX(maturity_at) | 고객별 계약 조회, 만기 배치 대상 조회 |
-| audit_log | INDEX(occurred_at), INDEX(target_type, target_id) | 기간별 조회, 대상별 조회 |
-| ctr_report_queue | INDEX(transaction_date) | 일자별 배치 조회 |
+| product_contract | INDEX(account_id) WHERE status = 'ACTIVE' | 계좌 해지 전 가입 중인 상품 확인(V20) |
+| operator | UNIQUE(login_id) | 운영자 로그인 |
+| operator | UNIQUE(role) WHERE role = 'DEMO' | 체험 계정은 하나뿐이다 |
+| customer | INDEX(name text_pattern_ops, customer_id) | 운영자의 이름 앞부분 검색 |
+| account | INDEX(account_id) WHERE status = 'SUSPENDED' | 요약 화면의 정지 계좌 수. 잔액이 바뀔 때 갱신되지 않는다 |
+| account_release_request | UNIQUE(account_id) WHERE status = 'PENDING' | 계좌당 대기 중인 요청은 하나 |
+| account_release_request | INDEX(account_id, release_request_id), INDEX(status, release_request_id) | 계좌의 마지막 요청, 상태별 최신순 |
+| suspicious_transaction | INDEX(detected_at, id), INDEX(case_status, detected_at, id) | 최신순 목록, 처리 상태별 목록과 미확인 건수 |
+| scheduled_transfer | INDEX(next_run_at) WHERE status = 'ACTIVE' | 실행할 예약 찾기. 끝난 예약이 쌓여도 커지지 않는다 |
+| scheduled_transfer | INDEX(otp_expires_at) WHERE status = 'PENDING_OTP' | 만료된 인증 대기 정리 |
+| scheduled_transfer | INDEX(from_account_id) WHERE status IN ('ACTIVE', 'PENDING_OTP') | 계좌 해지 전 진행 중인 예약 확인 |
+| scheduled_transfer | INDEX(customer_id, scheduled_transfer_id) | 고객의 예약 목록 |
+| audit_log | INDEX(occurred_at, log_id), INDEX(actor_id, occurred_at, log_id), INDEX(target_id, occurred_at, log_id) | 기간별·행위자별·대상별 최신순 조회(V24). 시각이 같은 행이 있어 번호까지 정렬한다 |
+| audit_log | INDEX(request_id) WHERE request_id IS NOT NULL | 요청 번호로 찾기(V23) |
+| ctr_report_queue | INDEX(transaction_date, report_id) | 거래일의 최신순 조회(V31) |
 
 이 표의 인덱스 가운데 두 개의 부분 인덱스만 초기부터 생성한다. 나머지 조회용 인덱스는 구현계획 7.3절에 따라 W6의 측정 후에 근거와 함께 반영한다. 부분 인덱스 두 개를 예외로 두는 이유는 둘 다 폴링이나 스케줄러가 주기적으로 반복 실행하는 조회이고, 테이블이 커질수록 비용이 나빠지는 구조여서 데이터가 적을 때 넣어두는 편이 낫기 때문이다.
 

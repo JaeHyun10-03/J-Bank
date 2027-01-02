@@ -26,21 +26,25 @@ public class AuthService {
   private final JwtTokenProvider jwtTokenProvider;
   private final RefreshTokenStore refreshTokenStore;
   private final LoginAttemptService loginAttemptService;
+  private final LoginAuditor loginAuditor;
 
   public AuthService(
       CustomerRepository customerRepository,
       PasswordEncoder passwordEncoder,
       JwtTokenProvider jwtTokenProvider,
       RefreshTokenStore refreshTokenStore,
-      LoginAttemptService loginAttemptService) {
+      LoginAttemptService loginAttemptService,
+      LoginAuditor loginAuditor) {
     this.customerRepository = customerRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtTokenProvider = jwtTokenProvider;
     this.refreshTokenStore = refreshTokenStore;
     this.loginAttemptService = loginAttemptService;
+    this.loginAuditor = loginAuditor;
   }
 
-  @Transactional(readOnly = true)
+  // 트랜잭션을 걸지 않는다. bcrypt 비교가 끝날 때까지 커넥션을 쥐고 있지 않고, 감사 기록이 커넥션을 새로 얻을 때
+  // 로그인이 쥔 커넥션과 서로 기다리지 않게 한다.
   public AuthResult<LoginResponse> login(LoginRequest request) {
     if (loginAttemptService.isLocked(request.loginId())) {
       throw new AuthException(ErrorCode.AUTH_002_ACCOUNT_LOCKED);
@@ -51,13 +55,15 @@ public class AuthService {
             .findByLoginId(request.loginId())
             .orElseThrow(() -> new AuthException(ErrorCode.AUTH_001_INVALID_CREDENTIALS));
     if (!passwordEncoder.matches(request.password(), customer.getPasswordHash())) {
-      loginAttemptService.recordFailure(request.loginId());
+      long failures = loginAttemptService.recordFailure(request.loginId());
+      loginAuditor.failed(LoginAttemptService.Subject.CUSTOMER, customer.getCustomerId(), failures);
       throw new AuthException(ErrorCode.AUTH_001_INVALID_CREDENTIALS);
     }
     loginAttemptService.reset(request.loginId());
 
     Long customerId = customer.getCustomerId();
     Tokens tokens = issueTokens(customerId);
+    loginAuditor.succeeded(LoginAttemptService.Subject.CUSTOMER, customerId);
     LoginResponse body =
         new LoginResponse(
             String.valueOf(customerId),

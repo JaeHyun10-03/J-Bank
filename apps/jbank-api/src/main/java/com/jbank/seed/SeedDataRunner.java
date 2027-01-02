@@ -85,7 +85,8 @@ public class SeedDataRunner implements ApplicationRunner {
                 "회사원",
                 IdentityVerificationMethod.FACE_TO_FACE,
                 "생활비 관리",
-                "근로소득"));
+                "근로소득",
+                null)); // 시드는 휴대폰 인증을 거치지 않는다
     return Long.valueOf(response.customerId());
   }
 }

@@ -1,159 +1,205 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { X } from "lucide-react";
+import { AppButton, AppLinkButton } from "@/components/app-button";
+import { MobileNavBar } from "@/components/mobile-nav-bar";
 import { MobileScreen } from "@/components/mobile-screen";
-import { StepProgress } from "@/components/step-progress";
 import { PinDots, PinKeypad } from "@/components/pin-keypad";
-import { useSignupWizardStore } from "@/lib/signup-wizard-store";
-import { useAuthStore } from "@/lib/auth-store";
+import { BottomActions, ErrorText, ScreenTitle } from "@/components/screen-parts";
+import { StepProgress } from "@/components/step-progress";
 import { apiClient } from "@/lib/api-client";
 import { getApiError } from "@/lib/api-error";
+import { useAuthStore } from "@/lib/auth-store";
+import { resolveDomainError } from "@/lib/domain-error-map";
+import { saveLastLoginId } from "@/lib/last-login-id";
 import { deriveBirthDate } from "@/lib/resident-reg-no";
+import { SIGNUP_STEPS, useSignupWizardStore } from "@/lib/signup-wizard-store";
 import type { components } from "@/types/api";
+import { useSignupGuard } from "../use-signup-guard";
 
-type ApiResponseCustomerRegisterResponse = components["schemas"]["ApiResponseCustomerRegisterResponse"];
+type ApiResponseCustomerRegisterResponse =
+  components["schemas"]["ApiResponseCustomerRegisterResponse"];
 type ApiResponseLoginResponse = components["schemas"]["ApiResponseLoginResponse"];
 
-const LAST_LOGIN_ID_KEY = "jbank_last_login_id";
+/** 이미 가입한 사람이라 다시 시도해도 소용없는 거절. */
+const ALREADY_JOINED: Record<string, string> = {
+  ACC_001_DUPLICATE_RESIDENT_REG_NO: "같은 주민등록번호로 가입한 계정이 있어요. 로그인해주세요.",
+  ACC_011_DUPLICATE_LOGIN_ID: "같은 휴대폰번호로 가입한 계정이 있어요. 로그인해주세요.",
+};
+
+type Failure = { kind: "joined" | "verification" | "retry"; message: string };
 
 export default function SignupPinPage() {
   const router = useRouter();
-  const { name, ssnFront, ssnBack, phone, otpVerified } = useSignupWizardStore((s) => s);
+  const wizard = useSignupWizardStore((s) => s);
   const login = useAuthStore((s) => s.login);
-  const [phase, setPhase] = useState<"set" | "confirm">("set");
-  const [firstPin, setFirstPin] = useState("");
+  const [firstPin, setFirstPin] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [duplicate, setDuplicate] = useState(false);
-
-  const ready = name && ssnFront && ssnBack && phone && otpVerified;
-
-  useEffect(() => {
-    if (!ready) router.replace("/signup/otp");
-  }, [ready, router]);
+  const [failure, setFailure] = useState<Failure | null>(null);
 
   function resetPin() {
-    setPhase("set");
-    setFirstPin("");
+    setFirstPin(null);
     setPin("");
   }
 
   useEffect(() => {
-    if (pin.length !== 6 || submitting) return;
-
-    if (phase === "set") {
+    if (pin.length !== 6) return;
+    if (firstPin === null) {
       setFirstPin(pin);
       setPin("");
-      setPhase("confirm");
       setError(null);
-      return;
-    }
-
-    if (pin !== firstPin) {
-      setError("비밀번호가 일치하지 않습니다. 처음부터 다시 입력해주세요.");
+    } else if (pin !== firstPin) {
+      setError("비밀번호가 서로 달라요. 처음부터 다시 입력해주세요.");
       resetPin();
-      return;
+    } else {
+      submit(pin);
     }
-
-    submit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pin]);
 
-  async function submit() {
+  async function submit(password: string) {
+    // 상태 값은 다음 렌더에야 바뀐다. 빠르게 두 번 눌러도 가입 요청이 한 번만 나가게 ref로 막는다.
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
-    setError(null);
+    setFailure(null);
     try {
-      const birthDate = deriveBirthDate(ssnFront, ssnBack);
-      const registerResponse = await apiClient.post<ApiResponseCustomerRegisterResponse>("/customers", {
-        name,
-        loginId: phone,
-        password: pin,
-        residentRegNo: `${ssnFront}-${ssnBack}`,
-        birthDate,
-        phone,
-        identityVerificationMethod: "NON_FACE_TO_FACE",
-      });
-      const registered = registerResponse.data.data;
-
-      const loginResponse = await apiClient.post<ApiResponseLoginResponse>("/auth/login", {
-        loginId: phone,
-        password: pin,
-      });
-      const loggedIn = loginResponse.data.data;
-      login(loggedIn?.customerId ?? registered?.customerId ?? "", loggedIn?.name ?? name);
-      window.localStorage.setItem(LAST_LOGIN_ID_KEY, phone);
-
-      router.push(registered?.eddRequired ? "/signup/edd" : "/accounts/open");
+      await register(password);
     } catch (err) {
-      const apiError = getApiError(err);
-      if (apiError?.code === "ACC_001_DUPLICATE_RESIDENT_REG_NO") {
-        setDuplicate(true);
-      } else {
-        setError(apiError?.message ?? "가입에 실패했습니다. 다시 시도해주세요.");
-        setPin("");
-      }
+      setFailure(toFailure(getApiError(err)));
+      // 성공하면 다음 화면으로 넘어갈 때까지 잠가 둔다.
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
 
-  if (!ready) return null;
+  async function register(password: string) {
+    const { name, ssnFront, ssnBack, phone, verificationId } = wizard;
+    const registered = (
+      await apiClient.post<ApiResponseCustomerRegisterResponse>("/customers", {
+        name,
+        loginId: phone,
+        password,
+        residentRegNo: `${ssnFront}-${ssnBack}`,
+        birthDate: deriveBirthDate(ssnFront, ssnBack),
+        phone,
+        identityVerificationMethod: "NON_FACE_TO_FACE",
+        phoneVerificationId: verificationId,
+      })
+    ).data.data;
+    saveLastLoginId(phone);
 
-  if (duplicate) {
+    let next = registered?.eddRequired ? "/signup/edd" : "/accounts/open";
+    try {
+      const loggedIn = (
+        await apiClient.post<ApiResponseLoginResponse>("/auth/login", { loginId: phone, password })
+      ).data.data;
+      login(loggedIn?.customerId ?? registered?.customerId ?? "", loggedIn?.name ?? name);
+    } catch {
+      // 가입은 이미 끝났다. 실패로 보이면 다시 가입하려다 중복으로 거절되므로 로그인 화면으로 보낸다.
+      next = "/login";
+    }
+    // 가입 값(주민등록번호 등)을 지우고, 뒤로 가도 가입 단계가 다시 열리지 않게 한다.
+    wizard.complete();
+    router.replace(next);
+  }
+
+  function restartVerification() {
+    wizard.clearVerification();
+    router.replace("/signup/phone");
+  }
+
+  const ready = !!wizard.name && !!wizard.ssnFront && wizard.verified;
+  if (!useSignupGuard(ready)) return null;
+
+  if (failure) {
     return (
-      <MobileScreen className="items-center justify-center gap-[16px] px-[24px] text-center">
-        <p className="text-[20px] font-bold text-[#191f28]">이미 등록된 계정이 있습니다</p>
-        <p className="text-[14px] text-[#6b7684]">
-          동일한 실명번호로 이미 가입된 계정이 있습니다. 로그인해주세요.
-        </p>
-        <Link
-          href="/login"
-          className="flex w-full items-center justify-center rounded-[14px] bg-[#0414a7] py-[16px]"
-        >
-          <p className="text-[17px] font-bold text-white">로그인하러 가기</p>
-        </Link>
+      <MobileScreen>
+        <StepProgress step={5} total={SIGNUP_STEPS} />
+        <ScreenTitle className="pt-[56px]" description={<span role="alert">{failure.message}</span>}>
+          {failure.kind === "joined" ? "이미 가입한 계정이 있어요" : "가입하지 못했어요"}
+        </ScreenTitle>
+        <BottomActions>
+          {failure.kind === "joined" ? (
+            <AppLinkButton href="/login">로그인하러 가기</AppLinkButton>
+          ) : failure.kind === "verification" ? (
+            <AppButton onClick={restartVerification}>휴대폰 인증 다시 받기</AppButton>
+          ) : (
+            <>
+              <AppButton
+                variant="secondary"
+                disabled={submitting}
+                onClick={() => {
+                  resetPin();
+                  setFailure(null);
+                }}
+              >
+                비밀번호 다시 설정하기
+              </AppButton>
+              <AppButton disabled={submitting} onClick={() => submit(pin)}>
+                다시 시도하기
+              </AppButton>
+            </>
+          )}
+        </BottomActions>
       </MobileScreen>
     );
   }
 
   return (
     <MobileScreen>
-      <StepProgress step={6} total={6} />
-      <div className="flex w-full items-center justify-end px-[20px] py-[13px]">
-        <button type="button" onClick={() => router.push("/welcome")}>
-          <X className="size-[24px] text-[#191f28]" />
-        </button>
-      </div>
-      <div className="flex w-full flex-col items-center pt-[16px]">
-        <p className="text-[20px] font-medium leading-[28px] text-[#191f28]">간편비밀번호</p>
-        <p className="pt-[8px] text-[13px] text-[#8b95a1]">
-          {phase === "set" ? "사용하실 비밀번호 6자리를 입력해주세요" : "다시 한 번 입력해주세요"}
-        </p>
-      </div>
+      <StepProgress step={5} total={SIGNUP_STEPS} />
+      <MobileNavBar onBack={() => router.back()} />
+      <ScreenTitle
+        className="text-center"
+        description={
+          submitting
+            ? "가입하고 있어요..."
+            : firstPin === null
+              ? "로그인할 때 쓸 숫자 6자리를 입력해주세요"
+              : "다시 한 번 입력해주세요"
+        }
+      >
+        간편비밀번호
+      </ScreenTitle>
       <PinDots value={pin} />
-      {error ? (
-        <p className="w-full pt-[16px] text-center text-[13px] text-[#f04452]">{error}</p>
-      ) : null}
-      <div className="min-h-px w-full flex-1" />
-      <div className="flex w-full items-center justify-center pb-[63px]">
-        <button
-          type="button"
-          onClick={() => {
-            resetPin();
-            setError(null);
-          }}
-          className="text-[13px] text-[#b0b8c1]"
-        >
-          비밀번호 다시 설정하기
-        </button>
+      <ErrorText className="px-[24px] pt-[24px] text-center">{error}</ErrorText>
+      <div className="sticky bottom-0 mt-auto w-full bg-white pt-[24px]">
+        {firstPin !== null && !submitting ? (
+          <div className="flex w-full justify-center pb-[12px]">
+            <button
+              type="button"
+              onClick={() => {
+                resetPin();
+                setError(null);
+              }}
+              className="min-h-[44px] rounded-control px-[12px] text-base font-medium text-sub"
+            >
+              비밀번호 다시 설정하기
+            </button>
+          </div>
+        ) : null}
+        <PinKeypad
+          onDigit={(d) => !submitting && setPin((cur) => (cur.length < 6 ? cur + d : cur))}
+          onBackspace={() => !submitting && setPin((cur) => cur.slice(0, -1))}
+        />
       </div>
-      <PinKeypad
-        onDigit={(d) => !submitting && pin.length < 6 && setPin(pin + d)}
-        onBackspace={() => !submitting && setPin(pin.slice(0, -1))}
-      />
     </MobileScreen>
   );
+}
+
+function toFailure(apiError: components["schemas"]["ErrorDetail"] | undefined): Failure {
+  const code = apiError?.code ?? "";
+  if (code in ALREADY_JOINED) return { kind: "joined", message: ALREADY_JOINED[code] };
+  if (code === "AUTH_006_PHONE_VERIFICATION_REQUIRED") {
+    return {
+      kind: "verification",
+      message: "휴대폰 인증을 마친 지 10분이 지났거나 이미 쓴 인증이에요. 다시 인증해주세요.",
+    };
+  }
+  return { kind: "retry", message: resolveDomainError(apiError).message };
 }

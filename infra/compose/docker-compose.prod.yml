@@ -36,6 +36,8 @@ services:
       # actuator를 Compose 내부 전용 관리 포트로 분리한다(ADR 0013). 호스트에 매핑하지 않고
       # Caddy도 8080만 프록시하므로 외부에서 닿지 않는다. 이 포트의 /actuator/prometheus만 인증 없이 열린다.
       MANAGEMENT_SERVER_PORT: "9095"
+      # 어드민의 서버 로그 검색이 읽는 주소. loki를 켜지 않았으면 검색만 503이고 나머지는 그대로 동작한다.
+      JBANK_LOKI_URL: http://loki:3100
     depends_on:
       postgres:
         condition: service_healthy

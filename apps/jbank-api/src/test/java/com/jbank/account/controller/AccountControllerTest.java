@@ -22,8 +22,10 @@ import com.jbank.account.dto.AccountStatusChangeRequest;
 import com.jbank.account.dto.AccountStatusChangeResponse;
 import com.jbank.account.dto.BalanceResponse;
 import com.jbank.account.service.AccountService;
+import com.jbank.auth.config.OperatorSecurityConfig;
 import com.jbank.auth.config.SecurityConfig;
 import com.jbank.auth.jwt.JwtTokenProvider;
+import com.jbank.auth.service.OperatorAuthService;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.testsupport.AuthPostProcessors;
 import java.math.BigDecimal;
@@ -38,12 +40,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(AccountController.class)
-@Import({SecurityConfig.class, JwtTokenProvider.class})
+@Import({SecurityConfig.class, OperatorSecurityConfig.class, JwtTokenProvider.class})
 @TestPropertySource(
     properties = "jbank.jwt.secret=test-secret-key-at-least-32-bytes-long-for-hs256")
 class AccountControllerTest {
 
   @Autowired private MockMvc mockMvc;
+  @MockitoBean private OperatorAuthService operatorAuthService;
   @Autowired private ObjectMapper objectMapper;
 
   @MockitoBean private AccountService accountService;
@@ -146,7 +149,7 @@ class AccountControllerTest {
   @Test
   void 상태변경에_성공하면_200과_변경결과를_반환한다() throws Exception {
     // given
-    given(accountService.changeStatus(eq(1L), any()))
+    given(accountService.changeStatus(eq(1L), any(), eq(7L)))
         .willReturn(
             new AccountStatusChangeResponse("1", AccountStatus.ACTIVE, AccountStatus.SUSPENDED));
 
@@ -158,8 +161,8 @@ class AccountControllerTest {
                 .content(
                     objectMapper.writeValueAsString(
                         new AccountStatusChangeRequest(AccountStatus.SUSPENDED, "이상거래 의심")))
-                .with(AuthPostProcessors.asCustomer(1L))
-                .with(AuthPostProcessors.csrf()))
+                .with(AuthPostProcessors.asOperator(7L))
+                .with(AuthPostProcessors.operatorCsrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
   }
@@ -167,7 +170,7 @@ class AccountControllerTest {
   @Test
   void 허용되지_않는_전이면_409를_반환한다() throws Exception {
     // given
-    given(accountService.changeStatus(eq(1L), any()))
+    given(accountService.changeStatus(eq(1L), any(), eq(7L)))
         .willThrow(new AccountException(ErrorCode.ACC_007_INVALID_STATUS_TRANSITION));
 
     // when & then
@@ -178,8 +181,8 @@ class AccountControllerTest {
                 .content(
                     objectMapper.writeValueAsString(
                         new AccountStatusChangeRequest(AccountStatus.CLOSED, "임의 해지 시도")))
-                .with(AuthPostProcessors.asCustomer(1L))
-                .with(AuthPostProcessors.csrf()))
+                .with(AuthPostProcessors.asOperator(7L))
+                .with(AuthPostProcessors.operatorCsrf()))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error.code").value("ACC_007_INVALID_STATUS_TRANSITION"));
   }

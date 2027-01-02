@@ -13,17 +13,28 @@ import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
+import com.jbank.product.domain.ContractStatus;
+import com.jbank.product.domain.ProductContract;
+import com.jbank.product.dto.ProductSubscribeRequest;
+import com.jbank.product.repository.ProductContractRepository;
+import com.jbank.product.service.ProductService;
 import com.jbank.support.ctr.domain.CtrReportStatus;
 import com.jbank.support.ctr.repository.CtrReportQueueRepository;
 import com.jbank.transfer.domain.Transaction;
 import com.jbank.transfer.domain.TransactionType;
 import com.jbank.transfer.repository.TransactionRepository;
+import com.jbank.transfer.service.DepositService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Base64;
+import java.util.TimeZone;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
@@ -35,6 +46,7 @@ import org.springframework.batch.test.context.SpringBatchTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
@@ -44,7 +56,11 @@ import org.testcontainers.containers.PostgreSQLContainer;
 /** 고액현금거래 판별 배치 잡(구현계획 W5)이 기준 금액 초과 여부를 정확히 판별하고 재실행에 안전한지 검증한다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 // 입금 반영 워커는 끄고, 반영이 필요하면 테스트가 반영 서비스를 직접 부른다(ADR 0012).
-@TestPropertySource(properties = "jbank.transfer.credit-worker.enabled=false")
+@TestPropertySource(
+    properties = {
+      "jbank.transfer.credit-worker.enabled=false",
+      "jbank.scheduled-transfer.worker.enabled=false"
+    })
 @SpringBatchTest
 class CtrDetectionJobIntegrationTest {
 
@@ -79,11 +95,19 @@ class CtrDetectionJobIntegrationTest {
   @Autowired private CustomerRepository customerRepository;
   @Autowired private AccountRepository accountRepository;
   @Autowired private TransactionRepository transactionRepository;
+  @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private ProductContractRepository productContractRepository;
+  @Autowired private ProductService productService;
+  @Autowired private DepositService depositService;
   @Autowired private CtrReportQueueRepository ctrReportQueueRepository;
 
   @BeforeEach
   void setJob() {
     jobLauncherTestUtils.setJob(ctrDetectionJob);
+    jdbcTemplate.update(
+        "insert into products (product_code, product_name, interest_rate, min_subscription_amount,"
+            + " contract_period_months) values ('j-kids', '적금', 0.035, 1000, 60)"
+            + " on conflict do nothing");
   }
 
   @Test
@@ -186,6 +210,135 @@ class CtrDetectionJobIntegrationTest {
                         && report.getTransactionDate().equals(LocalDate.of(2026, 8, 14)))
             .count();
     assertThat(count).isEqualTo(1);
+  }
+
+  // 운영 컨테이너의 시간대는 UTC다. 어느 시간대에서 돌아도 기준일은 한국 시각의 하루여야 한다.
+  @ParameterizedTest
+  @CsvSource({"UTC, 2026-09-10", "Asia/Seoul, 2026-09-20"})
+  void 기준일은_서버_시간대와_관계없이_한국_시각의_하루다(String zone, LocalDate day) throws Exception {
+    Account account = saveAccount(saveCustomer());
+    LocalDate next = day.plusDays(1);
+    // 넣을 거래: 첫 순간과 마지막 순간. 뺄 거래: 전날의 마지막, 다음 날의 첫 순간과 08:59.
+    deposit(account, "700", day + "T00:00:00+09:00");
+    deposit(account, "800", day + "T23:59:59.999999+09:00");
+    deposit(account, "10000", day.minusDays(1) + "T23:59:59.999999+09:00");
+    deposit(account, "20000", next + "T00:00:00+09:00");
+    deposit(account, "40000", next + "T08:59:00+09:00");
+
+    TimeZone original = TimeZone.getDefault();
+    TimeZone.setDefault(TimeZone.getTimeZone(zone));
+    try {
+      jobLauncherTestUtils.launchJob(
+          new JobParametersBuilder().addString("runDate", day.toString()).toJobParameters());
+    } finally {
+      TimeZone.setDefault(original);
+    }
+
+    assertThat(ctrReportQueueRepository.findAll())
+        .filteredOn(report -> report.getAccountId().equals(account.getAccountId()))
+        .singleElement()
+        .satisfies(
+            report -> {
+              assertThat(report.getTransactionDate()).isEqualTo(day);
+              assertThat(report.getTotalCashAmount()).isEqualByComparingTo("1500");
+            });
+  }
+
+  @Test
+  void 상품_가입은_현금거래가_아니라_합계에_넣지_않는다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+    depositService.deposit(
+        account.getAccountId(),
+        new BigDecimal("200000"),
+        UUID.randomUUID().toString(),
+        account.getCustomerId());
+    productService.subscribe(
+        "j-kids",
+        new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("100000")),
+        account.getCustomerId());
+
+    launch(today);
+
+    assertThat(totalCash(account)).isEqualByComparingTo("200000");
+  }
+
+  @Test
+  void 이전_버전이_출금으로_적은_가입도_합계에서_뺀다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    Long contractId = saveContract(account, "100000");
+    withdraw(account, "100000", "SUBSCRIBE-" + contractId, "2026-10-11T10:00:00+09:00");
+    withdraw(account, "1500", "CASH-" + contractId, "2026-10-11T11:00:00+09:00");
+
+    launch(LocalDate.of(2026, 10, 11));
+
+    assertThat(totalCash(account)).isEqualByComparingTo("1500");
+  }
+
+  // 키 형식을 제한하기 전에는 고객이 가입의 키를 먼저 써서 출금할 수 있었다. 그 거래는 현금 출금이다.
+  @Test
+  void 키만_같고_금액이나_계좌가_계약과_다른_출금은_현금으로_센다() throws Exception {
+    Account account = saveAccount(saveCustomer());
+    Account other = saveAccount(saveCustomer());
+    Long contractId = saveContract(account, "100000");
+    Long othersContractId = saveContract(other, "3000");
+    withdraw(account, "2000", "SUBSCRIBE-" + contractId, "2026-10-12T10:00:00+09:00");
+    withdraw(account, "3000", "SUBSCRIBE-" + othersContractId, "2026-10-12T11:00:00+09:00");
+
+    launch(LocalDate.of(2026, 10, 12));
+
+    assertThat(totalCash(account)).isEqualByComparingTo("5000");
+  }
+
+  private void launch(LocalDate day) throws Exception {
+    assertThat(
+            jobLauncherTestUtils
+                .launchJob(
+                    new JobParametersBuilder()
+                        .addString("runDate", day.toString())
+                        .toJobParameters())
+                .getStatus())
+        .isEqualTo(BatchStatus.COMPLETED);
+  }
+
+  private BigDecimal totalCash(Account account) {
+    return ctrReportQueueRepository.findAll().stream()
+        .filter(report -> report.getAccountId().equals(account.getAccountId()))
+        .map(report -> report.getTotalCashAmount())
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+  }
+
+  private Long saveContract(Account account, String amount) {
+    OffsetDateTime subscribedAt = OffsetDateTime.parse("2026-10-11T10:00:00+09:00");
+    return productContractRepository
+        .save(
+            new ProductContract(
+                account.getCustomerId(),
+                "j-kids",
+                account.getAccountId(),
+                new BigDecimal(amount),
+                subscribedAt,
+                subscribedAt.plusMonths(60),
+                ContractStatus.ACTIVE))
+        .getContractId();
+  }
+
+  private void withdraw(Account account, String amount, String key, String processedAt) {
+    Transaction transaction =
+        new Transaction(
+            TransactionType.WITHDRAWAL,
+            account.getAccountId(),
+            null,
+            new BigDecimal(amount),
+            key,
+            null);
+    transaction.complete(OffsetDateTime.parse(processedAt));
+    transactionRepository.save(transaction);
+  }
+
+  private void deposit(Account account, String amount, String processedAt) {
+    saveCompletedCashTransaction(
+        TransactionType.DEPOSIT, null, account, new BigDecimal(amount), processedAt);
   }
 
   private void saveCompletedCashTransaction(

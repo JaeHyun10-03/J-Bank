@@ -18,6 +18,7 @@ import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.ledger.service.LedgerPosting;
 import com.jbank.transfer.dto.AccountTransactionResponse;
 import com.jbank.transfer.repository.TransactionRepository;
 import com.jbank.transfer.service.DepositService;
@@ -42,6 +43,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
+  LedgerPosting.class,
   PiiEncryptionKeyHolder.class,
   HmacKeyHolder.class,
   IdempotencyRecovery.class,

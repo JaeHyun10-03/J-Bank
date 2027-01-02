@@ -2,15 +2,24 @@ package com.jbank.transfer.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import com.jbank.common.otp.OneTimeCodeStore;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.codec.StringCodec;
 import org.redisson.config.Config;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.testcontainers.containers.GenericContainer;
 
+@ExtendWith(OutputCaptureExtension.class)
 class OtpServiceTest {
 
   static final GenericContainer<?> REDIS =
@@ -42,7 +51,7 @@ class OtpServiceTest {
     Long transactionId = nextTransactionId();
     String code = otpService.issue(transactionId);
 
-    assertThat(otpService.verify(transactionId, code)).isEqualTo(OtpService.VerifyResult.MATCH);
+    assertThat(otpService.verify(transactionId, code)).isEqualTo(OneTimeCodeStore.Result.MATCH);
   }
 
   @Test
@@ -50,16 +59,22 @@ class OtpServiceTest {
     Long transactionId = nextTransactionId();
 
     assertThat(otpService.verify(transactionId, "000000"))
-        .isEqualTo(OtpService.VerifyResult.EXPIRED);
+        .isEqualTo(OneTimeCodeStore.Result.EXPIRED);
   }
 
   @Test
-  void 검증에_성공하면_코드가_삭제되어_재사용할_수_없다() {
+  void 검증에_성공한_번호는_다시_쓸_수_없고_만료와_구분된다() {
     Long transactionId = nextTransactionId();
     String code = otpService.issue(transactionId);
     otpService.verify(transactionId, code);
 
-    assertThat(otpService.verify(transactionId, code)).isEqualTo(OtpService.VerifyResult.EXPIRED);
+    assertThat(otpService.verify(transactionId, code))
+        .isEqualTo(OneTimeCodeStore.Result.ALREADY_USED);
+    assertThat(otpService.verify(transactionId, "used"))
+        .isEqualTo(OneTimeCodeStore.Result.ALREADY_USED);
+    // 표시가 영원히 남지 않게 번호의 유효시간을 물려받는다.
+    assertThat(redissonClient.getBucket("transfer:otp:" + transactionId).remainTimeToLive())
+        .isBetween(1L, 180_000L);
   }
 
   @Test
@@ -68,9 +83,9 @@ class OtpServiceTest {
     otpService.issue(transactionId);
 
     assertThat(otpService.verify(transactionId, "wrong-1"))
-        .isEqualTo(OtpService.VerifyResult.MISMATCH);
+        .isEqualTo(OneTimeCodeStore.Result.MISMATCH);
     assertThat(otpService.verify(transactionId, "wrong-2"))
-        .isEqualTo(OtpService.VerifyResult.MISMATCH);
+        .isEqualTo(OneTimeCodeStore.Result.MISMATCH);
   }
 
   @Test
@@ -80,9 +95,32 @@ class OtpServiceTest {
 
     otpService.verify(transactionId, "wrong-1");
     otpService.verify(transactionId, "wrong-2");
-    OtpService.VerifyResult third = otpService.verify(transactionId, "wrong-3");
+    OneTimeCodeStore.Result third = otpService.verify(transactionId, "wrong-3");
 
-    assertThat(third).isEqualTo(OtpService.VerifyResult.LIMIT_EXCEEDED);
+    assertThat(third).isEqualTo(OneTimeCodeStore.Result.LIMIT_EXCEEDED);
+  }
+
+  @Test
+  void 발급한_번호는_DEBUG_로그에도_남지_않고_거래ID만_남는다(CapturedOutput output) {
+    Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+    Level before = root.getLevel();
+    root.setLevel(Level.DEBUG);
+    Long transactionId = nextTransactionId();
+    try {
+      otpService.issue(transactionId);
+    } finally {
+      root.setLevel(before);
+    }
+
+    String stored =
+        redissonClient
+            .<String>getBucket("transfer:otp:" + transactionId, StringCodec.INSTANCE)
+            .get();
+    assertThat(stored).matches("\\d{6}");
+    assertThat(output.getAll())
+        .contains("OTP 발급: transactionId=" + transactionId)
+        .doesNotContain("code=")
+        .doesNotContainPattern("(?<![0-9A-Za-z.])" + stored + "(?![0-9A-Za-z])");
   }
 
   private Long nextTransactionId() {

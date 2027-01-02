@@ -62,7 +62,7 @@ v1.x 설계에서 배운 것(GitOps에서 이미지 태그를 어떻게 전달�
 - 메모리 예산: api(JVM 힙 512m) ~600MB, postgres ~150MB, prometheus ~200MB, grafana ~120MB, redis·caddy ~60MB. OOM이 보이면 `instance_type` 변수만 `t3.medium`으로 올린다.
 - user_data가 최초 부팅에 docker·compose 플러그인을 설치하고 저장소를 `/opt/jbank`에 clone한다. AMI가 갱신돼도 인스턴스를 교체하지 않는다(`ignore_changes = [ami, user_data]`) — 데이터가 루트 볼륨에 있다.
 - 운영 인스턴스는 평일 09:00~24:00(KST)에만 켜진다(EventBridge Scheduler, ADR 0011·0015). 꺼진 시간의 배포·배치·화면 처리도 ADR 0011에 있다.
-- 배치 잡(이자·정합성대사·CTR·FDS)은 k8s CronJob 대신 호스트의 부팅 작업(`jbank-boot.service` → `infra/compose/host/boot.sh`)이 인스턴스가 켜진 직후 `infra/compose/run-batch.sh`로 돌린다. CTR·FDS는 마지막 완료 기준일 다음 날부터 어제까지 따라잡는다. 스크립트는 api 서비스의 이미지·env_file을 그대로 쓰는 일회성 컨테이너에 `--spring.profiles.active=prod,batch --spring.batch.job.name=<job>`을 넘긴다 — v1.x CronJob과 같은 방식이다. 인스턴스가 하나라 Redisson 분산락(ADR 0005)은 지금은 사실상 로컬 락으로 동작하지만, 인스턴스를 늘려도 코드 변경 없이 같은 보장을 유지하기 위해 그대로 둔다.
+- 배치 잡(이자·CTR·일마감·정합성대사·FDS)은 k8s CronJob 대신 호스트의 부팅 작업(`jbank-boot.service` → `infra/compose/host/boot.sh`)이 인스턴스가 켜진 직후 `infra/compose/run-batch.sh`로 돌린다. CTR·일마감·FDS는 마지막 완료 기준일 다음 날부터 어제까지 따라잡는다. 스크립트는 api 서비스의 이미지·env_file을 그대로 쓰는 일회성 컨테이너에 `--spring.profiles.active=prod,batch --spring.batch.job.name=<job>`을 넘긴다 — v1.x CronJob과 같은 방식이다. 인스턴스가 하나라 Redisson 분산락(ADR 0005)은 지금은 사실상 로컬 락으로 동작하지만, 인스턴스를 늘려도 코드 변경 없이 같은 보장을 유지하기 위해 그대로 둔다.
 
 ### 3.2 데이터 — Compose 안의 PostgreSQL·Redis
 
@@ -87,7 +87,7 @@ api 관리 포트의 `api:9095/actuator/prometheus`를 인증 없이 15초마다
 
 postgres-exporter가 교착 카운터(`pg_stat_database_deadlocks`)와 DB 접속 상태(`pg_up`)를 낸다. postgres는 `log_lock_waits=on`으로 1초 넘는 락 대기를 로그에 남긴다.
 
-로그는 alloy가 컨테이너 로그를 읽어 loki로 보내고(보관 15일), Grafana Loki 데이터소스에서 `container`·`service` 라벨로 조회한다. alloy는 socket-proxy를 거쳐 도커 API의 조회·로그 GET만 쓴다. 운영의 로그 수집 세 서비스는 `logs` 프로필이며 메모리 기준(유휴 600MiB, 배치 중 150MiB)에 미달하면 끈다(ADR 0014, `docs/runbook/observability.md`).
+로그는 alloy가 컨테이너 로그를 읽어 loki로 보내고(보관 15일), Grafana Loki 데이터소스에서 `container`·`service` 라벨로 조회한다. 운영자는 어드민의 서버 로그 화면에서도 api를 거쳐 가려진 로그를 찾는다(ADR 0020). alloy는 5초마다 컨테이너를 찾아 짧게 끝나는 배치도 수집하고, socket-proxy를 거쳐 도커 API의 조회·로그 GET만 쓴다. 운영의 로그 수집 세 서비스는 `logs` 프로필이며 메모리 기준(유휴 600MiB, 배치 중 150MiB)에 미달하면 끈다(ADR 0014, `docs/runbook/observability.md`).
 
 대시보드는 `J-Bank 운영`(uid `jbank-transfer`, `dashboards/json/jbank-transfer.json`) 하나다. Grafana가 프로비저닝 폴더를 디렉터리로 마운트하고 30초마다 다시 읽으므로 파일만 바꾸면 재시작 없이 반영된다. 패널은 네 행으로 나뉜다.
 

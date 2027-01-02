@@ -1,0 +1,681 @@
+# 작업 시작 HEAD
+a102858c75bef93cbebecff545ce0e3cb6928968
+# 작업 시작 시 변경 상태
+
+# 현재 git status --porcelain
+
+# 작업 시작 HEAD부터 현재 파일까지의 이름·상태
+A	apps/frontend/__tests__/history.test.tsx
+A	apps/frontend/__tests__/menu-products.test.tsx
+A	apps/frontend/__tests__/scheduled-transfer.test.tsx
+A	apps/frontend/__tests__/signup.test.tsx
+M	apps/frontend/__tests__/transfer.test.tsx
+A	apps/frontend/app/accounts/[accountId]/close/page.test.tsx
+M	apps/frontend/app/accounts/[accountId]/close/page.tsx
+M	apps/frontend/app/accounts/[accountId]/deposit/page.tsx
+M	apps/frontend/app/accounts/[accountId]/page.tsx
+A	apps/frontend/app/accounts/[accountId]/pull/page.test.tsx
+M	apps/frontend/app/accounts/[accountId]/pull/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transactions/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/confirm/page.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/otp/page.tsx
+A	apps/frontend/app/accounts/[accountId]/transfer/page.test.tsx
+M	apps/frontend/app/accounts/[accountId]/transfer/page.tsx
+M	apps/frontend/app/accounts/[accountId]/withdraw/page.tsx
+M	apps/frontend/app/accounts/open/page.tsx
+D	apps/frontend/app/benefits/page.tsx
+M	apps/frontend/app/contracts/page.tsx
+M	apps/frontend/app/globals.css
+A	apps/frontend/app/history/page.tsx
+M	apps/frontend/app/login/id/page.tsx
+M	apps/frontend/app/login/page.tsx
+M	apps/frontend/app/menu/page.tsx
+D	apps/frontend/app/menu/settings/page.tsx
+A	apps/frontend/app/page.test.tsx
+M	apps/frontend/app/page.tsx
+D	apps/frontend/app/products/[productCode]/_details/checkcard.tsx
+D	apps/frontend/app/products/[productCode]/_details/credit-loan.tsx
+D	apps/frontend/app/products/[productCode]/_details/j-farm.tsx
+D	apps/frontend/app/products/[productCode]/_details/j-kids-account.tsx
+D	apps/frontend/app/products/[productCode]/_details/j-kids.tsx
+M	apps/frontend/app/products/[productCode]/page.tsx
+A	apps/frontend/app/products/[productCode]/subscribe/page.test.tsx
+M	apps/frontend/app/products/[productCode]/subscribe/page.tsx
+A	apps/frontend/app/products/[productCode]/use-product.ts
+M	apps/frontend/app/products/page.tsx
+A	apps/frontend/app/scheduled-transfers/[scheduledTransferId]/page.tsx
+A	apps/frontend/app/scheduled-transfers/new/page.tsx
+A	apps/frontend/app/scheduled-transfers/page.tsx
+D	apps/frontend/app/services/page.tsx
+D	apps/frontend/app/signup/device-done/page.tsx
+M	apps/frontend/app/signup/edd/page.tsx
+M	apps/frontend/app/signup/name/page.tsx
+D	apps/frontend/app/signup/onboard/page.tsx
+M	apps/frontend/app/signup/otp/page.tsx
+M	apps/frontend/app/signup/page.tsx
+D	apps/frontend/app/signup/permissions/page.tsx
+M	apps/frontend/app/signup/phone/page.tsx
+M	apps/frontend/app/signup/pin/page.tsx
+A	apps/frontend/app/signup/request-phone-code.ts
+M	apps/frontend/app/signup/ssn/page.tsx
+A	apps/frontend/app/signup/use-signup-guard.ts
+M	apps/frontend/app/welcome/page.tsx
+A	apps/frontend/components/account-row.tsx
+A	apps/frontend/components/amount-form.tsx
+M	apps/frontend/components/amount-keypad.tsx
+A	apps/frontend/components/app-button.tsx
+M	apps/frontend/components/bottom-sheet.tsx
+M	apps/frontend/components/bottom-tab-bar.tsx
+A	apps/frontend/components/cash-page.tsx
+A	apps/frontend/components/locked-notice.tsx
+A	apps/frontend/components/menu-list.tsx
+M	apps/frontend/components/mobile-nav-bar.tsx
+M	apps/frontend/components/mobile-screen.tsx
+A	apps/frontend/components/otp-form.tsx
+M	apps/frontend/components/pin-keypad.tsx
+A	apps/frontend/components/recipient-form.tsx
+A	apps/frontend/components/schedule-form.tsx
+A	apps/frontend/components/screen-parts.tsx
+D	apps/frontend/components/screen-placeholder.tsx
+M	apps/frontend/components/step-progress.tsx
+A	apps/frontend/components/text-field.tsx
+A	apps/frontend/components/transaction-history.tsx
+M	apps/frontend/components/transfer-complete-card.tsx
+D	apps/frontend/components/ui/alert.tsx
+D	apps/frontend/components/ui/badge.tsx
+D	apps/frontend/components/ui/button.tsx
+D	apps/frontend/components/ui/card.tsx
+D	apps/frontend/components/ui/field.tsx
+D	apps/frontend/components/ui/input.tsx
+D	apps/frontend/components/ui/label.tsx
+D	apps/frontend/components/ui/separator.tsx
+M	apps/frontend/e2e/account-close.spec.ts
+M	apps/frontend/e2e/auth.spec.ts
+M	apps/frontend/e2e/deposit-withdraw.spec.ts
+M	apps/frontend/e2e/helpers.ts
+M	apps/frontend/e2e/product-subscribe.spec.ts
+A	apps/frontend/e2e/scheduled-transfer.spec.ts
+M	apps/frontend/e2e/signup.spec.ts
+M	apps/frontend/e2e/transfer.spec.ts
+M	apps/frontend/lib/domain-error-map.ts
+A	apps/frontend/lib/last-login-id.ts
+A	apps/frontend/lib/money-request.ts
+A	apps/frontend/lib/my-accounts.ts
+A	apps/frontend/lib/otp.ts
+A	apps/frontend/lib/products.ts
+A	apps/frontend/lib/recipients.ts
+A	apps/frontend/lib/refresh-after-transfer.ts
+M	apps/frontend/lib/resident-reg-no.ts
+A	apps/frontend/lib/scheduled-transfers.ts
+M	apps/frontend/lib/signup-wizard-store.ts
+A	apps/frontend/lib/test-support.tsx
+A	apps/frontend/lib/transactions.ts
+M	apps/frontend/lib/transfer-wizard-store.ts
+A	apps/frontend/lib/use-logout.ts
+M	apps/frontend/middleware.ts
+M	apps/frontend/next.config.mjs
+D	apps/frontend/public/products/checkcard/back.svg
+D	apps/frontend/public/products/checkcard/glyph-bus.svg
+D	apps/frontend/public/products/checkcard/glyph-coffee.svg
+D	apps/frontend/public/products/checkcard/glyph-tv.svg
+D	apps/frontend/public/products/credit-loan/back.svg
+D	apps/frontend/public/products/credit-loan/ellipse.svg
+D	apps/frontend/public/products/j-farm/card-fruit-1.svg
+D	apps/frontend/public/products/j-farm/card-fruit-2.svg
+D	apps/frontend/public/products/j-farm/card-fruit-3.svg
+D	apps/frontend/public/products/j-farm/card-fruit-4.svg
+D	apps/frontend/public/products/j-farm/ellipse-1.svg
+D	apps/frontend/public/products/j-farm/ellipse-10.svg
+D	apps/frontend/public/products/j-farm/ellipse-11.svg
+D	apps/frontend/public/products/j-farm/ellipse-12.svg
+D	apps/frontend/public/products/j-farm/ellipse-13.svg
+D	apps/frontend/public/products/j-farm/ellipse-14.svg
+D	apps/frontend/public/products/j-farm/ellipse-15.svg
+D	apps/frontend/public/products/j-farm/ellipse-16.svg
+D	apps/frontend/public/products/j-farm/ellipse-17.svg
+D	apps/frontend/public/products/j-farm/ellipse-18.svg
+D	apps/frontend/public/products/j-farm/ellipse-19.svg
+D	apps/frontend/public/products/j-farm/ellipse-2.svg
+D	apps/frontend/public/products/j-farm/ellipse-20.svg
+D	apps/frontend/public/products/j-farm/ellipse-21.svg
+D	apps/frontend/public/products/j-farm/ellipse-3.svg
+D	apps/frontend/public/products/j-farm/ellipse-4.svg
+D	apps/frontend/public/products/j-farm/ellipse-5.svg
+D	apps/frontend/public/products/j-farm/ellipse-6.svg
+D	apps/frontend/public/products/j-farm/ellipse-7.svg
+D	apps/frontend/public/products/j-farm/ellipse-8.svg
+D	apps/frontend/public/products/j-farm/ellipse-9.svg
+D	apps/frontend/public/products/j-farm/icon-chat.svg
+D	apps/frontend/public/products/j-farm/icon-chevron-down.svg
+D	apps/frontend/public/products/j-farm/icon-chevron-left.svg
+D	apps/frontend/public/products/j-farm/icon-phone.svg
+D	apps/frontend/public/products/j-farm/icon-share.svg
+D	apps/frontend/public/products/j-farm/illo-heads.svg
+D	apps/frontend/public/products/j-farm/vector-play.svg
+D	apps/frontend/public/products/j-kids-account/back.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-0.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-1.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-2.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-3.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-4.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-5.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-6.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-7.svg
+D	apps/frontend/public/products/j-kids-account/ellipse-8.svg
+D	apps/frontend/public/products/j-kids-account/vector-0.svg
+D	apps/frontend/public/products/j-kids-account/vector-1.svg
+D	apps/frontend/public/products/j-kids-account/vector-2.svg
+D	apps/frontend/public/products/j-kids-account/vector-3.svg
+D	apps/frontend/public/products/j-kids-account/vector-4.svg
+D	apps/frontend/public/products/j-kids/back.svg
+D	apps/frontend/public/products/j-kids/badge-dot.svg
+D	apps/frontend/public/products/j-kids/ellipse-1.svg
+D	apps/frontend/public/products/j-kids/ellipse-2.svg
+D	apps/frontend/public/products/j-kids/ellipse-3.svg
+D	apps/frontend/public/products/j-kids/ellipse-4.svg
+D	apps/frontend/public/products/j-kids/ellipse-5.svg
+D	apps/frontend/public/products/j-kids/ellipse-6.svg
+D	apps/frontend/public/products/j-kids/ellipse-7.svg
+D	apps/frontend/public/products/j-kids/icon-chat.svg
+D	apps/frontend/public/products/j-kids/icon-chevron-down.svg
+D	apps/frontend/public/products/j-kids/icon-chevron-right.svg
+D	apps/frontend/public/products/j-kids/icon-chevron-up.svg
+D	apps/frontend/public/products/j-kids/icon-phone.svg
+D	apps/frontend/public/products/j-kids/icon-share.svg
+D	apps/frontend/public/products/j-kids/illo-phones.svg
+D	apps/frontend/public/products/j-kids/vector-1.svg
+D	apps/frontend/public/products/j-kids/vector-2.svg
+D	apps/frontend/public/products/j-kids/vector-3.svg
+D	apps/frontend/public/products/j-kids/vector-4.svg
+M	apps/frontend/types/api.ts
+M	apps/jbank-api/src/main/java/com/jbank/account/controller/AccountController.java
+M	apps/jbank-api/src/main/java/com/jbank/account/controller/CustomerAccountController.java
+M	apps/jbank-api/src/main/java/com/jbank/account/repository/AccountRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/account/service/AccountService.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/CsrfDoubleSubmitFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/JwtAuthenticationFilter.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/config/SecurityConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/controller/AuthController.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/dto/LoginRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/dto/LoginResponse.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/dto/RefreshResponse.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/jwt/JwtTokenProvider.java
+A	apps/jbank-api/src/main/java/com/jbank/auth/jwt/RefreshToken.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/AuthResult.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/AuthService.java
+M	apps/jbank-api/src/main/java/com/jbank/auth/service/OperatorAuthResult.java
+A	apps/jbank-api/src/main/java/com/jbank/common/otp/OneTimeCodeStore.java
+A	apps/jbank-api/src/main/java/com/jbank/common/ratelimit/FixedWindowRateLimiter.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/controller/CustomerController.java
+A	apps/jbank-api/src/main/java/com/jbank/customer/controller/PhoneVerificationController.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/domain/CustomerException.java
+A	apps/jbank-api/src/main/java/com/jbank/customer/domain/PhoneNumber.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/dto/CustomerRegisterRequest.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/dto/EddRegisterRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/customer/dto/PhoneVerificationConfirmRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/customer/dto/PhoneVerificationRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/customer/dto/PhoneVerificationResponse.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/repository/CustomerRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/customer/service/CustomerService.java
+A	apps/jbank-api/src/main/java/com/jbank/customer/service/PhoneVerificationService.java
+A	apps/jbank-api/src/main/java/com/jbank/customer/service/SignupService.java
+A	apps/jbank-api/src/main/java/com/jbank/global/config/ClockConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/global/config/OpenApiConfig.java
+M	apps/jbank-api/src/main/java/com/jbank/global/exception/ErrorCode.java
+M	apps/jbank-api/src/main/java/com/jbank/global/exception/GlobalExceptionHandler.java
+A	apps/jbank-api/src/main/java/com/jbank/global/paging/StablePageable.java
+M	apps/jbank-api/src/main/java/com/jbank/ledger/repository/LedgerEntryRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/product/service/ProductService.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/controller/ScheduledTransferController.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/domain/RepeatType.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/domain/RunStatus.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/domain/ScheduledTransfer.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/domain/ScheduledTransferDates.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/domain/ScheduledTransferException.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/domain/ScheduledTransferRun.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/domain/ScheduledTransferStatus.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/dto/ScheduledTransferRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/dto/ScheduledTransferResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/dto/ScheduledTransferRunResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/repository/DueRun.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/repository/ScheduledTransferRepository.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/repository/ScheduledTransferRunRepository.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/service/ScheduledTransferExecutor.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/service/ScheduledTransferOtp.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/service/ScheduledTransferRunner.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/service/ScheduledTransferService.java
+A	apps/jbank-api/src/main/java/com/jbank/scheduled/service/ScheduledTransferWorker.java
+M	apps/jbank-api/src/main/java/com/jbank/seed/SeedDataRunner.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/controller/AccountTransactionController.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/controller/IdempotencyKeyFormat.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/controller/TransferController.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/dto/RecipientLookupRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/dto/RecipientResponse.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/dto/ScheduledExecution.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/dto/TransactionDirection.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/dto/TransactionSummaryResponse.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/dto/TransferRequest.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/repository/AccountHolder.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/repository/TransactionRepository.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/OtpService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/OtpVerificationService.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/service/RecipientLookupLimit.java
+A	apps/jbank-api/src/main/java/com/jbank/transfer/service/RecipientService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/TransactionHistoryService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/TransferService.java
+M	apps/jbank-api/src/main/java/com/jbank/transfer/service/WithdrawalService.java
+M	apps/jbank-api/src/main/resources/application-batch.yml
+M	apps/jbank-api/src/main/resources/application.yml
+A	apps/jbank-api/src/main/resources/db/migration/V21__add_ledger_entry_account_transaction_index.sql
+A	apps/jbank-api/src/main/resources/db/migration/V22__create_scheduled_transfers.sql
+M	apps/jbank-api/src/test/java/com/jbank/account/controller/CustomerAccountControllerTest.java
+M	apps/jbank-api/src/test/java/com/jbank/auth/config/SecurityConfigTest.java
+M	apps/jbank-api/src/test/java/com/jbank/auth/jwt/JwtTokenProviderTest.java
+M	apps/jbank-api/src/test/java/com/jbank/auth/service/AuthServiceTest.java
+M	apps/jbank-api/src/test/java/com/jbank/concurrency/AccountStatusChangeRaceScenarioTest.java
+M	apps/jbank-api/src/test/java/com/jbank/concurrency/ReceiverLockScenarioTest.java
+M	apps/jbank-api/src/test/java/com/jbank/concurrency/SubscribeCloseRaceScenarioTest.java
+A	apps/jbank-api/src/test/java/com/jbank/concurrency/TransferOtpRaceScenarioTest.java
+M	apps/jbank-api/src/test/java/com/jbank/customer/controller/CustomerControllerTest.java
+A	apps/jbank-api/src/test/java/com/jbank/customer/service/SignupServiceTest.java
+A	apps/jbank-api/src/test/java/com/jbank/global/paging/StablePageableTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AbstractRoleIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/AbstractScheduledTransferTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/AccountServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/ActuatorManagementPortIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/ActuatorSamePortIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/CtrDetectionJobIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/CustomerScreensLogIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/CustomerScreensMigrationIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/CustomerServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/FdsDetectionJobIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/FullFlowIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/IdempotencyKeyFormatIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/InterestMaturityJobIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/LedgerReconciliationJobIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/PhoneVerificationIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/ProductServiceIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/RecipientLookupIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/RecipientQueryPlanIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/RedisOutageIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/RoleAccessIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ScheduledTransferApiIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ScheduledTransferRaceScenarioTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ScheduledTransferServiceIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/ScheduledTransferWorkerIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/SensitiveLogIntegrationTest.java
+A	apps/jbank-api/src/test/java/com/jbank/integration/TokenTypeIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/TransactionHistoryServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/integration/TransferServiceIntegrationTest.java
+M	apps/jbank-api/src/test/java/com/jbank/product/controller/CustomerContractControllerTest.java
+A	apps/jbank-api/src/test/java/com/jbank/scheduled/ScheduledTransferWorkerConfigTest.java
+A	apps/jbank-api/src/test/java/com/jbank/scheduled/domain/ScheduledTransferDatesTest.java
+A	apps/jbank-api/src/test/java/com/jbank/security/SensitiveRecordMaskingTest.java
+A	apps/jbank-api/src/test/java/com/jbank/testsupport/MutableClock.java
+A	apps/jbank-api/src/test/java/com/jbank/testsupport/PhoneVerifications.java
+A	apps/jbank-api/src/test/java/com/jbank/testsupport/Race.java
+M	apps/jbank-api/src/test/java/com/jbank/transfer/controller/AccountTransactionControllerTest.java
+M	apps/jbank-api/src/test/java/com/jbank/transfer/controller/TransferControllerTest.java
+M	apps/jbank-api/src/test/java/com/jbank/transfer/service/OtpServiceTest.java
+M	contracts/openapi/openapi.yaml
+M	"docs/01_J-Bank_\354\232\224\352\265\254\354\202\254\355\225\255\353\252\205\354\204\270\354\204\234.md"
+M	docs/02_J-Bank_ERD.md
+M	"docs/03_J-Bank_API\354\204\244\352\263\204.md"
+M	"docs/04_J-Bank_\355\231\224\353\251\264\355\224\214\353\241\234\354\232\260\354\260\250\355\212\270.md"
+M	"docs/05_J-Bank_\355\224\204\353\241\240\355\212\270\354\227\224\353\223\234\352\270\260\354\210\240\354\212\244\355\203\235.md"
+M	"docs/08_J-Bank_\354\225\261\353\224\224\354\236\220\354\235\270\353\205\270\355\212\270.md"
+M	"docs/11_J-Bank_\354\225\214\353\240\244\354\247\204\355\225\234\352\263\204\354\231\200\352\260\234\354\204\240\352\263\274\354\240\234.md"
+M	docs/adr/0016-operator-account.md
+A	docs/adr/0017-token-type.md
+A	docs/adr/0018-scheduled-transfer.md
+A	"docs/devlog/2026-12-24_\352\263\204\354\242\214\353\252\251\353\241\235\354\210\234\354\204\234\352\263\240\354\240\225.md"
+A	"docs/devlog/2026-12-24_\352\263\240\352\260\235\355\231\224\353\251\264\352\263\274\354\230\210\354\225\275\354\235\264\354\262\264.md"
+A	"docs/devlog/2026-12-24_\353\257\274\352\260\220\354\240\225\353\263\264\353\241\234\352\267\270\352\260\200\353\246\274.md"
+A	"docs/devlog/2026-12-24_\355\206\240\355\201\260\354\232\251\353\217\204\352\265\254\353\266\204.md"
+M	docs/devlog/README.md
+M	infra/compose/.env.example
+M	infra/compose/docker-compose.yml
+M	infra/compose/perf/docker-compose.target.yml
+M	perf/README.md
+M	perf/ec2/metrics_proxy.py
+M	perf/prepare-accounts.py
+M	perf/run-10m.sh
+
+# 작업 시작 HEAD부터 현재 파일까지의 통계
+ apps/frontend/__tests__/history.test.tsx           | 130 +++++
+ apps/frontend/__tests__/menu-products.test.tsx     | 179 ++++++
+ .../frontend/__tests__/scheduled-transfer.test.tsx | 237 ++++++++
+ apps/frontend/__tests__/signup.test.tsx            | 309 ++++++++++
+ apps/frontend/__tests__/transfer.test.tsx          | 155 ++++-
+ .../app/accounts/[accountId]/close/page.test.tsx   |  43 ++
+ .../app/accounts/[accountId]/close/page.tsx        | 119 ++--
+ .../app/accounts/[accountId]/deposit/page.tsx      | 158 +----
+ apps/frontend/app/accounts/[accountId]/page.tsx    | 119 ++--
+ .../app/accounts/[accountId]/pull/page.test.tsx    |  63 ++
+ .../app/accounts/[accountId]/pull/page.tsx         | 492 ++++++----------
+ .../app/accounts/[accountId]/transactions/page.tsx | 194 +------
+ .../accounts/[accountId]/transfer/confirm/page.tsx | 244 +++-----
+ .../app/accounts/[accountId]/transfer/otp/page.tsx | 186 ++----
+ .../accounts/[accountId]/transfer/page.test.tsx    |  25 +
+ .../app/accounts/[accountId]/transfer/page.tsx     | 282 +++------
+ .../app/accounts/[accountId]/withdraw/page.tsx     | 188 +-----
+ apps/frontend/app/accounts/open/page.tsx           |  73 ++-
+ apps/frontend/app/benefits/page.tsx                | 150 -----
+ apps/frontend/app/contracts/page.tsx               | 103 ++--
+ apps/frontend/app/globals.css                      |  27 +
+ apps/frontend/app/history/page.tsx                 |  55 ++
+ apps/frontend/app/login/id/page.tsx                | 126 ++--
+ apps/frontend/app/login/page.tsx                   |  99 ++--
+ apps/frontend/app/menu/page.tsx                    | 131 ++---
+ apps/frontend/app/menu/settings/page.tsx           | 143 -----
+ apps/frontend/app/page.test.tsx                    |  94 +++
+ apps/frontend/app/page.tsx                         | 347 +++++------
+ .../products/[productCode]/_details/checkcard.tsx  |  71 ---
+ .../[productCode]/_details/credit-loan.tsx         |  85 ---
+ .../app/products/[productCode]/_details/j-farm.tsx | 202 -------
+ .../[productCode]/_details/j-kids-account.tsx      |  78 ---
+ .../app/products/[productCode]/_details/j-kids.tsx | 451 ---------------
+ apps/frontend/app/products/[productCode]/page.tsx  |  62 +-
+ .../products/[productCode]/subscribe/page.test.tsx |  52 ++
+ .../app/products/[productCode]/subscribe/page.tsx  | 253 ++++----
+ .../app/products/[productCode]/use-product.ts      |  20 +
+ apps/frontend/app/products/page.tsx                | 204 ++-----
+ .../[scheduledTransferId]/page.tsx                 | 205 +++++++
+ apps/frontend/app/scheduled-transfers/new/page.tsx | 338 +++++++++++
+ apps/frontend/app/scheduled-transfers/page.tsx     | 118 ++++
+ apps/frontend/app/services/page.tsx                | 170 ------
+ apps/frontend/app/signup/device-done/page.tsx      |  45 --
+ apps/frontend/app/signup/edd/page.tsx              | 117 ++--
+ apps/frontend/app/signup/name/page.tsx             |  58 +-
+ apps/frontend/app/signup/onboard/page.tsx          |  65 ---
+ apps/frontend/app/signup/otp/page.tsx              | 210 +++----
+ apps/frontend/app/signup/page.tsx                  |   2 +-
+ apps/frontend/app/signup/permissions/page.tsx      | 104 ----
+ apps/frontend/app/signup/phone/page.tsx            | 149 +++--
+ apps/frontend/app/signup/pin/page.tsx              | 248 ++++----
+ apps/frontend/app/signup/request-phone-code.ts     |  25 +
+ apps/frontend/app/signup/ssn/page.tsx              | 112 ++--
+ apps/frontend/app/signup/use-signup-guard.ts       |  22 +
+ apps/frontend/app/welcome/page.tsx                 |  35 +-
+ apps/frontend/components/account-row.tsx           |  29 +
+ apps/frontend/components/amount-form.tsx           | 102 ++++
+ apps/frontend/components/amount-keypad.tsx         |   9 +-
+ apps/frontend/components/app-button.tsx            |  47 ++
+ apps/frontend/components/bottom-sheet.tsx          |  72 ++-
+ apps/frontend/components/bottom-tab-bar.tsx        |  66 +--
+ apps/frontend/components/cash-page.tsx             | 159 ++++++
+ apps/frontend/components/locked-notice.tsx         |  22 +
+ apps/frontend/components/menu-list.tsx             |  53 ++
+ apps/frontend/components/mobile-nav-bar.tsx        |  10 +-
+ apps/frontend/components/mobile-screen.tsx         |   4 +-
+ apps/frontend/components/otp-form.tsx              | 106 ++++
+ apps/frontend/components/pin-keypad.tsx            |  19 +-
+ apps/frontend/components/recipient-form.tsx        | 147 +++++
+ apps/frontend/components/schedule-form.tsx         | 138 +++++
+ apps/frontend/components/screen-parts.tsx          |  62 ++
+ apps/frontend/components/screen-placeholder.tsx    |  15 -
+ apps/frontend/components/step-progress.tsx         |  20 +-
+ apps/frontend/components/text-field.tsx            |  90 +++
+ apps/frontend/components/transaction-history.tsx   | 158 +++++
+ .../frontend/components/transfer-complete-card.tsx |  90 ++-
+ apps/frontend/components/ui/alert.tsx              |  76 ---
+ apps/frontend/components/ui/badge.tsx              |  52 --
+ apps/frontend/components/ui/button.tsx             |  58 --
+ apps/frontend/components/ui/card.tsx               | 103 ----
+ apps/frontend/components/ui/field.tsx              | 238 --------
+ apps/frontend/components/ui/input.tsx              |  24 -
+ apps/frontend/components/ui/label.tsx              |  20 -
+ apps/frontend/components/ui/separator.tsx          |  25 -
+ apps/frontend/e2e/account-close.spec.ts            |  57 +-
+ apps/frontend/e2e/auth.spec.ts                     |  10 +
+ apps/frontend/e2e/deposit-withdraw.spec.ts         |   6 +-
+ apps/frontend/e2e/helpers.ts                       | 102 +++-
+ apps/frontend/e2e/product-subscribe.spec.ts        |  31 +-
+ apps/frontend/e2e/scheduled-transfer.spec.ts       | 159 ++++++
+ apps/frontend/e2e/signup.spec.ts                   |  96 ++--
+ apps/frontend/e2e/transfer.spec.ts                 |  78 +--
+ apps/frontend/lib/domain-error-map.ts              |  15 +-
+ apps/frontend/lib/last-login-id.ts                 |  10 +
+ apps/frontend/lib/money-request.ts                 |  31 +
+ apps/frontend/lib/my-accounts.ts                   |  38 ++
+ apps/frontend/lib/otp.ts                           |  35 ++
+ apps/frontend/lib/products.ts                      |  24 +
+ apps/frontend/lib/recipients.ts                    |  51 ++
+ apps/frontend/lib/refresh-after-transfer.ts        |  19 +
+ apps/frontend/lib/resident-reg-no.ts               |  14 +-
+ apps/frontend/lib/scheduled-transfers.ts           |  88 +++
+ apps/frontend/lib/signup-wizard-store.ts           |  56 +-
+ apps/frontend/lib/test-support.tsx                 |  66 +++
+ apps/frontend/lib/transactions.ts                  |  95 ++++
+ apps/frontend/lib/transfer-wizard-store.ts         |  25 +-
+ apps/frontend/lib/use-logout.ts                    |  31 +
+ apps/frontend/middleware.ts                        |   3 -
+ apps/frontend/next.config.mjs                      |  12 +-
+ apps/frontend/public/products/checkcard/back.svg   |   6 -
+ .../public/products/checkcard/glyph-bus.svg        |   8 -
+ .../public/products/checkcard/glyph-coffee.svg     |   5 -
+ .../public/products/checkcard/glyph-tv.svg         |   6 -
+ apps/frontend/public/products/credit-loan/back.svg |   6 -
+ .../public/products/credit-loan/ellipse.svg        |   9 -
+ .../public/products/j-farm/card-fruit-1.svg        |  13 -
+ .../public/products/j-farm/card-fruit-2.svg        |  10 -
+ .../public/products/j-farm/card-fruit-3.svg        |  14 -
+ .../public/products/j-farm/card-fruit-4.svg        |  13 -
+ apps/frontend/public/products/j-farm/ellipse-1.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-10.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-11.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-12.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-13.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-14.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-15.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-16.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-17.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-18.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-19.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-2.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-20.svg |   3 -
+ .../frontend/public/products/j-farm/ellipse-21.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-3.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-4.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-5.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-6.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-7.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-8.svg |   3 -
+ apps/frontend/public/products/j-farm/ellipse-9.svg |   3 -
+ apps/frontend/public/products/j-farm/icon-chat.svg |   8 -
+ .../public/products/j-farm/icon-chevron-down.svg   |   5 -
+ .../public/products/j-farm/icon-chevron-left.svg   |   5 -
+ .../frontend/public/products/j-farm/icon-phone.svg |   5 -
+ .../frontend/public/products/j-farm/icon-share.svg |   5 -
+ .../frontend/public/products/j-farm/illo-heads.svg |  11 -
+ .../public/products/j-farm/vector-play.svg         |   3 -
+ .../public/products/j-kids-account/back.svg        |   5 -
+ .../public/products/j-kids-account/ellipse-0.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-1.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-2.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-3.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-4.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-5.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-6.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-7.svg   |   3 -
+ .../public/products/j-kids-account/ellipse-8.svg   |   3 -
+ .../public/products/j-kids-account/vector-0.svg    |   3 -
+ .../public/products/j-kids-account/vector-1.svg    |   3 -
+ .../public/products/j-kids-account/vector-2.svg    |   3 -
+ .../public/products/j-kids-account/vector-3.svg    |   3 -
+ .../public/products/j-kids-account/vector-4.svg    |   3 -
+ apps/frontend/public/products/j-kids/back.svg      |   5 -
+ apps/frontend/public/products/j-kids/badge-dot.svg |   3 -
+ apps/frontend/public/products/j-kids/ellipse-1.svg |   3 -
+ apps/frontend/public/products/j-kids/ellipse-2.svg |   3 -
+ apps/frontend/public/products/j-kids/ellipse-3.svg |   3 -
+ apps/frontend/public/products/j-kids/ellipse-4.svg |   3 -
+ apps/frontend/public/products/j-kids/ellipse-5.svg |   3 -
+ apps/frontend/public/products/j-kids/ellipse-6.svg |   3 -
+ apps/frontend/public/products/j-kids/ellipse-7.svg |   3 -
+ apps/frontend/public/products/j-kids/icon-chat.svg |   8 -
+ .../public/products/j-kids/icon-chevron-down.svg   |   5 -
+ .../public/products/j-kids/icon-chevron-right.svg  |   5 -
+ .../public/products/j-kids/icon-chevron-up.svg     |   5 -
+ .../frontend/public/products/j-kids/icon-phone.svg |   5 -
+ .../frontend/public/products/j-kids/icon-share.svg |   5 -
+ .../public/products/j-kids/illo-phones.svg         |  10 -
+ apps/frontend/public/products/j-kids/vector-1.svg  |   3 -
+ apps/frontend/public/products/j-kids/vector-2.svg  |   3 -
+ apps/frontend/public/products/j-kids/vector-3.svg  |   3 -
+ apps/frontend/public/products/j-kids/vector-4.svg  |   3 -
+ apps/frontend/types/api.ts                         | 633 ++++++++++++++++++++-
+ .../account/controller/AccountController.java      |   4 +-
+ .../controller/CustomerAccountController.java      |   9 +-
+ .../account/repository/AccountRepository.java      |  16 +-
+ .../com/jbank/account/service/AccountService.java  |  23 +-
+ .../jbank/auth/config/CsrfDoubleSubmitFilter.java  |  10 +-
+ .../jbank/auth/config/JwtAuthenticationFilter.java |   2 +-
+ .../java/com/jbank/auth/config/SecurityConfig.java |   2 +
+ .../com/jbank/auth/controller/AuthController.java  |  10 +-
+ .../main/java/com/jbank/auth/dto/LoginRequest.java |   9 +-
+ .../java/com/jbank/auth/dto/LoginResponse.java     |  13 +-
+ .../java/com/jbank/auth/dto/RefreshResponse.java   |   9 +-
+ .../java/com/jbank/auth/jwt/JwtTokenProvider.java  |  44 +-
+ .../main/java/com/jbank/auth/jwt/RefreshToken.java |  13 +
+ .../java/com/jbank/auth/service/AuthResult.java    |   9 +-
+ .../java/com/jbank/auth/service/AuthService.java   |  13 +-
+ .../com/jbank/auth/service/OperatorAuthResult.java |   9 +-
+ .../com/jbank/common/otp/OneTimeCodeStore.java     | 120 ++++
+ .../common/ratelimit/FixedWindowRateLimiter.java   |  43 ++
+ .../customer/controller/CustomerController.java    |   9 +-
+ .../controller/PhoneVerificationController.java    |  60 ++
+ .../jbank/customer/domain/CustomerException.java   |   4 +
+ .../com/jbank/customer/domain/PhoneNumber.java     |  20 +
+ .../customer/dto/CustomerRegisterRequest.java      |  20 +-
+ .../com/jbank/customer/dto/EddRegisterRequest.java |   9 +-
+ .../dto/PhoneVerificationConfirmRequest.java       |  14 +
+ .../customer/dto/PhoneVerificationRequest.java     |  12 +
+ .../customer/dto/PhoneVerificationResponse.java    |  23 +
+ .../customer/repository/CustomerRepository.java    |   6 +
+ .../jbank/customer/service/CustomerService.java    |   1 +
+ .../customer/service/PhoneVerificationService.java | 189 ++++++
+ .../com/jbank/customer/service/SignupService.java  |  58 ++
+ .../java/com/jbank/global/config/ClockConfig.java  |  15 +
+ .../com/jbank/global/config/OpenApiConfig.java     |  13 +-
+ .../java/com/jbank/global/exception/ErrorCode.java |   6 +
+ .../global/exception/GlobalExceptionHandler.java   |  48 ++
+ .../com/jbank/global/paging/StablePageable.java    |  39 ++
+ .../ledger/repository/LedgerEntryRepository.java   |   5 +
+ .../com/jbank/product/service/ProductService.java  |  12 +-
+ .../controller/ScheduledTransferController.java    | 126 ++++
+ .../com/jbank/scheduled/domain/RepeatType.java     |   6 +
+ .../java/com/jbank/scheduled/domain/RunStatus.java |  10 +
+ .../jbank/scheduled/domain/ScheduledTransfer.java  | 240 ++++++++
+ .../scheduled/domain/ScheduledTransferDates.java   |  68 +++
+ .../domain/ScheduledTransferException.java         |  15 +
+ .../scheduled/domain/ScheduledTransferRun.java     | 128 +++++
+ .../scheduled/domain/ScheduledTransferStatus.java  |  10 +
+ .../scheduled/dto/ScheduledTransferRequest.java    |  42 ++
+ .../scheduled/dto/ScheduledTransferResponse.java   |  62 ++
+ .../dto/ScheduledTransferRunResponse.java          |  24 +
+ .../com/jbank/scheduled/repository/DueRun.java     |   6 +
+ .../repository/ScheduledTransferRepository.java    |  86 +++
+ .../repository/ScheduledTransferRunRepository.java |  33 ++
+ .../service/ScheduledTransferExecutor.java         | 133 +++++
+ .../scheduled/service/ScheduledTransferOtp.java    |  57 ++
+ .../scheduled/service/ScheduledTransferRunner.java | 120 ++++
+ .../service/ScheduledTransferService.java          | 321 +++++++++++
+ .../scheduled/service/ScheduledTransferWorker.java |  73 +++
+ .../main/java/com/jbank/seed/SeedDataRunner.java   |   3 +-
+ .../controller/AccountTransactionController.java   |  18 +-
+ .../transfer/controller/IdempotencyKeyFormat.java  |  14 +
+ .../transfer/controller/TransferController.java    |  40 +-
+ .../jbank/transfer/dto/RecipientLookupRequest.java |  13 +
+ .../com/jbank/transfer/dto/RecipientResponse.java  |  10 +
+ .../com/jbank/transfer/dto/ScheduledExecution.java |  24 +
+ .../jbank/transfer/dto/TransactionDirection.java   |   7 +
+ .../transfer/dto/TransactionSummaryResponse.java   |  23 +-
+ .../com/jbank/transfer/dto/TransferRequest.java    |  11 +-
+ .../jbank/transfer/repository/AccountHolder.java   |  10 +
+ .../transfer/repository/TransactionRepository.java |  27 +
+ .../com/jbank/transfer/service/OtpService.java     |  63 +-
+ .../transfer/service/OtpVerificationService.java   |   3 +-
+ .../transfer/service/RecipientLookupLimit.java     |  31 +
+ .../jbank/transfer/service/RecipientService.java   |  61 ++
+ .../service/TransactionHistoryService.java         |  72 ++-
+ .../jbank/transfer/service/TransferService.java    |  67 ++-
+ .../jbank/transfer/service/WithdrawalService.java  |  63 +-
+ .../src/main/resources/application-batch.yml       |   5 +-
+ apps/jbank-api/src/main/resources/application.yml  |  10 +
+ ..._add_ledger_entry_account_transaction_index.sql |   4 +
+ .../migration/V22__create_scheduled_transfers.sql  |  67 +++
+ .../controller/CustomerAccountControllerTest.java  |  75 +++
+ .../com/jbank/auth/config/SecurityConfigTest.java  |   5 +
+ .../com/jbank/auth/jwt/JwtTokenProviderTest.java   |  69 ++-
+ .../com/jbank/auth/service/AuthServiceTest.java    |   2 +-
+ .../AccountStatusChangeRaceScenarioTest.java       |   3 +-
+ .../concurrency/ReceiverLockScenarioTest.java      |   3 +-
+ .../SubscribeCloseRaceScenarioTest.java            |   8 +-
+ .../concurrency/TransferOtpRaceScenarioTest.java   | 142 +++++
+ .../controller/CustomerControllerTest.java         |  13 +-
+ .../jbank/customer/service/SignupServiceTest.java  | 123 ++++
+ .../jbank/global/paging/StablePageableTest.java    |  53 ++
+ .../integration/AbstractRoleIntegrationTest.java   |   6 +-
+ .../integration/AbstractScheduledTransferTest.java | 241 ++++++++
+ .../integration/AccountServiceIntegrationTest.java | 140 ++++-
+ .../ActuatorManagementPortIntegrationTest.java     |   6 +-
+ .../ActuatorSamePortIntegrationTest.java           |   6 +-
+ .../CtrDetectionJobIntegrationTest.java            |   6 +-
+ .../CustomerScreensLogIntegrationTest.java         | 117 ++++
+ .../CustomerScreensMigrationIntegrationTest.java   | 173 ++++++
+ .../CustomerServiceIntegrationTest.java            |   1 +
+ .../FdsDetectionJobIntegrationTest.java            |   6 +-
+ .../jbank/integration/FullFlowIntegrationTest.java |  11 +-
+ .../IdempotencyKeyFormatIntegrationTest.java       | 198 +++++++
+ .../InterestMaturityJobIntegrationTest.java        |   6 +-
+ .../LedgerReconciliationJobIntegrationTest.java    |   6 +-
+ .../PhoneVerificationIntegrationTest.java          | 363 ++++++++++++
+ .../integration/ProductServiceIntegrationTest.java |  68 +++
+ .../RecipientLookupIntegrationTest.java            | 187 ++++++
+ .../RecipientQueryPlanIntegrationTest.java         | 120 ++++
+ .../integration/RedisOutageIntegrationTest.java    | 134 +++++
+ .../integration/RoleAccessIntegrationTest.java     |  63 +-
+ .../ScheduledTransferApiIntegrationTest.java       | 270 +++++++++
+ .../ScheduledTransferRaceScenarioTest.java         | 274 +++++++++
+ .../ScheduledTransferServiceIntegrationTest.java   | 192 +++++++
+ .../ScheduledTransferWorkerIntegrationTest.java    | 320 +++++++++++
+ .../integration/SensitiveLogIntegrationTest.java   | 223 ++++++++
+ .../integration/TokenTypeIntegrationTest.java      | 300 ++++++++++
+ .../TransactionHistoryServiceIntegrationTest.java  | 198 ++++++-
+ .../TransferServiceIntegrationTest.java            |   3 +-
+ .../controller/CustomerContractControllerTest.java |   5 +
+ .../ScheduledTransferWorkerConfigTest.java         |  66 +++
+ .../domain/ScheduledTransferDatesTest.java         | 107 ++++
+ .../jbank/security/SensitiveRecordMaskingTest.java | 191 +++++++
+ .../java/com/jbank/testsupport/MutableClock.java   |  39 ++
+ .../com/jbank/testsupport/PhoneVerifications.java  |  45 ++
+ .../src/test/java/com/jbank/testsupport/Race.java  |  39 ++
+ .../AccountTransactionControllerTest.java          |  64 ++-
+ .../controller/TransferControllerTest.java         |  22 +-
+ .../com/jbank/transfer/service/OtpServiceTest.java |  21 +-
+ contracts/openapi/openapi.yaml                     | 579 ++++++++++++++++++-
+ ...225\255\353\252\205\354\204\270\354\204\234.md" |  35 +-
+ docs/02_J-Bank_ERD.md                              |  40 +-
+ "docs/03_J-Bank_API\354\204\244\352\263\204.md"    | 154 ++++-
+ ...241\234\354\232\260\354\260\250\355\212\270.md" |  86 ++-
+ ...270\260\354\210\240\354\212\244\355\203\235.md" |  31 +-
+ ...236\220\354\235\270\353\205\270\355\212\270.md" |   4 +
+ ...260\234\354\204\240\352\263\274\354\240\234.md" |  30 +
+ docs/adr/0016-operator-account.md                  |   2 +-
+ docs/adr/0017-token-type.md                        |  51 ++
+ docs/adr/0018-scheduled-transfer.md                |  72 +++
+ ...210\234\354\204\234\352\263\240\354\240\225.md" |  28 +
+ ...230\210\354\225\275\354\235\264\354\262\264.md" |  77 +++
+ ...241\234\352\267\270\352\260\200\353\246\274.md" |  29 +
+ ...232\251\353\217\204\352\265\254\353\266\204.md" |  35 ++
+ docs/devlog/README.md                              |   4 +
+ infra/compose/.env.example                         |   2 +
+ infra/compose/docker-compose.yml                   |   2 +
+ infra/compose/perf/docker-compose.target.yml       |   2 +
+ perf/README.md                                     |   2 +-
+ perf/ec2/metrics_proxy.py                          |  15 +
+ perf/prepare-accounts.py                           |  23 +-
+ perf/run-10m.sh                                    |  14 +-
+ 335 files changed, 15464 insertions(+), 5810 deletions(-)
+

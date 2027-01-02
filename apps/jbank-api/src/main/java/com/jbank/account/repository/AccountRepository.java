@@ -4,6 +4,7 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountStatus;
 import io.micrometer.core.annotation.Timed;
 import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -20,12 +21,17 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
   List<Account> findByCustomerId(Long customerId);
 
+  // 정지 계좌만 담은 부분 인덱스(V27)를 쓰도록 상태를 값이 아니라 SQL에 적는다.
+  @Query(value = "select count(*) from accounts where status = 'SUSPENDED'", nativeQuery = true)
+  long countSuspended();
+
   Page<Account> findByCustomerId(Long customerId, Pageable pageable);
 
   Page<Account> findByCustomerIdAndStatusIn(
       Long customerId, Collection<AccountStatus> statuses, Pageable pageable);
 
-  // 이체 시 두 계좌번호를 오름차순 정렬한 뒤 이 메서드를 그 순서대로 호출해 교착상태를 막는다(FR-TXN-003).
+  // 계좌번호로 한 계좌를 잠그고 읽는다. 상품 가입처럼 상태·잔액을 보고 출금까지 이어지는 흐름에서, 계좌를 처음
+  // 읽는 쿼리로 써야 한다. 두 계좌를 잠글 때는 계좌번호 오름차순으로 호출해 교착상태를 막는다(FR-TXN-003).
   @Timed(
       value = "db.lock.wait",
       extraTags = {"repository", "account", "method", "findByAccountNumberForUpdate"})
@@ -94,6 +100,25 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
               + "or exists(select 1 from transactions where to_account_id = :accountId and status = 'PENDING_OTP')",
       nativeQuery = true)
   boolean hasIncomingInProgress(@Param("accountId") Long accountId);
+
+  // 해지 전 확인: 이 계좌로 원금을 돌려받아야 하는 가입 중인 상품이 있는가. 상품 도메인을 참조하지 않으려고
+  // 테이블을 직접 본다. 계좌를 FOR UPDATE로 잠근 뒤에 불러야 동시에 진행 중인 가입을 놓치지 않는다.
+  @Query(
+      value =
+          "select exists(select 1 from product_contracts where account_id = :accountId and status = 'ACTIVE')",
+      nativeQuery = true)
+  boolean hasActiveContract(@Param("accountId") Long accountId);
+
+  // 해지 전 확인: 이 계좌에서 나갈 예약·자동이체가 진행 중인가. 유효시간이 지난 인증 대기는 정리되기 전이라도 세지
+  // 않는다. 예약 등록과 인증 확인은 이 계좌를 잠그므로, 계좌를 FOR UPDATE로 잠근 뒤에 부르면 예약을 잠그지 않아도
+  // 놓치지 않는다. 예약을 잠그면 예약 → 계좌 순서로 잠그는 실행과 교착이 난다.
+  @Query(
+      value =
+          "select exists(select 1 from scheduled_transfers where from_account_id = :accountId "
+              + "and (status = 'ACTIVE' or (status = 'PENDING_OTP' and otp_expires_at > :now)))",
+      nativeQuery = true)
+  boolean hasScheduledTransfer(
+      @Param("accountId") Long accountId, @Param("now") OffsetDateTime now);
 
   // 입금·출금은 단일 계좌만 잠그면 되므로 accountId 기준 락 조회를 별도로 둔다(FR-TXN-002).
   @Timed(

@@ -40,7 +40,19 @@ curl -fsS "$BASE_URL/actuator/health" >/dev/null || {
 # --- 1. 이체 테스트용 계좌 준비 (거래 시드 이전에 만들어 풀에 포함시킨다) ---
 log "이체 테스트 계좌 준비"
 # 고객 등록(공개 엔드포인트, CSRF 예외). 이미 있으면 무시하고 진행.
-REG_BODY="{\"name\":\"perf tester\",\"loginId\":\"$LOGIN_ID\",\"password\":\"$PASSWORD\",\"residentRegNo\":\"$RRN\",\"birthDate\":\"1988-11-11\",\"phone\":\"010-9999-0001\",\"address\":\"서울\",\"occupation\":\"회사원\",\"identityVerificationMethod\":\"FACE_TO_FACE\",\"transactionPurpose\":\"급여\",\"fundSource\":\"근로소득\"}"
+# 가입에는 휴대폰 인증이 필요하다. 백엔드를 JBANK_SIGNUP_PHONE_DEMO_EXPOSE=true로 띄워야 응답에 번호가 온다.
+PHONE="010-9999-0001"
+VERIFICATIONS="$BASE_URL/api/v1/customers/phone-verifications"
+VERIFY_JSON="$(curl -sS -X POST "$VERIFICATIONS" -H 'Content-Type: application/json' -d "{\"phone\":\"$PHONE\"}")"
+VERIFY_ID="$(printf '%s' "$VERIFY_JSON" | sed -n 's/.*"verificationId":"\([^"]*\).*/\1/p')"
+VERIFY_OTP="$(printf '%s' "$VERIFY_JSON" | sed -n 's/.*"demoOtpCode":"\([^"]*\).*/\1/p')"
+if [ -n "$VERIFY_OTP" ]; then
+  curl -fsS -X POST "$VERIFICATIONS/$VERIFY_ID/confirm" -H 'Content-Type: application/json' \
+    -d "{\"otpCode\":\"$VERIFY_OTP\"}" >/dev/null
+else
+  echo "  (휴대폰 인증번호를 받지 못함 - 이미 있는 고객이면 로그인으로 진행)"
+fi
+REG_BODY="{\"name\":\"perf tester\",\"loginId\":\"$LOGIN_ID\",\"password\":\"$PASSWORD\",\"residentRegNo\":\"$RRN\",\"birthDate\":\"1988-11-11\",\"phone\":\"$PHONE\",\"phoneVerificationId\":\"$VERIFY_ID\",\"address\":\"서울\",\"occupation\":\"회사원\",\"identityVerificationMethod\":\"FACE_TO_FACE\",\"transactionPurpose\":\"급여\",\"fundSource\":\"근로소득\"}"
 curl -fsS -X POST "$BASE_URL/api/v1/customers" -H 'Content-Type: application/json' -d "$REG_BODY" \
   >/dev/null 2>&1 || echo "  (고객이 이미 있는 듯 - 로그인으로 진행)"
 

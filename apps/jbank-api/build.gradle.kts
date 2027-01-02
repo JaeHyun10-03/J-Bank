@@ -66,6 +66,12 @@ dependencyManagement {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // 기본값 512MB로는 통합 시험이 띄우는 스프링 컨텍스트를 다 담지 못한다. CI에서 OutOfMemoryError로 멈췄다.
+    maxHeapSize = "2g"
+    // 시험이 끝난 컨텍스트도 캐시에 남아 DB 연결을 계속 쥔다. 쉬는 연결을 둘만 남기고 반납해 PostgreSQL의 연결 한도(100)를 넘지 않게 한다.
+    // 0으로 두면 동시성 시험의 뒤 요청이 새 연결을 맺느라, 락 대기 확인(LockWaits)이 그 연결을 보지 못한다.
+    systemProperty("spring.datasource.hikari.minimum-idle", "2")
+    systemProperty("spring.datasource.hikari.idle-timeout", "10000")
 }
 
 spotless {

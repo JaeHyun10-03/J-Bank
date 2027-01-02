@@ -1,0 +1,46 @@
+{
+  "id": "screens-followup",
+  "phase": "done",
+  "spec_protocol": 1,
+  "base_head": "f24cae119657f878277010a0b42a2ecd515e6009",
+  "base_status": "",
+  "updated_at": "2026-12-30T05:57:57.164095+00:00",
+  "verifier_calls": [
+    {
+      "at": "2026-12-30T05:23:51.112884+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "0908678eff488371feb395692876ccb1a4abd34dde6d24852e9de15d83070142"
+    },
+    {
+      "at": "2026-12-30T05:27:43.196275+00:00",
+      "phase": "planning",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "0d6a078f253a8d1dc45a308cea9550d254cede1d658da1bff6f00e6180c91ac1"
+    },
+    {
+      "at": "2026-12-30T05:46:06.385428+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 1,
+      "snapshot": "0311c601ea8e7f5fcb7ac51fbba1810f64b1e8871c0eba7ac78abccf5154c3dd",
+      "plan_snapshot": null
+    },
+    {
+      "at": "2026-12-30T05:56:05.003479+00:00",
+      "phase": "reviewing",
+      "stage": "result",
+      "attempt": 2,
+      "snapshot": "7d6f95cab91a32efec82eb37e2f0b59ed85d96b7a94b13444a756b2ce837f6e1",
+      "plan_snapshot": null
+    }
+  ],
+  "approved_plan_snapshot": "0d6a078f253a8d1dc45a308cea9550d254cede1d658da1bff6f00e6180c91ac1",
+  "started": true,
+  "verify_attempts": 2,
+  "review_attempts": 2
+}
