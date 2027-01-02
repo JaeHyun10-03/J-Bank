@@ -5,7 +5,7 @@
 - [admin-console](admin-console/task.md): done
 - [admin-logs](admin-logs/task.md): done
 - [async-credit](async-credit/task.md): done
-- [core-accounting](core-accounting/task.md): waiting
+- [core-accounting](core-accounting/task.md): implementing
 - [core-defect-fixes](core-defect-fixes/task.md): done
 - [customer-screens](customer-screens/task.md): done
 - [deadlock-docs-cleanup](deadlock-docs-cleanup/task.md): done

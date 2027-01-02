@@ -1,10 +1,10 @@
 {
   "id": "core-accounting",
-  "phase": "waiting",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "e78236173d7ed0e2c6e296120c59c72e0d145dbe",
   "base_status": "",
-  "updated_at": "2027-01-02T05:01:05.224532+00:00",
+  "updated_at": "2027-01-02T05:26:22.161812+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-02T04:20:39.305691+00:00",
@@ -31,5 +31,6 @@
       "plan_snapshot": "78a267b6b7bf65a34fd2ebd418679a15b906891443df3e3a25e4fa47c101f2c4"
     }
   ],
-  "reason": "사용자 구현 승인 대기"
+  "approved_plan_snapshot": "78a267b6b7bf65a34fd2ebd418679a15b906891443df3e3a25e4fa47c101f2c4",
+  "started": true
 }
