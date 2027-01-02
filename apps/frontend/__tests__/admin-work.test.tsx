@@ -66,6 +66,16 @@ const buttons = () =>
   screen.getAllByRole("button").map((button) => button.textContent ?? "");
 
 describe("계좌 처리", () => {
+  it("거래내역에 상품 가입의 이름이 나온다", async () => {
+    get.mockImplementation(async (url: string) =>
+      url.endsWith("/transactions")
+        ? ok({ content: [{ transactionId: "7", type: "SUBSCRIPTION", direction: "OUT", amount: "1000.00", occurredAt: "2027-01-02T00:00:00Z" }] })
+        : ok(account),
+    );
+    show("VIEWER", <AdminAccountPage />);
+    expect(await screen.findByText("상품 가입 · 나감")).toBeTruthy();
+  });
+
   it.each<[Role, string, string[]]>([
     ["VIEWER", "ACTIVE", []],
     ["DEMO", "ACTIVE", []],
