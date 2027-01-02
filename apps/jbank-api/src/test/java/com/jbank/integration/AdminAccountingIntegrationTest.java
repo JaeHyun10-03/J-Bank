@@ -165,6 +165,35 @@ class AdminAccountingIntegrationTest extends AbstractAdminIntegrationTest {
   }
 
   @Test
+  void 세금을_뗀_이자가_예수금의_내역에_나오고_계정이_늘기_전의_마감도_열린다() throws Exception {
+    post("DEPOSIT", null, a, "100", D0 + "T13:00:00+09:00", "CASH");
+    close(D0);
+    // 예수금 계정이 없던 버전이 마감한 모양
+    jdbcTemplate.update(
+        "delete from daily_closing_balances where account_code = 'WITHHOLDING_TAX'");
+    Long interest = post("INTEREST", null, a, "90", D1 + "T13:00:00+09:00", "INTEREST_EXPENSE");
+    withhold(interest, 10);
+    close(D1);
+
+    assertThat(ok(viewer, get(CLOSINGS + "/" + idOf(D0))).path("balances"))
+        .hasSize(ACCOUNTS.size() - 1);
+    assertThat(allEntries(D0, "WITHHOLDING_TAX")).isEmpty();
+    assertThat(ok(viewer, get(CLOSINGS + "/" + idOf(D1))).path("balances"))
+        .filteredOn(row -> row.path("account").asText().equals("WITHHOLDING_TAX"))
+        .singleElement()
+        .satisfies(row -> assertThat(row.path("closingBalance").asText()).isEqualTo("10.00"));
+    assertThat(allEntries(D1, "WITHHOLDING_TAX"))
+        .singleElement()
+        .satisfies(
+            row -> {
+              assertThat(row.path("transactionId").asText()).isEqualTo(interest.toString());
+              assertThat(row.path("transactionType").asText()).isEqualTo("INTEREST");
+              assertThat(row.path("entryType").asText()).isEqualTo("CREDIT");
+              assertThat(row.path("amount").asText()).isEqualTo("10.00");
+            });
+  }
+
+  @Test
   void 막힌_날은_이유와_어긋난_거래를_주고_내역은_비어_있다() throws Exception {
     Long broken = post("DEPOSIT", null, a, "100", D0 + "T13:00:00+09:00", null);
     assertThatThrownBy(() -> close(D0)).isInstanceOf(IllegalStateException.class);
@@ -281,6 +310,38 @@ class AdminAccountingIntegrationTest extends AbstractAdminIntegrationTest {
       cursor = page.path("nextCursor").isNull() ? null : page.path("nextCursor").asText();
     }
     return entries;
+  }
+
+  /** 고객에게 세후로 입금한 이자에 세금의 기록을 붙인다. */
+  private void withhold(Long interestId, int tax) {
+    jdbcTemplate.update(
+        "update gl_entries set amount = amount + ? where transaction_id = ?", tax, interestId);
+    jdbcTemplate.update(
+        "insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)"
+            + " select transaction_id, 'WITHHOLDING_TAX', 'CREDIT', ?, occurred_at from gl_entries"
+            + " where transaction_id = ?",
+        tax,
+        interestId);
+    jdbcTemplate.update(
+        "insert into products (product_code, product_name, interest_rate, min_subscription_amount,"
+            + " contract_period_months) values ('tax-entry', '예수금 내역 검증용', 0.03, 1, 12)"
+            + " on conflict do nothing");
+    Long principalId =
+        post("MATURITY_PRINCIPAL", null, a, "1", D1 + "T13:00:00+09:00", "TIME_DEPOSIT");
+    jdbcTemplate.update(
+        "with contract as (insert into product_contracts (customer_id, product_code, account_id,"
+            + " subscription_amount, subscribed_at, maturity_at, status)"
+            + " values (?, 'tax-entry', ?, 1, now(), now(), 'MATURED') returning contract_id)"
+            + " insert into contract_payouts (contract_id, payout_type, principal, applied_rate, held_days,"
+            + " gross_interest, income_tax, local_income_tax, account_id, paid_at,"
+            + " principal_transaction_id, interest_transaction_id)"
+            + " select contract_id, 'MATURITY', 1, 0.03, 365, 100, ?, 0, ?, now(), ?, ? from contract",
+        a.getCustomerId(),
+        a.getAccountId(),
+        tax,
+        a.getAccountId(),
+        principalId,
+        interestId);
   }
 
   private static BigDecimal sum(List<JsonNode> entries, String entryType) {
