@@ -13,7 +13,7 @@ import java.util.List;
 public record AdminDailyClosingDetail(
     AdminDailyClosing closing,
     @Schema(description = "계정별 금액. 막힌 날의 금액은 확정된 값이 아니다") List<Balance> balances,
-    @Schema(description = "어긋난 거래. 거래번호 순으로 최대 100건") List<Mismatch> mismatches,
+    @Schema(description = "어긋난 거래. 거래번호 순으로 최대 100건") List<ClosingMismatch> mismatches,
     @Schema(description = "늦게 들어온 기록. 최신순으로 최대 100건") List<LateEntry> lateEntries) {
 
   public record Balance(
@@ -26,7 +26,7 @@ public record AdminDailyClosingDetail(
       BigDecimal lateDebitTotal,
       BigDecimal lateCreditTotal) {}
 
-  public record Mismatch(
+  public record ClosingMismatch(
       String transactionId,
       TransactionType transactionType,
       BigDecimal amount,

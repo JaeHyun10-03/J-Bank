@@ -3,8 +3,8 @@ package com.jbank.admin.repository;
 import com.jbank.admin.dto.AdminAccountingEntry;
 import com.jbank.admin.dto.AdminDailyClosing;
 import com.jbank.admin.dto.AdminDailyClosingDetail.Balance;
+import com.jbank.admin.dto.AdminDailyClosingDetail.ClosingMismatch;
 import com.jbank.admin.dto.AdminDailyClosingDetail.LateEntry;
-import com.jbank.admin.dto.AdminDailyClosingDetail.Mismatch;
 import com.jbank.global.paging.Cursor;
 import com.jbank.ledger.domain.ClosingMismatchReason;
 import com.jbank.ledger.domain.EntryType;
@@ -98,7 +98,7 @@ public class AdminAccountingRepository {
         .toList();
   }
 
-  public List<Mismatch> findMismatches(long closingId) {
+  public List<ClosingMismatch> findMismatches(long closingId) {
     return jdbcClient
         .sql(
             """
@@ -109,7 +109,7 @@ public class AdminAccountingRepository {
         .param("id", closingId)
         .query(
             (row, index) ->
-                new Mismatch(
+                new ClosingMismatch(
                     row.getString("transaction_id"),
                     TransactionType.valueOf(row.getString("transaction_type")),
                     row.getBigDecimal("amount"),
