@@ -1,10 +1,10 @@
 {
   "id": "admin-logs",
-  "phase": "waiting",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-02T00:19:08.400894+00:00",
+  "updated_at": "2027-01-02T03:17:06.109305+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T12:06:30.637243+00:00",
@@ -59,5 +59,11 @@
   "started": true,
   "verify_attempts": 5,
   "review_attempts": 3,
-  "reason": "리뷰 한도 도달. 남은 문제·영향·수정 내역·미해결 이유·선택지를 보고하고 사용자 결정을 기다리세요."
+  "review_extensions": [
+    {
+      "reason": "사용자가 2027-01-02에 '통과할 때까지 허락'을 선택했다. admin-logs의 결과 검증에만 적용한다.",
+      "at": "2027-01-02T03:17:05.934314+00:00"
+    }
+  ],
+  "review_limit": 4
 }
