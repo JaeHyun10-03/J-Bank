@@ -70,6 +70,8 @@ tags:
   description: 운영자용 감사 로그 조회 API
 - name: 계좌 해제 승인
   description: 정지·휴면 계좌를 정상으로 되돌리는 요청과 승인 API
+- name: 일마감
+  description: 운영자용 일마감과 일계표 조회 API
 - name: 거래
   description: 입금·출금·잔액·거래내역 API
 - name: 고액현금거래
@@ -1295,6 +1297,109 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseOperatorProfileResponse"
+  /api/v1/admin/daily-closings:
+    get:
+      tags:
+      - 일마감
+      summary: 일마감 목록
+      description: |
+        최신순입니다. 회계를 시작한 시각의 기초잔액(OPENING)도 한 건으로 나오고, 같은 날의 마감과 번호가 다릅니다.
+        다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+      operationId: getDailyClosings
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          maximum: 100
+          minimum: 1
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCursorPageAdminDailyClosing"
+  /api/v1/admin/daily-closings/{closingId}:
+    get:
+      tags:
+      - 일마감
+      summary: 일계표
+      description: "계정별 금액과 어긋난 거래, 늦게 들어온 기록입니다. 막힌 날의 금액은 확정된 값이 아닙니다."
+      operationId: getDailyClosing
+      parameters:
+      - name: closingId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseAdminDailyClosingDetail"
+  /api/v1/admin/daily-closings/{closingId}/accounts/{account}/entries:
+    get:
+      tags:
+      - 일마감
+      summary: 일계표 한 계정의 내역
+      description: |
+        그 마감에 들어간 기록의 최신순이고, 더하면 일계표의 차변·대변과 같습니다. 기초잔액과 막힌 날은 빈 목록입니다.
+        다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+      operationId: getAccountEntries
+      parameters:
+      - name: closingId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: account
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - CASH
+          - DEMAND_DEPOSIT
+          - TRANSFER_CLEARING
+          - TIME_DEPOSIT
+          - INTEREST_EXPENSE
+          - UNPAID_PRINCIPAL
+          - RETAINED_EARNINGS
+          - SUSPENSE
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          maximum: 100
+          minimum: 1
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCursorPageAdminAccountingEntry"
   /api/v1/admin/customers/{customerId}:
     get:
       tags:
@@ -1390,6 +1495,7 @@ paths:
           type: string
           enum:
           - INTEREST_MATURITY
+          - DAILY_CLOSING
           - LEDGER_RECONCILIATION
           - CTR_DETECTION
           - FDS_DETECTION
@@ -2601,6 +2707,7 @@ components:
           - TRANSFER
           - INTEREST
           - MATURITY_PRINCIPAL
+          - SUBSCRIPTION
         amount:
           type: number
         balanceAfter:
@@ -2962,6 +3069,13 @@ components:
           - NO_RECORD
           - OK
           - PROBLEM
+        dailyClosing:
+          type: string
+          description: 일마감의 상태
+          enum:
+          - OK
+          - BEHIND
+          - BLOCKED
     ApiResponseAdminSummary:
       type: object
       properties:
@@ -3039,11 +3153,45 @@ components:
         nextCursor:
           type: string
           description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
+    AdminGeneralLedgerCheck:
+      type: object
+      properties:
+        debitTotal:
+          type: number
+          description: 기초잔액 뒤 모든 계정의 차변 합
+        creditTotal:
+          type: number
+          description: 기초잔액 뒤 모든 계정의 대변 합
+        balanced:
+          type: boolean
+        timeDepositBalance:
+          type: number
+          description: 정기예금 계정의 잔액
+        activeContractTotal:
+          type: number
+          description: 가입 중인 계약의 합
+        timeDepositMatched:
+          type: boolean
+        closedDepositBalance:
+          type: number
+          description: 마지막 마감의 보통예금 잔액
+        closedLedgerTotal:
+          type: number
+          description: 마지막 마감의 시각까지의 고객 원장 합. 다음 마감에 들어갈 늦은 기록은 뺀다
+        closedDepositMatched:
+          type: boolean
+        pendingLateEntryCount:
+          type: integer
+          description: 다음 마감에 들어갈 늦은 기록의 수. 문제가 아니다
+          format: int64
+      description: 은행 쪽 기록과 마감의 검사. 이 검사가 없던 때의 결과이면 null
     AdminReconciliationDetail:
       type: object
       properties:
         result:
           $ref: "#/components/schemas/AdminReconciliation"
+        generalLedger:
+          $ref: "#/components/schemas/AdminGeneralLedgerCheck"
         mismatches:
           type: array
           description: 어긋난 계좌. 계좌 번호 순으로 최대 100건
@@ -3104,6 +3252,241 @@ components:
           - DEMO
         passwordChangeRequired:
           type: boolean
+    AdminDailyClosing:
+      type: object
+      properties:
+        closingId:
+          type: string
+        type:
+          type: string
+          description: OPENING은 회계를 시작한 시각의 기초잔액이고 DAILY는 하루의 마감
+          enum:
+          - OPENING
+          - DAILY
+        date:
+          type: string
+          format: date
+        status:
+          type: string
+          description: BLOCKED는 확정하지 못한 날
+          enum:
+          - CLOSED
+          - BLOCKED
+        periodStart:
+          type: string
+          description: 마감한 구간의 시작. 기초잔액은 null
+          format: date-time
+        periodEnd:
+          type: string
+          description: 마감한 구간의 끝. 이 시각은 들어가지 않는다
+          format: date-time
+        blockedReason:
+          type: string
+          description: 막힌 이유. 마감했으면 null
+          enum:
+          - MISMATCHED_ENTRIES
+          - UNBALANCED
+          - CLOSED_PERIOD_CHANGED
+        mismatchCount:
+          type: integer
+          description: 어긋난 거래의 전체 수
+          format: int64
+        lateEntryCount:
+          type: integer
+          description: 앞 구간의 시각으로 늦게 들어와 이 마감에 넣은 기록의 수
+          format: int64
+        finishedAt:
+          type: string
+          format: date-time
+    ApiResponseCursorPageAdminDailyClosing:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/CursorPageAdminDailyClosing"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    CursorPageAdminDailyClosing:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminDailyClosing"
+        nextCursor:
+          type: string
+          description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
+    AdminDailyClosingDetail:
+      type: object
+      properties:
+        closing:
+          $ref: "#/components/schemas/AdminDailyClosing"
+        balances:
+          type: array
+          description: 계정별 금액. 막힌 날의 금액은 확정된 값이 아니다
+          items:
+            $ref: "#/components/schemas/Balance"
+        mismatches:
+          type: array
+          description: 어긋난 거래. 거래번호 순으로 최대 100건
+          items:
+            $ref: "#/components/schemas/ClosingMismatch"
+        lateEntries:
+          type: array
+          description: 늦게 들어온 기록. 최신순으로 최대 100건
+          items:
+            $ref: "#/components/schemas/LateEntry"
+    ApiResponseAdminDailyClosingDetail:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/AdminDailyClosingDetail"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    Balance:
+      type: object
+      properties:
+        account:
+          type: string
+          enum:
+          - CASH
+          - DEMAND_DEPOSIT
+          - TRANSFER_CLEARING
+          - TIME_DEPOSIT
+          - INTEREST_EXPENSE
+          - UNPAID_PRINCIPAL
+          - RETAINED_EARNINGS
+          - SUSPENSE
+        increasesOn:
+          type: string
+          description: 잔액이 늘어나는 쪽
+          enum:
+          - DEBIT
+          - CREDIT
+        openingBalance:
+          type: number
+        debitTotal:
+          type: number
+          description: 늦게 들어온 기록을 포함한 차변 합
+        creditTotal:
+          type: number
+          description: 늦게 들어온 기록을 포함한 대변 합
+        closingBalance:
+          type: number
+        lateDebitTotal:
+          type: number
+        lateCreditTotal:
+          type: number
+      description: 계정별 금액. 막힌 날의 금액은 확정된 값이 아니다
+    ClosingMismatch:
+      type: object
+      properties:
+        transactionId:
+          type: string
+        transactionType:
+          type: string
+          enum:
+          - DEPOSIT
+          - WITHDRAWAL
+          - TRANSFER
+          - INTEREST
+          - MATURITY_PRINCIPAL
+          - SUBSCRIPTION
+        amount:
+          type: number
+        reason:
+          type: string
+          enum:
+          - MISSING_BANK_ENTRY
+          - MISSING_CUSTOMER_ENTRY
+          - DIFFERENT_BANK_ENTRY
+          - DUPLICATE_CUSTOMER_ENTRY
+          - TRANSFER_HAS_BANK_ENTRY
+          - TRANSFER_WITHOUT_DEBIT
+          - TRANSFER_WITHOUT_PENDING_CREDIT
+          - TRANSFER_DIFFERENT_AMOUNT
+          - TRANSFER_WITHOUT_CREDIT
+          - TRANSFER_CREDIT_NOT_MARKED
+          - TRANSFER_DUPLICATE_ENTRY
+      description: 어긋난 거래. 거래번호 순으로 최대 100건
+    LateEntry:
+      type: object
+      properties:
+        account:
+          type: string
+          enum:
+          - CASH
+          - DEMAND_DEPOSIT
+          - TRANSFER_CLEARING
+          - TIME_DEPOSIT
+          - INTEREST_EXPENSE
+          - UNPAID_PRINCIPAL
+          - RETAINED_EARNINGS
+          - SUSPENSE
+        transactionId:
+          type: string
+        entryType:
+          type: string
+          enum:
+          - DEBIT
+          - CREDIT
+        amount:
+          type: number
+        occurredAt:
+          type: string
+          format: date-time
+      description: 늦게 들어온 기록. 최신순으로 최대 100건
+    AdminAccountingEntry:
+      type: object
+      properties:
+        entryId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        transactionId:
+          type: string
+        transactionType:
+          type: string
+          enum:
+          - DEPOSIT
+          - WITHDRAWAL
+          - TRANSFER
+          - INTEREST
+          - MATURITY_PRINCIPAL
+          - SUBSCRIPTION
+        entryType:
+          type: string
+          enum:
+          - DEBIT
+          - CREDIT
+        amount:
+          type: number
+        late:
+          type: boolean
+          description: 앞 구간의 시각으로 늦게 들어온 기록인가
+    ApiResponseCursorPageAdminAccountingEntry:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/CursorPageAdminAccountingEntry"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    CursorPageAdminAccountingEntry:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAccountingEntry"
+        nextCursor:
+          type: string
+          description: 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null
     AdminAccountSummary:
       type: object
       properties:
@@ -3267,6 +3650,7 @@ components:
           type: string
           enum:
           - INTEREST_MATURITY
+          - DAILY_CLOSING
           - LEDGER_RECONCILIATION
           - CTR_DETECTION
           - FDS_DETECTION
@@ -3300,6 +3684,7 @@ components:
           type: string
           enum:
           - INTEREST_MATURITY
+          - DAILY_CLOSING
           - LEDGER_RECONCILIATION
           - CTR_DETECTION
           - FDS_DETECTION
@@ -3448,6 +3833,7 @@ components:
           - TRANSFER
           - INTEREST
           - MATURITY_PRINCIPAL
+          - SUBSCRIPTION
         status:
           type: string
           enum:
@@ -3577,6 +3963,7 @@ components:
           - TRANSFER
           - INTEREST
           - MATURITY_PRINCIPAL
+          - SUBSCRIPTION
         amount:
           type: number
         status:

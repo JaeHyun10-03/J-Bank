@@ -973,6 +973,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/daily-closings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 일마감 목록
+         * @description 최신순입니다. 회계를 시작한 시각의 기초잔액(OPENING)도 한 건으로 나오고, 같은 날의 마감과 번호가 다릅니다.
+         *     다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+         */
+        get: operations["getDailyClosings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/daily-closings/{closingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 일계표
+         * @description 계정별 금액과 어긋난 거래, 늦게 들어온 기록입니다. 막힌 날의 금액은 확정된 값이 아닙니다.
+         */
+        get: operations["getDailyClosing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/daily-closings/{closingId}/accounts/{account}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 일계표 한 계정의 내역
+         * @description 그 마감에 들어간 기록의 최신순이고, 더하면 일계표의 차변·대변과 같습니다. 기초잔액과 막힌 날은 빈 목록입니다.
+         *     다음 쪽은 응답의 nextCursor를 cursor에 넣어 받습니다.
+         */
+        get: operations["getAccountEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/customers/{customerId}": {
         parameters: {
             query?: never;
@@ -1663,7 +1725,7 @@ export interface components {
             transactionId?: string;
             accountId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
             amount?: number;
             balanceAfter?: number;
             /** Format: date-time */
@@ -1855,6 +1917,11 @@ export interface components {
              * @enum {string}
              */
             reconciliation?: "NO_RECORD" | "OK" | "PROBLEM";
+            /**
+             * @description 일마감의 상태
+             * @enum {string}
+             */
+            dailyClosing?: "OK" | "BEHIND" | "BLOCKED";
         };
         ApiResponseAdminSummary: {
             success?: boolean;
@@ -1902,8 +1969,32 @@ export interface components {
             /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
             nextCursor?: string;
         };
+        /** @description 은행 쪽 기록과 마감의 검사. 이 검사가 없던 때의 결과이면 null */
+        AdminGeneralLedgerCheck: {
+            /** @description 기초잔액 뒤 모든 계정의 차변 합 */
+            debitTotal?: number;
+            /** @description 기초잔액 뒤 모든 계정의 대변 합 */
+            creditTotal?: number;
+            balanced?: boolean;
+            /** @description 정기예금 계정의 잔액 */
+            timeDepositBalance?: number;
+            /** @description 가입 중인 계약의 합 */
+            activeContractTotal?: number;
+            timeDepositMatched?: boolean;
+            /** @description 마지막 마감의 보통예금 잔액 */
+            closedDepositBalance?: number;
+            /** @description 마지막 마감의 시각까지의 고객 원장 합. 다음 마감에 들어갈 늦은 기록은 뺀다 */
+            closedLedgerTotal?: number;
+            closedDepositMatched?: boolean;
+            /**
+             * Format: int64
+             * @description 다음 마감에 들어갈 늦은 기록의 수. 문제가 아니다
+             */
+            pendingLateEntryCount?: number;
+        };
         AdminReconciliationDetail: {
             result?: components["schemas"]["AdminReconciliation"];
+            generalLedger?: components["schemas"]["AdminGeneralLedgerCheck"];
             /** @description 어긋난 계좌. 계좌 번호 순으로 최대 100건 */
             mismatches?: components["schemas"]["Mismatch"][];
         };
@@ -1934,6 +2025,133 @@ export interface components {
             /** @enum {string} */
             role?: "VIEWER" | "PROCESSOR" | "ADMIN" | "DEMO";
             passwordChangeRequired?: boolean;
+        };
+        AdminDailyClosing: {
+            closingId?: string;
+            /**
+             * @description OPENING은 회계를 시작한 시각의 기초잔액이고 DAILY는 하루의 마감
+             * @enum {string}
+             */
+            type?: "OPENING" | "DAILY";
+            /** Format: date */
+            date?: string;
+            /**
+             * @description BLOCKED는 확정하지 못한 날
+             * @enum {string}
+             */
+            status?: "CLOSED" | "BLOCKED";
+            /**
+             * Format: date-time
+             * @description 마감한 구간의 시작. 기초잔액은 null
+             */
+            periodStart?: string;
+            /**
+             * Format: date-time
+             * @description 마감한 구간의 끝. 이 시각은 들어가지 않는다
+             */
+            periodEnd?: string;
+            /**
+             * @description 막힌 이유. 마감했으면 null
+             * @enum {string}
+             */
+            blockedReason?: "MISMATCHED_ENTRIES" | "UNBALANCED" | "CLOSED_PERIOD_CHANGED";
+            /**
+             * Format: int64
+             * @description 어긋난 거래의 전체 수
+             */
+            mismatchCount?: number;
+            /**
+             * Format: int64
+             * @description 앞 구간의 시각으로 늦게 들어와 이 마감에 넣은 기록의 수
+             */
+            lateEntryCount?: number;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        ApiResponseCursorPageAdminDailyClosing: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminDailyClosing"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminDailyClosing: {
+            content?: components["schemas"]["AdminDailyClosing"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
+        };
+        AdminDailyClosingDetail: {
+            closing?: components["schemas"]["AdminDailyClosing"];
+            /** @description 계정별 금액. 막힌 날의 금액은 확정된 값이 아니다 */
+            balances?: components["schemas"]["Balance"][];
+            /** @description 어긋난 거래. 거래번호 순으로 최대 100건 */
+            mismatches?: components["schemas"]["ClosingMismatch"][];
+            /** @description 늦게 들어온 기록. 최신순으로 최대 100건 */
+            lateEntries?: components["schemas"]["LateEntry"][];
+        };
+        ApiResponseAdminDailyClosingDetail: {
+            success?: boolean;
+            data?: components["schemas"]["AdminDailyClosingDetail"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        /** @description 계정별 금액. 막힌 날의 금액은 확정된 값이 아니다 */
+        Balance: {
+            /** @enum {string} */
+            account?: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
+            /**
+             * @description 잔액이 늘어나는 쪽
+             * @enum {string}
+             */
+            increasesOn?: "DEBIT" | "CREDIT";
+            openingBalance?: number;
+            /** @description 늦게 들어온 기록을 포함한 차변 합 */
+            debitTotal?: number;
+            /** @description 늦게 들어온 기록을 포함한 대변 합 */
+            creditTotal?: number;
+            closingBalance?: number;
+            lateDebitTotal?: number;
+            lateCreditTotal?: number;
+        };
+        /** @description 어긋난 거래. 거래번호 순으로 최대 100건 */
+        ClosingMismatch: {
+            transactionId?: string;
+            /** @enum {string} */
+            transactionType?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
+            amount?: number;
+            /** @enum {string} */
+            reason?: "MISSING_BANK_ENTRY" | "MISSING_CUSTOMER_ENTRY" | "DIFFERENT_BANK_ENTRY" | "DUPLICATE_CUSTOMER_ENTRY" | "TRANSFER_HAS_BANK_ENTRY" | "TRANSFER_WITHOUT_DEBIT" | "TRANSFER_WITHOUT_PENDING_CREDIT" | "TRANSFER_DIFFERENT_AMOUNT" | "TRANSFER_WITHOUT_CREDIT" | "TRANSFER_CREDIT_NOT_MARKED" | "TRANSFER_DUPLICATE_ENTRY";
+        };
+        /** @description 늦게 들어온 기록. 최신순으로 최대 100건 */
+        LateEntry: {
+            /** @enum {string} */
+            account?: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
+            transactionId?: string;
+            /** @enum {string} */
+            entryType?: "DEBIT" | "CREDIT";
+            amount?: number;
+            /** Format: date-time */
+            occurredAt?: string;
+        };
+        AdminAccountingEntry: {
+            entryId?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            transactionId?: string;
+            /** @enum {string} */
+            transactionType?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
+            /** @enum {string} */
+            entryType?: "DEBIT" | "CREDIT";
+            amount?: number;
+            /** @description 앞 구간의 시각으로 늦게 들어온 기록인가 */
+            late?: boolean;
+        };
+        ApiResponseCursorPageAdminAccountingEntry: {
+            success?: boolean;
+            data?: components["schemas"]["CursorPageAdminAccountingEntry"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        CursorPageAdminAccountingEntry: {
+            content?: components["schemas"]["AdminAccountingEntry"][];
+            /** @description 다음 쪽을 받을 때 넣는 값. 마지막 쪽이면 null */
+            nextCursor?: string;
         };
         AdminAccountSummary: {
             accountId?: string;
@@ -2016,7 +2234,7 @@ export interface components {
         AdminBatchExecution: {
             executionId?: string;
             /** @enum {string} */
-            job?: "INTEREST_MATURITY" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
+            job?: "INTEREST_MATURITY" | "DAILY_CLOSING" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
             /** @enum {string} */
             status?: "RUNNING" | "STALLED" | "SUCCEEDED" | "NOT_CHECKED" | "FAILED" | "ABANDONED";
             /** @description 기준일(YYYY-MM-DD). 기준일 없이 도는 잡은 null */
@@ -2033,7 +2251,7 @@ export interface components {
         };
         AdminBatchJob: {
             /** @enum {string} */
-            job?: "INTEREST_MATURITY" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
+            job?: "INTEREST_MATURITY" | "DAILY_CLOSING" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
             lastExecution?: components["schemas"]["AdminBatchExecution"];
             /** @description 성공한 실행 중 가장 늦은 기준일. 없으면 null */
             lastSuccessRunDate?: string;
@@ -2110,7 +2328,7 @@ export interface components {
         AdminTransaction: {
             transactionId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
             /** @enum {string} */
             status?: "PENDING" | "PENDING_OTP" | "COMPLETED" | "FAILED" | "CANCELLED";
             /**
@@ -2178,7 +2396,7 @@ export interface components {
         TransactionSummaryResponse: {
             transactionId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
             amount?: number;
             /** @enum {string} */
             status?: "PENDING" | "PENDING_OTP" | "COMPLETED" | "FAILED" | "CANCELLED";
@@ -3375,6 +3593,77 @@ export interface operations {
             };
         };
     };
+    getDailyClosings: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminDailyClosing"];
+                };
+            };
+        };
+    };
+    getDailyClosing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminDailyClosingDetail"];
+                };
+            };
+        };
+    };
+    getAccountEntries: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                closingId: number;
+                account: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCursorPageAdminAccountingEntry"];
+                };
+            };
+        };
+    };
     getCustomer: {
         parameters: {
             query?: never;
@@ -3445,7 +3734,7 @@ export interface operations {
     getBatchExecutions: {
         parameters: {
             query?: {
-                job?: "INTEREST_MATURITY" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
+                job?: "INTEREST_MATURITY" | "DAILY_CLOSING" | "LEDGER_RECONCILIATION" | "CTR_DETECTION" | "FDS_DETECTION";
                 cursor?: string;
                 size?: number;
             };
