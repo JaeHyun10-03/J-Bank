@@ -42,9 +42,9 @@ it("상품 화면이 세금과 만기 전 해지 금리표를 서버가 준 값�
   const heading = await screen.findByRole("heading", { name: "만기 전에 해지하면" });
   expect(rows(heading.closest("section")!)).toEqual([
     "1개월 미만: 연 0.10%",
-    "1개월 이상, 50% 미만: 연 1.20%",
-    "가입 기간의 50% 이상, 75% 미만: 연 1.80%",
-    "가입 기간의 75% 이상: 연 2.40%",
+    "1개월부터: 연 1.20%",
+    "가입 기간의 50%부터: 연 1.80%",
+    "가입 기간의 75%부터: 연 2.40%",
   ]);
   const tax = screen.getByText("이자에서 떼는 세금").closest("div")!;
   expect(within(tax).getByText("15.4%")).toBeTruthy();
@@ -68,8 +68,8 @@ it("서버의 표가 바뀌면 화면의 구간도 따라간다", async () => {
   const heading = await screen.findByRole("heading", { name: "만기 전에 해지하면" });
   expect(rows(heading.closest("section")!)).toEqual([
     "1개월 미만: 연 0.05%",
-    "1개월 이상, 60% 미만: 연 1.284%",
-    "가입 기간의 60% 이상: 연 2.00%",
+    "1개월부터: 연 1.284%",
+    "가입 기간의 60%부터: 연 2.00%",
   ]);
   expect(screen.getByText("10%")).toBeTruthy();
 });

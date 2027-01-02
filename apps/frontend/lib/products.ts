@@ -32,10 +32,10 @@ export function earlyTerminationRows(rates: Product["earlyTerminationRates"]) {
   const tiers = rates?.tiers ?? [];
   return [
     { label: "1개월 미만", value: formatRate(rates?.firstMonthRate) },
-    ...tiers.map((tier, i) => {
-      const from = tier.fromPercent ? `가입 기간의 ${tier.fromPercent}% 이상` : "1개월 이상";
-      const until = tiers[i + 1] ? `, ${tiers[i + 1].fromPercent}% 미만` : "";
-      return { label: from + until, value: formatRate(tier.rate) };
-    }),
+    // 구간의 끝은 다음 줄의 시작이다. 끝까지 적으면 좁은 화면에서 그 줄만 두 줄이 된다.
+    ...tiers.map((tier) => ({
+      label: tier.fromPercent ? `가입 기간의 ${tier.fromPercent}%부터` : "1개월부터",
+      value: formatRate(tier.rate),
+    })),
   ];
 }
