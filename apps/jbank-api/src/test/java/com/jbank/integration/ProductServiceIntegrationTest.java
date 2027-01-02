@@ -19,6 +19,7 @@ import com.jbank.customer.repository.CustomerRepository;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.PageResponse;
 import com.jbank.ledger.repository.LedgerEntryRepository;
+import com.jbank.ledger.service.LedgerPosting;
 import com.jbank.product.domain.Product;
 import com.jbank.product.domain.ProductException;
 import com.jbank.product.domain.ProductStatus;
@@ -59,6 +60,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
+  LedgerPosting.class,
   PiiEncryptionKeyHolder.class,
   HmacKeyHolder.class,
   ProductService.class,
