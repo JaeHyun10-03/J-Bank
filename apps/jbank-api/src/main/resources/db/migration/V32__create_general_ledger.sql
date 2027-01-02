@@ -149,6 +149,7 @@ WITH cutoff AS MATERIALIZED (
            t.from_account_id, t.amount AS transaction_amount
     FROM ledger_entries le
     JOIN transactions t ON t.transaction_id = le.transaction_id
+    WHERE t.status = 'COMPLETED'
 ), totals AS (
     SELECT
         (SELECT coalesce(sum(CASE entry_type WHEN 'CREDIT' THEN amount ELSE -amount END), 0)
