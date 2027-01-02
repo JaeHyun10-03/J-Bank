@@ -77,7 +77,7 @@ export default function AdminSummaryPage() {
         {query.data ? (
           <>
             <Warnings summary={query.data} />
-            <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-5">
               <Count
                 name="미확인 이상거래"
                 value={query.data.openSuspiciousTransactions}
