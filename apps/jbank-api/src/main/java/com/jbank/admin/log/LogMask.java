@@ -89,12 +89,10 @@ final class LogMask {
   private record Masked(String text, boolean open) {}
 
   private static Masked maskLine(String line, boolean database) {
-    Matcher json = JSON_INPUT.matcher(line);
-    if (json.find()) {
-      // 이 문구는 고객이 넣은 값 안에도 있을 수 있다. 앞부분에도 나머지 규칙을 모두 적용한다.
-      return new Masked(maskValues(line.substring(0, json.end()), database).text() + MASK, true);
-    }
-    return maskValues(line, database);
+    // 줄 전체를 먼저 가린다. JSON 문구는 고객이 넣은 값 안에도 있을 수 있어, 그 자리에서 먼저 자르면 값의 진짜 끝을 잃는다.
+    Masked masked = maskValues(line, database);
+    Matcher json = JSON_INPUT.matcher(masked.text());
+    return json.find() ? new Masked(masked.text().substring(0, json.end()) + MASK, true) : masked;
   }
 
   private static Masked maskValues(String line, boolean database) {
