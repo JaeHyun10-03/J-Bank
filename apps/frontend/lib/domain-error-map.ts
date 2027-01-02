@@ -45,6 +45,19 @@ const DOMAIN_ERROR_MAP: Record<string, DomainErrorEntry> = {
     message: "최소 가입금액에 미달합니다.",
   },
   PRD_002_PRODUCT_NOT_AVAILABLE: { message: "판매가 중지된 상품입니다." },
+  PRD_003_CONTRACT_ENDED: { message: "이미 끝난 계약입니다. 내 가입상품에서 받은 금액을 확인해주세요." },
+  PRD_004_CONTRACT_MATURED: {
+    message: "만기일이 된 계약은 중도해지할 수 없습니다. 만기 금액으로 지급해드려요.",
+  },
+  PRD_005_PAYOUT_ON_HOLD: {
+    message: "가입금을 확인해야 해서 지급을 보류하고 있습니다. 고객센터에 문의해주세요.",
+  },
+  PRD_006_PAYOUT_AMOUNT_CHANGED: {
+    message: "그사이 받을 금액이 바뀌었습니다. 새 금액을 확인하고 다시 눌러주세요.",
+  },
+  PRD_007_NO_UNPAID_AMOUNT: {
+    message: "받지 못한 돈이 없는 계약입니다. 내 가입상품을 확인해주세요.",
+  },
   ACC_008_BALANCE_NOT_ZERO: { message: "잔액을 0원으로 만든 후 다시 시도해주세요." },
   ACC_010_HOLD_AMOUNT_REMAINS: {
     message: "인증 대기 중인 이체가 있습니다. 완료하거나 취소한 후 다시 시도해주세요.",
@@ -53,7 +66,8 @@ const DOMAIN_ERROR_MAP: Record<string, DomainErrorEntry> = {
     message: "처리 중인 입금이 있습니다. 잠시 후 다시 시도해주세요.",
   },
   ACC_013_ACTIVE_CONTRACT_EXISTS: {
-    message: "가입 중인 상품이 있어 해지할 수 없습니다. 상품이 만기된 후 다시 시도해주세요.",
+    message: 
+      "가입 중인 상품이 있어 해지할 수 없습니다. 상품을 중도해지하거나 만기 후 다시 시도해주세요. 상품을 해지할 수 없으면 고객센터에 문의해주세요.",
   },
   ACC_014_SCHEDULED_TRANSFER_EXISTS: {
     message: "진행 중인 예약·자동이체가 있습니다. 먼저 취소해주세요.",

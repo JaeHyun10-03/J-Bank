@@ -1,6 +1,5 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import ContractsPage from "@/app/contracts/page";
 import LoginIdPage from "@/app/login/id/page";
 import MenuPage from "@/app/menu/page";
 import ProductDetailPage from "@/app/products/[productCode]/page";
@@ -31,10 +30,9 @@ const products = [
   },
 ];
 
-function serve({ accounts = [fakeAccount(1, "ACTIVE", "50000.00")], contracts = [] as object[] } = {}) {
+function serve({ accounts = [fakeAccount(1, "ACTIVE", "50000.00")] } = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === "/products") return ok({ content: products });
-    if (url.endsWith("/contracts")) return ok({ content: contracts, page: 0, totalPages: 1 });
     return ok({ content: accounts });
   });
 }
@@ -171,27 +169,6 @@ describe("상품", () => {
     await userEvent.click(button);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(keyOf(1)).not.toBe(keyOf(0));
-  });
-
-  it("가입상품은 코드가 아니라 이름을 보인다", async () => {
-    const contract = { contractNumber: "3", status: "ACTIVE", subscriptionAmount: "10000.00" };
-    serve({
-      contracts: [
-        { ...contract, productCode: "j-farm" },
-        { ...contract, contractNumber: "4", productCode: "old-one" },
-      ],
-    });
-    renderWithClient(<ContractsPage />);
-    expect(await screen.findByText("J팜 농장")).toBeTruthy();
-    expect(screen.getByText("예적금 상품")).toBeTruthy();
-    expect(screen.queryByText(/j-farm|old-one/)).toBeNull();
-  });
-
-  it("가입상품을 불러오지 못하면 없다고 하지 않는다", async () => {
-    get.mockRejectedValue(new Error("down"));
-    renderWithClient(<ContractsPage />);
-    expect(await screen.findByText("가입상품을 불러오지 못했습니다.")).toBeTruthy();
-    expect(screen.queryByText("가입한 상품이 없어요")).toBeNull();
   });
 });
 

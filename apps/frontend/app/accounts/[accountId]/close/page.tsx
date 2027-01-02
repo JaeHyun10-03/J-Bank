@@ -67,6 +67,11 @@ export default function AccountClosePage() {
             예약·자동이체 보기
           </AppLinkButton>
         ) : null}
+        {error?.code === "ACC_013_ACTIVE_CONTRACT_EXISTS" ? (
+          <AppLinkButton variant="secondary" href="/contracts">
+            내 가입상품 보기
+          </AppLinkButton>
+        ) : null}
         <AppButton variant="danger" disabled={submitting} onClick={() => setAsking(true)}>
           계좌해지
         </AppButton>
