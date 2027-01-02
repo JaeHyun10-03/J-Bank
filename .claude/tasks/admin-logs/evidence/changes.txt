@@ -172,7 +172,7 @@ M	infra/compose/observability/alloy.alloy
  .../java/com/jbank/admin/dto/ServerLogSource.java  |  13 +
  .../main/java/com/jbank/admin/log/LogCursor.java   |  52 +++
  .../java/com/jbank/admin/log/LogLineParser.java    | 121 +++++
- .../src/main/java/com/jbank/admin/log/LogMask.java | 179 ++++++++
+ .../src/main/java/com/jbank/admin/log/LogMask.java | 177 ++++++++
  .../main/java/com/jbank/admin/log/LokiClient.java  | 150 ++++++
  .../main/java/com/jbank/admin/log/LokiQuery.java   |  76 ++++
  .../main/java/com/jbank/admin/log/RawLogLine.java  |   8 +
@@ -210,7 +210,7 @@ M	infra/compose/observability/alloy.alloy
  .../migration/V30__create_reconciliation_runs.sql  |  23 +
  .../db/migration/V31__index_ctr_report_date.sql    |   3 +
  .../controller/CustomerAccountControllerTest.java  |   1 +
- .../test/java/com/jbank/admin/log/LogMaskTest.java | 204 +++++++++
+ .../test/java/com/jbank/admin/log/LogMaskTest.java | 206 +++++++++
  .../java/com/jbank/admin/log/LokiClientTest.java   |  37 ++
  .../LedgerReconciliationTaskletTest.java           |  13 +-
  .../config/ValueFreeJsonMessageConverterTest.java  |  92 ++++
