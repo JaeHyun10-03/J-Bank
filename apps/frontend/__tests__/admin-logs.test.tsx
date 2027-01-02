@@ -255,7 +255,7 @@ describe("배치 현황", () => {
     expect((await screen.findByRole("link", { name: "42" })).getAttribute("href")).toBe("/admin/accounts/42");
     expect(get.mock.calls[0][0]).toBe("/admin/reconciliations/7");
     expect(screen.getByText(/100개가 더 있어요/)).toBeTruthy();
-    expect(screen.getByRole("table").textContent).toMatch(/계좌의 잔액70원원장의 합0원차이70원$/);
+    expect(screen.getByRole("table", { name: "어긋난 계좌" }).textContent).toMatch(/계좌의 잔액70원원장의 합0원차이70원$/);
   });
 });
 
