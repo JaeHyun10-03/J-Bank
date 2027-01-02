@@ -155,6 +155,8 @@ export interface paths {
         /**
          * 상품 가입
          * @description 최소 가입금액 미달(PRD_001) 또는 판매중지 상품(PRD_002)이면 거절합니다.
+         *     같은 Idempotency-Key와 같은 내용으로 다시 보내면 새로 가입하지 않고 처음 결과를 돌려줍니다. 내용이 다르면 409입니다.
+         *     거절된 요청의 키는 다시 쓸 수 있습니다.
          */
         post: operations["subscribe"];
         delete?: never;
@@ -246,6 +248,61 @@ export interface paths {
          *     5번째로 틀리거나 만료되면 AUTH_006이고 인증번호를 다시 받아야 합니다.
          */
         post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractNumber}/unpaid-payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 받지 못한 만기 금액 받기
+         * @description 가입 계좌가 해지됐거나 예전 만기 처리에서 빠져 받지 못한 돈을 본인의 다른 계좌로 받습니다.
+         *     - 받지 못한 돈이 없는 계약 PRD_007, 가입금 확인이 필요한 계약 PRD_005
+         *     - 받을 계좌가 정상이 아니면 ACC_009, 없는 계좌와 남의 계좌는 404입니다.
+         *     - 이자를 예전에 지급한 계약이면 원금만 주고, 이자에 관한 값은 null입니다.
+         *
+         *     같은 Idempotency-Key와 같은 내용으로 다시 보내면 처음 결과를 돌려줍니다. 내용이 다르면 409입니다.
+         */
+        post: operations["receiveUnpaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contracts/{contractNumber}/termination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 중도해지 예상 조회
+         * @description 지금 해지하면 받을 금액과 만기까지 두면 받을 금액을 줍니다. 아무것도 바꾸지 않습니다.
+         *     해지할 수 없는 계약이면 해지를 요청했을 때와 같은 오류를 돌려줍니다. 없는 계약과 남의 계약은 404입니다.
+         */
+        get: operations["quoteTermination"];
+        put?: never;
+        /**
+         * 중도해지
+         * @description 원금과 세금을 뗀 이자를 가입 계좌에 넣고 계약을 끝냅니다. 예상 조회의 totalAmount를 함께 보냅니다.
+         *     - 이미 끝난 계약 PRD_003, 만기일이 된 계약 PRD_004, 가입금 확인이 필요한 계약 PRD_005
+         *     - 그사이 날짜가 바뀌어 금액이 달라졌으면 PRD_006이고 해지하지 않습니다. 다시 조회해 새 금액을 확인합니다.
+         *     - 가입 계좌가 정상이 아니면 ACC_009입니다.
+         *
+         *     같은 Idempotency-Key와 같은 내용으로 다시 보내면 처음 결과를 돌려줍니다. 내용이 다르면 409입니다.
+         */
+        post: operations["terminate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -820,6 +877,26 @@ export interface paths {
          * @description 한 고객이 가입한 상품 계약을 페이지 단위로 조회합니다.
          */
         get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/contracts/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 받지 못한 돈이 있는 계약 조회
+         * @description 만기가 지났지만 가입 계좌가 해지됐거나 예전 만기 처리에서 빠져 돈을 받지 못한 계약을 모두 조회합니다. 지급을 보류한 계약은 들어 있지 않습니다.
+         */
+        get: operations["listUnpaid"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1461,6 +1538,42 @@ export interface components {
             data?: Record<string, never>;
             error?: components["schemas"]["ErrorDetail"];
         };
+        UnpaidPayoutRequest: {
+            /** @description 돈을 받을 본인 계좌의 번호 */
+            accountNumber: string;
+        };
+        ApiResponseContractPayoutResponse: {
+            success?: boolean;
+            data?: components["schemas"]["ContractPayoutResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        /** @description 계약의 돈을 돌려준 내역. 이자를 예전에 지급하고 원금만 준 지급이면 이자에 관한 값이 모두 null이다 */
+        ContractPayoutResponse: {
+            contractNumber?: string;
+            /** @enum {string} */
+            payoutType?: "MATURITY" | "EARLY_TERMINATION" | "UNPAID";
+            principal?: number;
+            appliedRate?: number | null;
+            /**
+             * Format: int32
+             * @description 맡긴 날수
+             */
+            heldDays?: number | null;
+            /** @description 세금을 떼기 전의 이자 */
+            grossInterest?: number | null;
+            incomeTax?: number | null;
+            localIncomeTax?: number | null;
+            /** @description 받은 총액. 원금과 세금을 뗀 이자의 합 */
+            totalAmount?: number;
+            /** @description 받은 계좌번호 */
+            accountNumber?: string;
+            /** Format: date-time */
+            paidAt?: string;
+        };
+        ContractTerminationRequest: {
+            /** @description 화면에서 본 받을 총액. 지금 계산한 금액과 다르면 해지하지 않는다 */
+            expectedTotalAmount: number;
+        };
         ApiResponseRefreshResponse: {
             success?: boolean;
             data?: components["schemas"]["RefreshResponse"];
@@ -1725,7 +1838,7 @@ export interface components {
             transactionId?: string;
             accountId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION" | "TERMINATED_PRINCIPAL" | "UNPAID_PRINCIPAL";
             amount?: number;
             balanceAfter?: number;
             /** Format: date-time */
@@ -1810,6 +1923,22 @@ export interface components {
             data?: components["schemas"]["PageResponseProductSummaryResponse"];
             error?: components["schemas"]["ErrorDetail"];
         };
+        /** @description 한 달이 지난 뒤의 구간. 앞선 구간부터 차례로 있다 */
+        EarlyTerminationRateTier: {
+            /**
+             * Format: int32
+             * @description 맡긴 날수가 계약 날수의 몇 퍼센트부터인가(포함)
+             */
+            fromPercent?: number;
+            rate?: number;
+        };
+        /** @description 만기 전에 해지할 때의 연이율. 지금 가입하면 적용되는 표 */
+        EarlyTerminationRatesResponse: {
+            /** @description 가입하고 한 달이 되기 전의 연이율 */
+            firstMonthRate?: number;
+            /** @description 한 달이 지난 뒤의 구간. 앞선 구간부터 차례로 있다 */
+            tiers?: components["schemas"]["EarlyTerminationRateTier"][];
+        };
         PageResponseProductSummaryResponse: {
             content?: components["schemas"]["ProductSummaryResponse"][];
             /** Format: int32 */
@@ -1828,6 +1957,9 @@ export interface components {
             minSubscriptionAmount?: number;
             /** Format: int32 */
             contractPeriodMonths?: number;
+            /** @description 이자에서 떼는 세금의 비율. 소득세와 지방소득세의 합 */
+            interestTaxRate?: number;
+            earlyTerminationRates?: components["schemas"]["EarlyTerminationRatesResponse"];
         };
         ApiResponsePageResponseContractSummaryResponse: {
             success?: boolean;
@@ -1837,6 +1969,8 @@ export interface components {
         ContractSummaryResponse: {
             contractNumber?: string;
             productCode?: string;
+            /** @description 판매가 끝난 상품의 이름도 나온다 */
+            productName?: string;
             subscriptionAmount?: number;
             /** Format: date-time */
             subscribedAt?: string;
@@ -1844,6 +1978,20 @@ export interface components {
             maturityAt?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "MATURED" | "TERMINATED";
+            /** @description 가입할 때의 연이율. 알 수 없는 예전 계약이면 null */
+            interestRate?: number | null;
+            /** @description 가입금을 꺼낸 계좌번호. 만기와 중도해지의 돈도 이 계좌로 들어온다 */
+            accountNumber?: string;
+            /** @enum {string} */
+            accountStatus?: "ACTIVE" | "SUSPENDED" | "DORMANT" | "CLOSED";
+            /** @description 앞으로 받을 총액. 가입 중이면 만기까지 둘 때의 세후 금액, 받지 못한 돈이 있으면 그 금액이다. 이미 받았거나 지급을 보류한 계약이면 null */
+            receivableAmount?: number | null;
+            /**
+             * @description ON_HOLD 가입금 확인이 필요해 지급을 보류함, UNPAID 만기가 지났지만 받지 못함. 해당하지 않으면 null
+             * @enum {string|null}
+             */
+            payoutIssue?: "ON_HOLD" | "UNPAID" | null;
+            payout?: components["schemas"]["ContractPayoutResponse"];
         };
         PageResponseContractSummaryResponse: {
             content?: components["schemas"]["ContractSummaryResponse"][];
@@ -1855,6 +2003,11 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ApiResponseListContractSummaryResponse: {
+            success?: boolean;
+            data?: components["schemas"]["ContractSummaryResponse"][];
+            error?: components["schemas"]["ErrorDetail"];
         };
         ApiResponsePageResponseCustomerAccountSummaryResponse: {
             success?: boolean;
@@ -1889,6 +2042,33 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ApiResponseTerminationQuoteResponse: {
+            success?: boolean;
+            data?: components["schemas"]["TerminationQuoteResponse"];
+            error?: components["schemas"]["ErrorDetail"];
+        };
+        /** @description 지금 해지하면 받을 금액 */
+        TerminationQuoteResponse: {
+            contractNumber?: string;
+            /**
+             * Format: int32
+             * @description 맡긴 날수. 한국 시각의 날짜로 센다
+             */
+            heldDays?: number;
+            /** @description 중도해지 이자를 계산한 연이율 */
+            appliedRate?: number;
+            principal?: number;
+            /** @description 세금을 떼기 전의 이자 */
+            grossInterest?: number;
+            incomeTax?: number;
+            localIncomeTax?: number;
+            /** @description 원금과 세금을 뗀 이자의 합. 해지를 요청할 때 그대로 보낸다 */
+            totalAmount?: number;
+            /** @description 받을 계좌번호 */
+            accountNumber?: string;
+            /** @description 만기까지 두면 받을 총액(세금을 뗀 금액) */
+            maturityTotalAmount?: number;
         };
         ApiResponseCursorPageAdminSuspiciousTransaction: {
             success?: boolean;
@@ -2095,7 +2275,7 @@ export interface components {
         /** @description 계정별 금액. 막힌 날의 금액은 확정된 값이 아니다 */
         Balance: {
             /** @enum {string} */
-            account?: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
+            account?: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "WITHHOLDING_TAX" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
             /**
              * @description 잔액이 늘어나는 쪽
              * @enum {string}
@@ -2114,15 +2294,15 @@ export interface components {
         ClosingMismatch: {
             transactionId?: string;
             /** @enum {string} */
-            transactionType?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
+            transactionType?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION" | "TERMINATED_PRINCIPAL" | "UNPAID_PRINCIPAL";
             amount?: number;
             /** @enum {string} */
-            reason?: "MISSING_BANK_ENTRY" | "MISSING_CUSTOMER_ENTRY" | "DIFFERENT_BANK_ENTRY" | "DUPLICATE_CUSTOMER_ENTRY" | "TRANSFER_HAS_BANK_ENTRY" | "TRANSFER_WITHOUT_DEBIT" | "TRANSFER_WITHOUT_PENDING_CREDIT" | "TRANSFER_DIFFERENT_AMOUNT" | "TRANSFER_WITHOUT_CREDIT" | "TRANSFER_CREDIT_NOT_MARKED" | "TRANSFER_DUPLICATE_ENTRY";
+            reason?: "MISSING_BANK_ENTRY" | "MISSING_CUSTOMER_ENTRY" | "DIFFERENT_BANK_ENTRY" | "DIFFERENT_WITHHOLDING_TAX" | "DUPLICATE_CUSTOMER_ENTRY" | "TRANSFER_HAS_BANK_ENTRY" | "TRANSFER_WITHOUT_DEBIT" | "TRANSFER_WITHOUT_PENDING_CREDIT" | "TRANSFER_DIFFERENT_AMOUNT" | "TRANSFER_WITHOUT_CREDIT" | "TRANSFER_CREDIT_NOT_MARKED" | "TRANSFER_DUPLICATE_ENTRY";
         };
         /** @description 늦게 들어온 기록. 최신순으로 최대 100건 */
         LateEntry: {
             /** @enum {string} */
-            account?: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
+            account?: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "WITHHOLDING_TAX" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
             transactionId?: string;
             /** @enum {string} */
             entryType?: "DEBIT" | "CREDIT";
@@ -2136,7 +2316,7 @@ export interface components {
             occurredAt?: string;
             transactionId?: string;
             /** @enum {string} */
-            transactionType?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
+            transactionType?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION" | "TERMINATED_PRINCIPAL" | "UNPAID_PRINCIPAL";
             /** @enum {string} */
             entryType?: "DEBIT" | "CREDIT";
             amount?: number;
@@ -2328,7 +2508,7 @@ export interface components {
         AdminTransaction: {
             transactionId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION" | "TERMINATED_PRINCIPAL" | "UNPAID_PRINCIPAL";
             /** @enum {string} */
             status?: "PENDING" | "PENDING_OTP" | "COMPLETED" | "FAILED" | "CANCELLED";
             /**
@@ -2396,7 +2576,7 @@ export interface components {
         TransactionSummaryResponse: {
             transactionId?: string;
             /** @enum {string} */
-            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION";
+            type?: "DEPOSIT" | "WITHDRAWAL" | "TRANSFER" | "INTEREST" | "MATURITY_PRINCIPAL" | "SUBSCRIPTION" | "TERMINATED_PRINCIPAL" | "UNPAID_PRINCIPAL";
             amount?: number;
             /** @enum {string} */
             status?: "PENDING" | "PENDING_OTP" | "COMPLETED" | "FAILED" | "CANCELLED";
@@ -2628,7 +2808,10 @@ export interface operations {
     subscribe: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 클라이언트가 생성한 UUID */
+                "Idempotency-Key": string;
+            };
             path: {
                 productCode: string;
             };
@@ -2747,6 +2930,86 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    receiveUnpaid: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 클라이언트가 생성한 UUID */
+                "Idempotency-Key": string;
+            };
+            path: {
+                contractNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnpaidPayoutRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseContractPayoutResponse"];
+                };
+            };
+        };
+    };
+    quoteTermination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseTerminationQuoteResponse"];
+                };
+            };
+        };
+    };
+    terminate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 클라이언트가 생성한 UUID */
+                "Idempotency-Key": string;
+            };
+            path: {
+                contractNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractTerminationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseContractPayoutResponse"];
                 };
             };
         };
@@ -3431,6 +3694,28 @@ export interface operations {
             };
         };
     };
+    listUnpaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListContractSummaryResponse"];
+                };
+            };
+        };
+    };
     list_3: {
         parameters: {
             query: {
@@ -3647,7 +3932,7 @@ export interface operations {
             header?: never;
             path: {
                 closingId: number;
-                account: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
+                account: "CASH" | "DEMAND_DEPOSIT" | "TRANSFER_CLEARING" | "TIME_DEPOSIT" | "WITHHOLDING_TAX" | "INTEREST_EXPENSE" | "UNPAID_PRINCIPAL" | "RETAINED_EARNINGS" | "SUSPENSE";
             };
             cookie?: never;
         };

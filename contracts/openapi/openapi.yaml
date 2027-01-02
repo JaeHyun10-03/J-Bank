@@ -30,7 +30,7 @@ info:
     `POST /api/v1/admin/auth/login`으로 로그인하고, `X-CSRF-TOKEN`에는
     그 응답의 `csrfToken`(`OPERATOR-XSRF-TOKEN` 쿠키와 같은 값)을 넣습니다.
 
-    **4. 이체·입금·출금·예약이체 등록은 `Idempotency-Key` 헤더가 필수입니다.**
+    **4. 이체·입금·출금·예약이체 등록·상품 가입·중도해지·미지급금 받기는 `Idempotency-Key` 헤더가 필수입니다.**
     클라이언트가 만든 UUID를 넣습니다. UUID 형식이 아니면 400입니다. 같은 키로 다시 보내면 처음 처리 결과를 돌려주고 두 번 처리하지 않습니다.
 
     **5. 금액은 문자열입니다.**
@@ -295,13 +295,23 @@ paths:
       tags:
       - 상품
       summary: 상품 가입
-      description: 최소 가입금액 미달(PRD_001) 또는 판매중지 상품(PRD_002)이면 거절합니다.
+      description: |
+        최소 가입금액 미달(PRD_001) 또는 판매중지 상품(PRD_002)이면 거절합니다.
+        같은 Idempotency-Key와 같은 내용으로 다시 보내면 새로 가입하지 않고 처음 결과를 돌려줍니다. 내용이 다르면 409입니다.
+        거절된 요청의 키는 다시 쓸 수 있습니다.
       operationId: subscribe
       parameters:
       - name: productCode
         in: path
         required: true
         schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        description: 클라이언트가 생성한 UUID
+        required: true
+        schema:
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           type: string
       requestBody:
         content:
@@ -423,6 +433,108 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
+  /api/v1/contracts/{contractNumber}/unpaid-payout:
+    post:
+      tags:
+      - 상품
+      summary: 받지 못한 만기 금액 받기
+      description: |
+        가입 계좌가 해지됐거나 예전 만기 처리에서 빠져 받지 못한 돈을 본인의 다른 계좌로 받습니다.
+        - 받지 못한 돈이 없는 계약 PRD_007, 가입금 확인이 필요한 계약 PRD_005
+        - 받을 계좌가 정상이 아니면 ACC_009, 없는 계좌와 남의 계좌는 404입니다.
+        - 이자를 예전에 지급한 계약이면 원금만 주고, 이자에 관한 값은 null입니다.
+
+        같은 Idempotency-Key와 같은 내용으로 다시 보내면 처음 결과를 돌려줍니다. 내용이 다르면 409입니다.
+      operationId: receiveUnpaid
+      parameters:
+      - name: contractNumber
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: Idempotency-Key
+        in: header
+        description: 클라이언트가 생성한 UUID
+        required: true
+        schema:
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnpaidPayoutRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseContractPayoutResponse"
+  /api/v1/contracts/{contractNumber}/termination:
+    get:
+      tags:
+      - 상품
+      summary: 중도해지 예상 조회
+      description: |
+        지금 해지하면 받을 금액과 만기까지 두면 받을 금액을 줍니다. 아무것도 바꾸지 않습니다.
+        해지할 수 없는 계약이면 해지를 요청했을 때와 같은 오류를 돌려줍니다. 없는 계약과 남의 계약은 404입니다.
+      operationId: quoteTermination
+      parameters:
+      - name: contractNumber
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseTerminationQuoteResponse"
+    post:
+      tags:
+      - 상품
+      summary: 중도해지
+      description: |
+        원금과 세금을 뗀 이자를 가입 계좌에 넣고 계약을 끝냅니다. 예상 조회의 totalAmount를 함께 보냅니다.
+        - 이미 끝난 계약 PRD_003, 만기일이 된 계약 PRD_004, 가입금 확인이 필요한 계약 PRD_005
+        - 그사이 날짜가 바뀌어 금액이 달라졌으면 PRD_006이고 해지하지 않습니다. 다시 조회해 새 금액을 확인합니다.
+        - 가입 계좌가 정상이 아니면 ACC_009입니다.
+
+        같은 Idempotency-Key와 같은 내용으로 다시 보내면 처음 결과를 돌려줍니다. 내용이 다르면 409입니다.
+      operationId: terminate
+      parameters:
+      - name: contractNumber
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: Idempotency-Key
+        in: header
+        description: 클라이언트가 생성한 UUID
+        required: true
+        schema:
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractTerminationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseContractPayoutResponse"
   /api/v1/auth/refresh:
     post:
       tags:
@@ -1073,6 +1185,28 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePageResponseContractSummaryResponse"
+  /api/v1/customers/{customerId}/contracts/unpaid:
+    get:
+      tags:
+      - 상품
+      summary: 받지 못한 돈이 있는 계약 조회
+      description: 만기가 지났지만 가입 계좌가 해지됐거나 예전 만기 처리에서 빠져 돈을 받지 못한 계약을 모두 조회합니다. 지급을
+        보류한 계약은 들어 있지 않습니다.
+      operationId: listUnpaid
+      parameters:
+      - name: customerId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListContractSummaryResponse"
   /api/v1/customers/{customerId}/accounts:
     get:
       tags:
@@ -1375,6 +1509,7 @@ paths:
           - DEMAND_DEPOSIT
           - TRANSFER_CLEARING
           - TIME_DEPOSIT
+          - WITHHOLDING_TAX
           - INTEREST_EXPENSE
           - UNPAID_PRINCIPAL
           - RETAINED_EARNINGS
@@ -2178,6 +2313,72 @@ components:
           type: object
         error:
           $ref: "#/components/schemas/ErrorDetail"
+    UnpaidPayoutRequest:
+      required:
+      - accountNumber
+      type: object
+      properties:
+        accountNumber:
+          type: string
+          description: 돈을 받을 본인 계좌의 번호
+    ApiResponseContractPayoutResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/ContractPayoutResponse"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    ContractPayoutResponse:
+      type: object
+      properties:
+        contractNumber:
+          type: string
+        payoutType:
+          type: string
+          enum:
+          - MATURITY
+          - EARLY_TERMINATION
+          - UNPAID
+        principal:
+          type: number
+        appliedRate:
+          type: number
+          nullable: true
+        heldDays:
+          type: integer
+          description: 맡긴 날수
+          format: int32
+          nullable: true
+        grossInterest:
+          type: number
+          description: 세금을 떼기 전의 이자
+          nullable: true
+        incomeTax:
+          type: number
+          nullable: true
+        localIncomeTax:
+          type: number
+          nullable: true
+        totalAmount:
+          type: number
+          description: 받은 총액. 원금과 세금을 뗀 이자의 합
+        accountNumber:
+          type: string
+          description: 받은 계좌번호
+        paidAt:
+          type: string
+          format: date-time
+      description: 계약의 돈을 돌려준 내역. 이자를 예전에 지급하고 원금만 준 지급이면 이자에 관한 값이 모두 null이다
+    ContractTerminationRequest:
+      required:
+      - expectedTotalAmount
+      type: object
+      properties:
+        expectedTotalAmount:
+          type: number
+          description: 화면에서 본 받을 총액. 지금 계산한 금액과 다르면 해지하지 않는다
     ApiResponseRefreshResponse:
       type: object
       properties:
@@ -2708,6 +2909,8 @@ components:
           - INTEREST
           - MATURITY_PRINCIPAL
           - SUBSCRIPTION
+          - TERMINATED_PRINCIPAL
+          - UNPAID_PRINCIPAL
         amount:
           type: number
         balanceAfter:
@@ -2882,6 +3085,28 @@ components:
           $ref: "#/components/schemas/PageResponseProductSummaryResponse"
         error:
           $ref: "#/components/schemas/ErrorDetail"
+    EarlyTerminationRateTier:
+      type: object
+      properties:
+        fromPercent:
+          type: integer
+          description: 맡긴 날수가 계약 날수의 몇 퍼센트부터인가(포함)
+          format: int32
+        rate:
+          type: number
+      description: 한 달이 지난 뒤의 구간. 앞선 구간부터 차례로 있다
+    EarlyTerminationRatesResponse:
+      type: object
+      properties:
+        firstMonthRate:
+          type: number
+          description: 가입하고 한 달이 되기 전의 연이율
+        tiers:
+          type: array
+          description: 한 달이 지난 뒤의 구간. 앞선 구간부터 차례로 있다
+          items:
+            $ref: "#/components/schemas/EarlyTerminationRateTier"
+      description: 만기 전에 해지할 때의 연이율. 지금 가입하면 적용되는 표
     PageResponseProductSummaryResponse:
       type: object
       properties:
@@ -2915,6 +3140,11 @@ components:
         contractPeriodMonths:
           type: integer
           format: int32
+        interestTaxRate:
+          type: number
+          description: 이자에서 떼는 세금의 비율. 소득세와 지방소득세의 합
+        earlyTerminationRates:
+          $ref: "#/components/schemas/EarlyTerminationRatesResponse"
     ApiResponsePageResponseContractSummaryResponse:
       type: object
       properties:
@@ -2931,6 +3161,9 @@ components:
           type: string
         productCode:
           type: string
+        productName:
+          type: string
+          description: 판매가 끝난 상품의 이름도 나온다
         subscriptionAmount:
           type: number
         subscribedAt:
@@ -2945,6 +3178,35 @@ components:
           - ACTIVE
           - MATURED
           - TERMINATED
+        interestRate:
+          type: number
+          description: 가입할 때의 연이율. 알 수 없는 예전 계약이면 null
+          nullable: true
+        accountNumber:
+          type: string
+          description: 가입금을 꺼낸 계좌번호. 만기와 중도해지의 돈도 이 계좌로 들어온다
+        accountStatus:
+          type: string
+          enum:
+          - ACTIVE
+          - SUSPENDED
+          - DORMANT
+          - CLOSED
+        receivableAmount:
+          type: number
+          description: "앞으로 받을 총액. 가입 중이면 만기까지 둘 때의 세후 금액, 받지 못한 돈이 있으면 그 금액이다. 이미\
+            \ 받았거나 지급을 보류한 계약이면 null"
+          nullable: true
+        payoutIssue:
+          type: string
+          description: "ON_HOLD 가입금 확인이 필요해 지급을 보류함, UNPAID 만기가 지났지만 받지 못함. 해당하지 않\
+            으면 null"
+          nullable: true
+          enum:
+          - ON_HOLD
+          - UNPAID
+        payout:
+          $ref: "#/components/schemas/ContractPayoutResponse"
     PageResponseContractSummaryResponse:
       type: object
       properties:
@@ -2964,6 +3226,17 @@ components:
         totalPages:
           type: integer
           format: int32
+    ApiResponseListContractSummaryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContractSummaryResponse"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
     ApiResponsePageResponseCustomerAccountSummaryResponse:
       type: object
       properties:
@@ -3027,6 +3300,46 @@ components:
         totalPages:
           type: integer
           format: int32
+    ApiResponseTerminationQuoteResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/TerminationQuoteResponse"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    TerminationQuoteResponse:
+      type: object
+      properties:
+        contractNumber:
+          type: string
+        heldDays:
+          type: integer
+          description: 맡긴 날수. 한국 시각의 날짜로 센다
+          format: int32
+        appliedRate:
+          type: number
+          description: 중도해지 이자를 계산한 연이율
+        principal:
+          type: number
+        grossInterest:
+          type: number
+          description: 세금을 떼기 전의 이자
+        incomeTax:
+          type: number
+        localIncomeTax:
+          type: number
+        totalAmount:
+          type: number
+          description: 원금과 세금을 뗀 이자의 합. 해지를 요청할 때 그대로 보낸다
+        accountNumber:
+          type: string
+          description: 받을 계좌번호
+        maturityTotalAmount:
+          type: number
+          description: 만기까지 두면 받을 총액(세금을 뗀 금액)
+      description: 지금 해지하면 받을 금액
     ApiResponseCursorPageAdminSuspiciousTransaction:
       type: object
       properties:
@@ -3356,6 +3669,7 @@ components:
           - DEMAND_DEPOSIT
           - TRANSFER_CLEARING
           - TIME_DEPOSIT
+          - WITHHOLDING_TAX
           - INTEREST_EXPENSE
           - UNPAID_PRINCIPAL
           - RETAINED_EARNINGS
@@ -3395,6 +3709,8 @@ components:
           - INTEREST
           - MATURITY_PRINCIPAL
           - SUBSCRIPTION
+          - TERMINATED_PRINCIPAL
+          - UNPAID_PRINCIPAL
         amount:
           type: number
         reason:
@@ -3403,6 +3719,7 @@ components:
           - MISSING_BANK_ENTRY
           - MISSING_CUSTOMER_ENTRY
           - DIFFERENT_BANK_ENTRY
+          - DIFFERENT_WITHHOLDING_TAX
           - DUPLICATE_CUSTOMER_ENTRY
           - TRANSFER_HAS_BANK_ENTRY
           - TRANSFER_WITHOUT_DEBIT
@@ -3422,6 +3739,7 @@ components:
           - DEMAND_DEPOSIT
           - TRANSFER_CLEARING
           - TIME_DEPOSIT
+          - WITHHOLDING_TAX
           - INTEREST_EXPENSE
           - UNPAID_PRINCIPAL
           - RETAINED_EARNINGS
@@ -3458,6 +3776,8 @@ components:
           - INTEREST
           - MATURITY_PRINCIPAL
           - SUBSCRIPTION
+          - TERMINATED_PRINCIPAL
+          - UNPAID_PRINCIPAL
         entryType:
           type: string
           enum:
@@ -3834,6 +4154,8 @@ components:
           - INTEREST
           - MATURITY_PRINCIPAL
           - SUBSCRIPTION
+          - TERMINATED_PRINCIPAL
+          - UNPAID_PRINCIPAL
         status:
           type: string
           enum:
@@ -3964,6 +4286,8 @@ components:
           - INTEREST
           - MATURITY_PRINCIPAL
           - SUBSCRIPTION
+          - TERMINATED_PRINCIPAL
+          - UNPAID_PRINCIPAL
         amount:
           type: number
         status:
