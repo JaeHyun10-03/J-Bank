@@ -537,7 +537,7 @@ REQ-05는 이번에 코드를 다시 확인했다. 나머지는 1~3회차의 코
 
 **최종 판정: 통과 권고**
 
-## 요구사항 확인
+## 요구사항별 검증
 
 대상 snapshot: `bdaaf8d91faeb1e098e83abd9e7c8f2320ed8ea0f1cf6ef325ca422497250219`. 줄임말은 위 4회차와 같다(`BE` = `apps/jbank-api/src/main/java/com/jbank`).
 

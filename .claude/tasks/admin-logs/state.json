@@ -1,10 +1,10 @@
 {
   "id": "admin-logs",
-  "phase": "reviewing",
+  "phase": "done",
   "spec_protocol": 1,
   "base_head": "9948a0f6033e7235195b4ec0967e60964f2a59c3",
   "base_status": "",
-  "updated_at": "2027-01-02T04:15:39.497002+00:00",
+  "updated_at": "2027-01-02T04:17:56.526175+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-01T12:06:30.637243+00:00",
@@ -73,6 +73,5 @@
       "at": "2027-01-02T03:17:05.934314+00:00"
     }
   ],
-  "review_limit": 4,
-  "review_pending": "bdaaf8d91faeb1e098e83abd9e7c8f2320ed8ea0f1cf6ef325ca422497250219"
+  "review_limit": 4
 }
