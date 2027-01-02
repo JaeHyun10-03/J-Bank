@@ -16,6 +16,7 @@ import java.util.TimeZone;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,6 @@ import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteExcep
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 일마감(REQ-06~11, REQ-20). 기초잔액은 2026-11-02 12:00(한국 시각)에 0원으로 시작한다. */
@@ -166,6 +166,7 @@ class DailyClosingJobIntegrationTest extends AbstractAccountingIntegrationTest {
     "update gl_entries set account_code = 'TIME_DEPOSIT' where transaction_id = :tx, DIFFERENT_BANK_ENTRY",
     "update gl_entries set entry_type = 'CREDIT' where transaction_id = :tx, DIFFERENT_BANK_ENTRY",
     "update gl_entries set occurred_at = occurred_at + interval '1 second' where transaction_id = :tx, DIFFERENT_BANK_ENTRY",
+    "'insert into ledger_entries (account_id, transaction_id, entry_type, amount, balance_after_snapshot, occurred_at) select account_id, transaction_id, entry_type, amount, 0, occurred_at from ledger_entries where transaction_id = :tx', DUPLICATE_CUSTOMER_ENTRY",
     // 은행 쪽 기록이 다음 날에 있으면 두 날의 합이 모두 어긋난다.
     "update gl_entries set occurred_at = occurred_at + interval '1 day' where transaction_id = :tx, MISSING_BANK_ENTRY",
   })
@@ -325,37 +326,56 @@ class DailyClosingJobIntegrationTest extends AbstractAccountingIntegrationTest {
   @Test
   void 마감하는_동안에도_거래가_기다리지_않고_마감한_값도_바뀌지_않는다() throws Exception {
     at(D0 + "T13:00:00+09:00", () -> deposit(a, "10000"));
-    TransactionTemplate closing = new TransactionTemplate(transactionManager);
-    closing.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-    ExecutorService executor = Executors.newSingleThreadExecutor();
+    ExecutorService executor = Executors.newFixedThreadPool(2);
     try {
-      // 마감은 별도 트랜잭션으로 커밋된다. 그 잠금을 쥔 상태를 만들려고 같은 잠금과 읽기를 바깥에서 먼저 쥔다.
-      closing.executeWithoutResult(
-          status -> {
-            jdbc.execute("lock table daily_closings in share row exclusive mode");
-            jdbc.queryForList("select * from ledger_entries");
-            jdbc.queryForList("select * from gl_entries");
-            jdbc.queryForList("select * from pending_credits");
-            assertThatCode(
-                    () ->
-                        executor
-                            .submit(
-                                () -> {
-                                  deposit(a, "100");
-                                  withdraw(a, "50");
-                                  transfer(a, b, "30");
-                                  apply(b);
-                                })
-                            .get(2, TimeUnit.SECONDS))
-                .doesNotThrowAnyException();
-          });
+      // 마감이 거래를 모두 읽은 뒤 금액을 저장하려는 순간에 멈춰 세운다.
+      Future<?> closing =
+          new TransactionTemplate(transactionManager)
+              .execute(
+                  status -> {
+                    jdbc.execute("lock table daily_closing_balances in share mode");
+                    Future<?> started = executor.submit(() -> closeUntil(D0));
+                    awaitBlockedBy("daily_closing_balances");
+                    assertThatCode(
+                            () ->
+                                executor
+                                    .submit(
+                                        () ->
+                                            at(
+                                                D0 + "T14:00:00+09:00",
+                                                () -> {
+                                                  deposit(a, "100");
+                                                  withdraw(a, "50");
+                                                  transfer(a, b, "30");
+                                                  apply(b);
+                                                }))
+                                    .get(2, TimeUnit.SECONDS))
+                        .doesNotThrowAnyException();
+                    assertThat(started).isNotDone();
+                    return started;
+                  });
+      closing.get(20, TimeUnit.SECONDS);
     } finally {
       executor.shutdownNow();
     }
 
-    closeUntil(D0);
-
+    // 그날의 시각으로 들어왔어도 마감이 읽은 뒤의 거래는 다음 마감의 늦은 거래다.
     assertThat(closingOf(D0)).containsEntry("CASH", "10000/0/10000");
+    closeUntil(D1);
+    assertThat(closingOf(D0)).containsEntry("CASH", "10000/0/10000");
+    assertThat(closingOf(D1)).containsEntry("CASH", "100/50/10050");
+  }
+
+  private void awaitBlockedBy(String table) {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (!Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "select exists (select 1 from pg_locks where not granted and relation = ?::regclass)",
+            Boolean.class,
+            table))) {
+      assertThat(System.nanoTime()).as("마감이 잠금을 기다려야 한다").isLessThan(deadline);
+      Thread.onSpinWait();
+    }
   }
 
   private void assertBlocked(Long transactionId, String reason) {

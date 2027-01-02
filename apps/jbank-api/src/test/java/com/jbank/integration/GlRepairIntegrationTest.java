@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jbank.account.domain.Account;
+import com.jbank.support.reconciliation.domain.ReconciliationRun;
+import com.jbank.support.reconciliation.repository.ReconciliationRunRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,6 +13,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.batch.core.Job;
+import org.springframework.batch.core.JobParameters;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 /** 막힌 마감을 푸는 복구 SQL(REQ-19). 저장소의 파일을 그대로 실행한다. */
 class GlRepairIntegrationTest extends AbstractAccountingIntegrationTest {
@@ -20,6 +26,12 @@ class GlRepairIntegrationTest extends AbstractAccountingIntegrationTest {
 
   private Account a;
   private Account b;
+
+  @Autowired private ReconciliationRunRepository runs;
+
+  @Autowired
+  @Qualifier("ledgerReconciliationJob")
+  private Job ledgerReconciliationJob;
 
   @BeforeEach
   void openBooks() {
@@ -50,6 +62,77 @@ class GlRepairIntegrationTest extends AbstractAccountingIntegrationTest {
         .containsEntry("CASH", "100000/3000/97000")
         .containsEntry("TIME_DEPOSIT", "50000/50000/0")
         .containsEntry("INTEREST_EXPENSE", "1500/0/1500");
+  }
+
+  /** 이전 버전의 배치가 배포와 겹치거나 되돌렸을 때. 이전 버전이 보내는 INSERT를 지금 스키마에 그대로 실행한다. */
+  @Test
+  void 이전_버전이_쓴_거래와_계약을_받고_막은_뒤_복구하면_대사도_정상이다() throws Exception {
+    jdbc.update("update accounts set current_balance_cache = 0");
+    String time = D0 + "T13:00:00+09:00";
+    previousVersionPost("DEPOSIT", null, a, "100000", key(), time);
+    previousVersionPost("WITHDRAWAL", a, null, "3000", key(), time);
+    Long contractId =
+        jdbc.queryForObject(
+            "insert into product_contracts (account_id, created_at, customer_id, maturity_at,"
+                + " product_code, status, subscribed_at, subscription_amount)"
+                + " values (?, now(), ?, now() + interval '1 year', ?, 'ACTIVE', now(), 50000)"
+                + " returning contract_id",
+            Long.class,
+            a.getAccountId(),
+            a.getCustomerId(),
+            PRODUCT);
+    previousVersionPost("WITHDRAWAL", a, null, "50000", "SUBSCRIBE-" + contractId, time);
+    previousVersionPost("TRANSFER", a, b, "1000", key(), time);
+    jdbc.update(
+        "insert into pending_credits (account_id, amount, transaction_id) values (?, 1000, ?)",
+        b.getAccountId(),
+        lastTransactionId());
+    jdbc.update(
+        "update accounts set current_balance_cache = 46000 where account_id = ?", a.getAccountId());
+    assertThatThrownBy(() -> closeUntil(D0)).isInstanceOf(IllegalStateException.class);
+    assertThat(closings()).containsExactly(D0 + " BLOCKED MISMATCHED_ENTRIES 3 0");
+
+    repair();
+    closeUntil(D0);
+
+    assertThat(closingOf(D0))
+        .containsEntry("CASH", "100000/3000/97000")
+        .containsEntry("TIME_DEPOSIT", "0/50000/50000")
+        .containsEntry("TRANSFER_CLEARING", "0/1000/1000");
+    jobLauncher.run(ledgerReconciliationJob, new JobParameters());
+    ReconciliationRun run = runs.findFirstByOrderByRunIdDesc().orElseThrow();
+    assertThat(run.getGeneralLedger().timeDepositMatched()).isTrue();
+    assertThat(run.hasProblem()).isFalse();
+  }
+
+  private void previousVersionPost(
+      String type, Account from, Account to, String amount, String key, String time) {
+    Long transactionId =
+        jdbc.queryForObject(
+            "insert into transactions (amount, created_at, from_account_id, idempotency_key, memo,"
+                + " processed_at, status, to_account_id, transaction_type)"
+                + " values (?::numeric, now(), ?, ?, null, null, 'PENDING', ?, ?)"
+                + " returning transaction_id",
+            Long.class,
+            amount,
+            from == null ? null : from.getAccountId(),
+            key,
+            to == null ? null : to.getAccountId(),
+            type);
+    jdbc.update(
+        "insert into ledger_entries (account_id, amount, balance_after_snapshot, created_at,"
+            + " entry_type, occurred_at, transaction_id)"
+            + " values (?, ?::numeric, 0, now(), ?, ?::timestamptz, ?)",
+        from == null ? to.getAccountId() : from.getAccountId(),
+        amount,
+        from == null ? "CREDIT" : "DEBIT",
+        time,
+        transactionId);
+    jdbc.update(
+        "update transactions set processed_at = ?::timestamptz, status = 'COMPLETED'"
+            + " where transaction_id = ?",
+        time,
+        transactionId);
   }
 
   @ParameterizedTest
