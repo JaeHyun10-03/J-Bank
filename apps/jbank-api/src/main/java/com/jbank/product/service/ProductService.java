@@ -4,10 +4,10 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountException;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.common.BankDay;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.paging.StablePageable;
 import com.jbank.global.response.PageResponse;
-import com.jbank.product.domain.ContractStatus;
 import com.jbank.product.domain.Product;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.domain.ProductException;
@@ -81,16 +81,15 @@ public class ProductService {
     }
 
     OffsetDateTime subscribedAt = OffsetDateTime.now();
-    OffsetDateTime maturityAt = subscribedAt.plusMonths(product.getContractPeriodMonths());
+    OffsetDateTime maturityAt = BankDay.plusMonths(subscribedAt, product.getContractPeriodMonths());
     ProductContract contract =
         new ProductContract(
             requestingCustomerId,
-            productCode,
+            product,
             account.getAccountId(),
             request.subscriptionAmount(),
             subscribedAt,
-            maturityAt,
-            ContractStatus.ACTIVE);
+            maturityAt);
     Long contractId = productContractRepository.save(contract).getContractId();
     // 가입 계약·출금·원장 기록이 같은 트랜잭션에 참여하므로 하나라도 실패하면 모두 롤백한다.
     // 같은 키의 거래가 이미 있으면 돈이 빠지지 않은 것이므로 가입도 되돌린다.

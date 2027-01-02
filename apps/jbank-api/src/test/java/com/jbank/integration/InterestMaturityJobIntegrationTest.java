@@ -511,12 +511,11 @@ class InterestMaturityJobIntegrationTest {
     return productContractRepository.saveAndFlush(
         new ProductContract(
             customerId,
-            productCode,
+            productRepository.findById(productCode).orElseThrow(),
             accountId,
             subscriptionAmount,
             maturityAt.minusMonths(12),
-            maturityAt,
-            ContractStatus.ACTIVE));
+            maturityAt));
   }
 
   private Long saveCustomer() {

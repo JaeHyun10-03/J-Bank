@@ -13,10 +13,10 @@ import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
-import com.jbank.product.domain.ContractStatus;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.dto.ProductSubscribeRequest;
 import com.jbank.product.repository.ProductContractRepository;
+import com.jbank.product.repository.ProductRepository;
 import com.jbank.product.service.ProductService;
 import com.jbank.support.ctr.domain.CtrReportStatus;
 import com.jbank.support.ctr.repository.CtrReportQueueRepository;
@@ -96,6 +96,7 @@ class CtrDetectionJobIntegrationTest {
   @Autowired private AccountRepository accountRepository;
   @Autowired private TransactionRepository transactionRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private ProductRepository productRepository;
   @Autowired private ProductContractRepository productContractRepository;
   @Autowired private ProductService productService;
   @Autowired private DepositService depositService;
@@ -314,12 +315,11 @@ class CtrDetectionJobIntegrationTest {
         .save(
             new ProductContract(
                 account.getCustomerId(),
-                "j-kids",
+                productRepository.findById("j-kids").orElseThrow(),
                 account.getAccountId(),
                 new BigDecimal(amount),
                 subscribedAt,
-                subscribedAt.plusMonths(60),
-                ContractStatus.ACTIVE))
+                subscribedAt.plusMonths(60)))
         .getContractId();
   }
 

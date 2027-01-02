@@ -8,6 +8,7 @@ import com.jbank.account.domain.AccountException;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.domain.AccountType;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.common.BankDay;
 import com.jbank.common.crypto.HmacKeyHolder;
 import com.jbank.common.crypto.PiiEncryptionKeyHolder;
 import com.jbank.customer.domain.Customer;
@@ -124,7 +125,7 @@ class ProductServiceIntegrationTest {
             customerId);
 
     assertThat(response.productCode()).isEqualTo(product.getProductCode());
-    assertThat(response.maturityAt()).isEqualTo(response.subscribedAt().plusMonths(12));
+    assertThat(response.maturityAt()).isEqualTo(BankDay.plusMonths(response.subscribedAt(), 12));
     assertThat(productContractRepository.findByCustomerId(customerId, PageRequest.of(0, 20)))
         .hasSize(1);
   }

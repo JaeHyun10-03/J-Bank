@@ -14,10 +14,10 @@ import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
-import com.jbank.product.domain.ContractStatus;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.dto.ProductSubscribeRequest;
 import com.jbank.product.repository.ProductContractRepository;
+import com.jbank.product.repository.ProductRepository;
 import com.jbank.product.service.ProductService;
 import com.jbank.transfer.service.CreditApplier;
 import com.jbank.transfer.service.DepositService;
@@ -84,6 +84,7 @@ abstract class AbstractAccountingIntegrationTest {
   @Autowired protected JdbcTemplate jdbc;
   @Autowired protected AccountRepository accountRepository;
   @Autowired protected CustomerRepository customerRepository;
+  @Autowired protected ProductRepository productRepository;
   @Autowired protected ProductContractRepository productContractRepository;
   @Autowired protected DepositService depositService;
   @Autowired protected WithdrawalService withdrawalService;
@@ -163,12 +164,11 @@ abstract class AbstractAccountingIntegrationTest {
         .save(
             new ProductContract(
                 account.getCustomerId(),
-                PRODUCT,
+                productRepository.findById(PRODUCT).orElseThrow(),
                 account.getAccountId(),
                 new BigDecimal(amount),
                 OffsetDateTime.now().minusYears(1),
-                OffsetDateTime.now().plusYears(1),
-                ContractStatus.ACTIVE))
+                OffsetDateTime.now().plusYears(1)))
         .getContractId();
   }
 

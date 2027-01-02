@@ -21,4 +21,15 @@ public final class BankDay {
   public static LocalDate of(Instant instant) {
     return LocalDate.ofInstant(instant, KST);
   }
+
+  /**
+   * 한국 시각의 날짜에 개월 수를 더한다. 서버 시간대로 더하면 3월 1일 08:00(UTC로는 2월 말일)의 한 달 뒤가 3월 29일이 된다. 오프셋은 받은 값을 그대로
+   * 둔다.
+   */
+  public static OffsetDateTime plusMonths(OffsetDateTime at, long months) {
+    return at.atZoneSameInstant(KST)
+        .plusMonths(months)
+        .toOffsetDateTime()
+        .withOffsetSameInstant(at.getOffset());
+  }
 }
