@@ -59,6 +59,20 @@ it("입금은 +, 출금은 -로 보이고 상대방·잔액·메모가 나온다
   expect(within(outgo).getByText("-5,000원")).toBeTruthy();
 });
 
+it("상품 가입은 출금과 다른 이름으로, 나간 돈으로 보인다", async () => {
+  serve([
+    [
+      { ...base, transactionId: "5", type: "SUBSCRIPTION", amount: "100000.00", direction: "OUT" },
+      { ...base, transactionId: "4", type: "WITHDRAWAL", amount: "3000.00", direction: "OUT" },
+    ],
+  ]);
+  renderWithClient(<HistoryPage />);
+  const row = (await screen.findByText("상품 가입")).closest("li")!;
+  expect(within(row).getByText("-100,000원")).toBeTruthy();
+  expect(screen.getAllByText("출금", { selector: "p" })).toHaveLength(1);
+  expect(screen.queryByText(/SUBSCRIPTION/)).toBeNull();
+});
+
 it("인증 대기는 완료처럼 보이지 않는다", async () => {
   serve([[waiting]]);
   renderWithClient(<HistoryPage />);
