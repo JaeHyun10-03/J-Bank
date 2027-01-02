@@ -133,3 +133,169 @@ FE-07, BE-06, SEC-04·06·07·08, PERF-03·04·05, AI, OPS-05 외의 OPS를 제�
 #### 최종 판정
 
 **수정 필요.** 분개, 마감, 복구의 정합성에서는 결함을 찾지 못했다. 합의한 "표 전체 훑기 없음"을 계정 내역 조회가 지키지 못했고(중요 1), 계획한 필수 호환 시험의 근거가 없다(중요 2). 코드나 시험을 바꾸면 snapshot이 달라지므로 verify를 다시 받고 재리뷰한다. 재리뷰에서는 이 두 건과 회귀를 먼저 본다.
+
+### 1회차의 처리
+
+중요 2건과 개선 7건을 모두 고쳤다. 무엇을 어떻게 고쳤는지는 `progress.md`, 커밋은 `549fbce` 이후다.
+
+### 2회차: 통과 권고
+
+verifier의 실제 응답이다(저장소 절대 경로만 상대 경로로 바꾸고 제목 단계를 낮췄다).
+
+### core-accounting 결과 리뷰 2/3회차
+
+- 모드: 결과 리뷰, 재리뷰 1번째. 작업 ID: `core-accounting`
+- 대상 snapshot: `d52e3aa85ae6335f29a62079075f71205df527ac73fc4207a205f1183361de23` (verify-005, 검사 당시 head `77379df8ff41f142e4732f37b3a8c2a6d48ae062`, dirty false, 검사 중 변경 없음)
+- 현재 head: `3fa41244aea7aca3efb831bf9b8a4e7cd81df74d`. 검사 뒤의 커밋 3개(5c325e4, a0972bf, 3fa4124)는 제목이 모두 `chore(harness)`다. snapshot은 `.claude/tasks`에서 task.md만 포함한다. 해시를 다시 계산하지는 못했다.
+- 최종 판정: **통과 권고**
+- 차단 0건, 중요 0건, 개선 6건(완료를 막지 않음)
+- 읽기만 했다. 명령, 시험, 측정은 실행하지 않았다.
+
+#### 1회차 지적의 해결 여부
+
+| 지적 | 판정 | 확인한 근거 |
+| --- | --- | --- |
+| 중요 1. 계정 내역이 `pending_credits` 전체를 읽음 | 해결 | 아래 설명 |
+| 중요 2. 이전 버전 호환 시험 | 해결 | 아래 설명 |
+| 개선 1. 번호가 더 작은 DB로 복원 | 해결. 문구는 새 개선 3 | `DailyClosingRepository.java:100-101`, `DailyClosingLateEntryIntegrationTest.java:161-166`. 한계는 `docs/runbook/accounting.md:108` |
+| 개선 2. 막힌 날의 늦은 기록 안내 | 해결 | `accounting/[closingId]/page.tsx:63-68`, `admin-accounting.test.tsx:166-170` |
+| 개선 3. 기초잔액의 완료 조건 | 해결. 남은 점은 새 개선 2 | `V32__create_general_ledger.sql:161` |
+| 개선 4. `DUPLICATE_CUSTOMER_ENTRY` 시험 | 해결 | `DailyClosingJobIntegrationTest.java:169`, 결과 XML 32행 |
+| 개선 5. 어드민 거래 목록의 "상품 가입" | 해결 | `admin-work.test.tsx:69-77` |
+| 개선 6. 실제 마감을 멈춰 세운 시험 | 해결 | `DailyClosingJobIntegrationTest.java:327-367` |
+| 개선 7. progress.md의 표현 | 해결 | `progress.md:29` "마감의 원장 전체 훑기" |
+
+**중요 1**
+- `AdminAccountingRepository.java:206-228`이 계정마다 필요한 표만 읽는다. 이체 미결제는 이체마다 키로 찾는다. `pending_credits.transaction_id`가 UNIQUE라(V18:6) `limit 1`이 금액을 빠뜨리지 않고, 계정의 정의도 뷰(V32:121-132)와 같다.
+- 시험은 `pending_credits` 50만 줄과 15번 되풀이 조회를 포함한다(`AdminQueryPlanIntegrationTest.java:147-157, 183-184`).
+- 결과 XML의 내역 조회 계획은 시각 인덱스나 키 조회뿐이다. `pending_credits`는 이체 미결제 조회에만 나온다.
+- 성능 기록은 네 표 모두 0회다(`perf.md:347`). 스크립트도 네 표를 판정한다(`perf-closing.py:121`). 처음의 누락은 `perf.md:71-72`에 적혀 있다.
+
+**중요 2**
+- `GlRepairIntegrationTest.java:69-106`이 최신 스키마에 이전 방식의 INSERT로 입금, 출금, 계약, 가입, 이체를 넣는다.
+- 이어서 막힘(3건) → 저장소의 복구 SQL → 마감 → 대사 순서로 확인한다. 만기 전 계약이라 정기예금 50,000원이 남고, `timeDepositMatched`가 참, `hasProblem`이 거짓이다.
+- 대사 결과의 이전 INSERT는 `GeneralLedgerCheckIntegrationTest.java:140-148`이 따로 확인한다.
+
+#### 추가 변경의 회귀 확인
+
+결함을 찾지 못했다.
+
+- **인자 3개의 `entry_visible_in`**: 32비트 번호를 64비트로 바꾸는 식과 기준값(`pg_snapshot_xmax`)이 인자 2개짜리와 같다. 마감은 REPEATABLE READ라 한 트랜잭션 안에서 값이 바뀌지 않는다.
+- **`closing_transactions`**: `closing_entries`에 있는 거래를 모두 담는다. 원장과 은행 쪽 기록은 거래를 외래 키로 참조하므로 내부 조인으로 빠지는 줄이 없다. 늦은 기록의 거래도 들어간다.
+- **`offset 0`**: 거르는 순서만 고정하고 조건은 같다. 원장이 없는 거래와 반영 표시만 있는 입금의 시험이 그대로 통과했다.
+- **번호 비교로 막기**: 같은 DB에서는 저장한 번호가 지금보다 클 수 없어 정상 마감을 막지 않는다. 마감 시험 전체와 e2e의 마감 2건이 통과했다.
+- **잠금 시험**: 마감이 읽기를 끝내고 `daily_closing_balances`에서 기다리는 동안 입금, 출금, 이체, 반영이 2초 안에 끝난다. 이 거래들은 다음 마감의 금액(100/50/10050)에만 들어간다.
+
+#### 검사 증거
+
+- **verify-005**: 검사 6개 모두 exit 0, 건너뜀 없음. 백엔드 로그의 `:test`에 UP-TO-DATE 표시가 없고 8분 20초 걸렸다.
+- **백엔드 881건은 맞다**: 결과 XML 128개의 시험 수를 직접 더했다. 실패, 오류, 건너뜀은 모두 0이고, 시각(10:18:43~10:26:52 UTC)이 verify-005 실행 구간 안이다.
+- **verify-003, 004**: 003은 `checks.json`이 없고, 004는 `:test UP-TO-DATE`다. 설명과 맞다.
+- **프론트**: 21개 묶음, 307건 통과
+- **e2e**: 36건씩 2회 통과 기록. 실패나 건너뜀 표시가 없다.
+- **마감 성능**: 최종 9.57, 8.68, 7.76초로 기준 10초 안이다. 번갈아 잰 중앙값 9.15 → 6.72초는 원자료로 다시 계산해 맞았다. 10.14초 미달과 중간 측정도 남아 있다. 여유는 작다.
+- **거래 성능을 다시 재지 않은 것**: 타당하다. verify-002와 005의 변경 통계에서 거래를 저장하는 파일(`LedgerPosting`, `GlEntryRepository`, 입금, 출금, 만기 지급)의 줄 수가 같고, 커밋 제목에도 저장 경로 변경이 없다.
+
+#### 새 지적: 모두 개선
+
+1. **개발일지의 마감 시간이 옛 값이다** (PERF-02 기록)
+   - 근거: `docs/devlog/2027-01-02_복식부기와일마감.md:37`은 "6.8~7.3초"인데 최종은 7.76~9.57초다(`perf.md:17`).
+   - 영향: 성능 여유가 실제보다 크게 보인다.
+   - 고칠 방향: "7.8~9.6초"로 바꾼다.
+2. **완료 조건이 기초잔액에만 있다** (REQ-05)
+   - 조건: 완료되지 않은 거래에 원장이 있는 DB에 적용할 때. 앱에서 그런 자료가 생기는 경로는 찾지 못했다.
+   - 근거: V32:161은 완료된 거래만 더하지만, 마감의 재계산(`DailyClosingRepository.java:81-86`)과 대사(`GeneralLedgerCheckRepository.java:38-42`)는 상태를 보지 않고 모두 더한다.
+   - 영향: 첫 마감이 `CLOSED_PERIOD_CHANGED`로 막히고, 안내는 실제 원인이 아닌 백업 복원을 가리킨다. 잘못 더하지는 않는다.
+   - 고칠 방향: 배포 전 확인(운영 절차 1절)에 완료되지 않은 거래의 원장이 0건인지 보는 조회를 더한다. 이 조건의 전용 시험도 없다.
+3. **"복원한 뒤의 첫 마감은 막힌다"는 단정이 남았다** (REQ-21)
+   - 근거: `docs/11` 215행, ADR 0021의 54행.
+   - 조건: 복원한 뒤 첫 마감 전에 거래가 쌓여 번호가 저장한 번호를 넘으면 첫 마감도 막히지 않을 수 있다. 추론이며 재현하지 않았다.
+   - 고칠 방향: 운영 절차 108행의 표현이 정확하므로 두 문서를 그에 맞춘다.
+4. **V32의 주석이 실제 사용과 다르다**
+   - 근거: V32:146은 인자 2개짜리를 "몇 줄만 비교하는 곳에서 쓴다"고 적었지만, 대사(`GeneralLedgerCheckRepository.java:36`)는 기초잔액 이전의 기록 전체에 쓴다.
+   - 영향: 결과는 같고 대사에는 시간 목표가 없다.
+   - 고칠 방향: 주석을 고치거나 대사도 인자 3개짜리를 쓴다.
+5. **마감과 내역을 잰 코드의 식별값이 없다** (PERF-01)
+   - 근거: `perf.md:3`은 적용 후를 `7569708`로만 적는다. 최종 마감 측정은 그 뒤에 고친 코드다.
+   - 고칠 방향: 마감과 내역의 최종 측정에 해당 커밋을 적는다.
+6. **실행 계획 시험의 `pending_credits` 줄 수가 0으로 찍힌다** (BE-08)
+   - 근거: 결과 XML 211행 등. 되풀이마다의 평균(약 0.5줄)이 0으로 반올림된 값에 횟수를 곱한 것으로 보인다.
+   - 영향: 키 조회에서는 50,000줄 상한이 작동하지 않는다. 전체 훑기는 `Seq Scan` 검사와 한 번에 읽는 계획의 줄 수로 잡히므로 중요 1의 회귀는 막는다.
+   - 고칠 방향: 줄 수 대신 반복 횟수도 상한에 넣는다.
+
+1~4번은 `.claude/tasks` 밖의 파일이라 고치면 snapshot이 달라져 verify와 리뷰를 다시 받아야 한다. 지금 고칠지 다음 작업으로 넘길지는 메인이 사용자와 정하면 된다.
+
+#### 요구사항별 검증
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `LedgerPosting`, `GlEntryRepository`, 입금·출금·만기 지급 | `GlEntryIntegrationTest` 9건 | 통과 |
+| REQ-02 | `GlEntry`, `LedgerEntryImmutabilityGuard` | `GlEntryIntegrationTest`, `LedgerEntryImmutabilityGuardTest` 2건 | 통과 |
+| REQ-03 | `ProductService`, `WithdrawalService`, `TransactionRepository.sumCashByAccount` | `CtrDetectionJobIntegrationTest` 9건, `ProductServiceIntegrationTest` 12건, `logs/ctr-subscription.md` | 통과 |
+| REQ-04 | `TransactionHistoryService`, `transaction-history.tsx:30`, `labels.ts:62` | `TransactionHistoryServiceIntegrationTest` 14건, `history.test.tsx`, `admin-work.test.tsx:69` | 통과 |
+| REQ-05 | V32:153-200 | `GlMigrationIntegrationTest` 4건 | 통과 |
+| REQ-06 | `DailyClosingService`, `DailyClosingRepository.sumByAccount` | `DailyClosingJobIntegrationTest` 31건 | 통과 |
+| REQ-07 | `DailyClosingService:61-94`, `DailyClosingTasklet:42-53` | `DailyClosingJobIntegrationTest`, `DailyClosingServiceTest` 4건 | 통과 |
+| REQ-08 | `DailyClosingRepository.lock`, V32의 유일 인덱스 | `DailyClosingJobIntegrationTest`의 재실행과 동시 실행 | 통과 |
+| REQ-09 | `DailyClosingTasklet:36-40`, `DailyClosingService:47-50` | `DailyClosingJobIntegrationTest`의 10분 경계, 오늘과 앞날, 앞선 날 | 통과 |
+| REQ-10 | `sumByAccount`의 이체 미결제 | `DailyClosingJobIntegrationTest`의 자정을 넘긴 이체, 적용 전 이체 | 통과 |
+| REQ-11 | `DailyClosingService:39` REPEATABLE READ, 잠금 범위 | `DailyClosingJobIntegrationTest.java:327-367` | 통과 |
+| REQ-12 | `GeneralLedgerCheckRepository`, V33, 대사 상세 화면 | `GeneralLedgerCheckIntegrationTest` 7건, `LedgerReconciliationJobIntegrationTest` 13건, 화면 시험 | 통과 |
+| REQ-13 | `AdminAccountingController`, `AdminAccountingRepository` | `AdminAccountingIntegrationTest` 7건, 화면 시험 | 통과 |
+| REQ-14 | `AdminAccountingRepository.java:152-228` | `AdminAccountingIntegrationTest`, `AdminQueryPlanIntegrationTest` 2건, `perf.md:347` | 통과 |
+| REQ-15 | `OperatorSecurityConfig:82-84` | `OperatorAccessMatrixIntegrationTest` 5건 | 통과 |
+| REQ-16 | `AdminSummaryService`, `findProgress`, `BatchJobName` | `AdminAccountingIntegrationTest`, `AdminBatchIntegrationTest` 10건, 화면 시험, e2e | 통과 |
+| REQ-17 | `app/admin/(console)/accounting` | `admin-accounting.test.tsx`, `logs/screens.md`, e2e | 통과 |
+| REQ-18 | `boot.sh:88` | `boot-test.sh:142-152`, `logs/boot-test.md` | 통과 |
+| REQ-19 | `accounting-repair.sql`, `docs/runbook/accounting.md` | `GlRepairIntegrationTest` 11건, e2e의 복구 흐름 | 통과 |
+| REQ-20 | `DailyClosingRepository.findMismatches` | `DailyClosingJobIntegrationTest`의 어긋남 17종과 원장 없는 이체, 다음 날 대변 | 통과 |
+| REQ-21 | `closedPeriodsChanged`, `collectEntries`, `saveLateEntries` | `DailyClosingLateEntryIntegrationTest` 9건 | 통과 |
+
+적용 제외 항목의 이유는 1회차와 같이 타당하다. 이번 변경으로 새로 적용할 영역은 없다.
+
+#### 확인하지 못한 범위
+
+- 시험, e2e, 성능 측정의 실제 실행과 snapshot 해시. 남은 기록으로만 판단했다.
+- git diff와 작업 폴더의 미커밋 변경. 커밋 제목, 변경 통계, 현재 파일만 봤다.
+- 고치기 전 코드에서 실행 계획 시험이 실패했다는 설명. 로그가 없어 확인할 수 없다. 이전 `perf.md`의 9회 기록과는 맞는다.
+- 이전 버전 시험의 INSERT 문이 시작 커밋의 앱이 실제로 보내는 문장과 글자까지 같은지. 이전 서버를 띄워 확인하지 않았다는 점은 운영 절차에도 적혀 있다.
+- 막힌 날의 새 안내 문구를 375폭에서 본 모습. `logs/screens.md`는 그 전의 화면 코드(`b3d36d1`) 기준이다. 짧은 글이라 위험은 낮다고 본다.
+- REQ-01~04, 15, 18의 구현 본문은 이번에 다시 읽지 않았다. 1회차 확인, 변경 통계, 이번 시험 결과로 판단했다.
+- 운영 자료에서의 마이그레이션 결과
+
+### 2회차 개선의 처리
+
+| 번호 | 처리 |
+| --- | --- |
+| 1, 2, 3 | 문서만 바뀐다. 완료한 뒤 별도 문서 커밋으로 고친다 |
+| 4 | 다음 작업에서 대사도 인자 3개짜리 함수를 쓰게 바꾼다. 결과는 지금도 같다 |
+| 5 | `logs/perf.md`에 커밋을 적었다 |
+| 6 | 다음 작업에서 반복 횟수의 상한을 더한다. 전체 훑기는 지금도 잡힌다 |
+
+## 요구사항별 검증
+
+대상 snapshot: `d52e3aa85ae6335f29a62079075f71205df527ac73fc4207a205f1183361de23`. 시험 결과는 `evidence/verify-005`, e2e는 `logs/e2e.md`.
+
+| 요구사항 ID | 구현 위치 | 테스트·실행 증거 | 판정 |
+| --- | --- | --- | --- |
+| REQ-01 | `LedgerPosting`, `GlEntryRepository`, 입금·출금·만기 지급 | `GlEntryIntegrationTest` 9건 | 통과 |
+| REQ-02 | `GlEntry`, `LedgerEntryImmutabilityGuard` | `GlEntryIntegrationTest`, `LedgerEntryImmutabilityGuardTest` 2건 | 통과 |
+| REQ-03 | `ProductService`, `WithdrawalService`, `TransactionRepository.sumCashByAccount` | `CtrDetectionJobIntegrationTest` 9건, `ProductServiceIntegrationTest` 12건, `logs/ctr-subscription.md` | 통과 |
+| REQ-04 | `TransactionHistoryService`, `transaction-history.tsx:30`, `labels.ts:62` | `TransactionHistoryServiceIntegrationTest` 14건, `history.test.tsx`, `admin-work.test.tsx:69` | 통과 |
+| REQ-05 | V32:153-200 | `GlMigrationIntegrationTest` 4건 | 통과 |
+| REQ-06 | `DailyClosingService`, `DailyClosingRepository.sumByAccount` | `DailyClosingJobIntegrationTest` 31건 | 통과 |
+| REQ-07 | `DailyClosingService:61-94`, `DailyClosingTasklet:42-53` | `DailyClosingJobIntegrationTest`, `DailyClosingServiceTest` 4건 | 통과 |
+| REQ-08 | `DailyClosingRepository.lock`, V32의 유일 인덱스 | `DailyClosingJobIntegrationTest`의 재실행과 동시 실행 | 통과 |
+| REQ-09 | `DailyClosingTasklet:36-40`, `DailyClosingService:47-50` | `DailyClosingJobIntegrationTest`의 10분 경계, 오늘과 앞날, 앞선 날 | 통과 |
+| REQ-10 | `sumByAccount`의 이체 미결제 | `DailyClosingJobIntegrationTest`의 자정을 넘긴 이체, 적용 전 이체 | 통과 |
+| REQ-11 | `DailyClosingService:39` REPEATABLE READ, 잠금 범위 | `DailyClosingJobIntegrationTest.java:327-367` | 통과 |
+| REQ-12 | `GeneralLedgerCheckRepository`, V33, 대사 상세 화면 | `GeneralLedgerCheckIntegrationTest` 7건, `LedgerReconciliationJobIntegrationTest` 13건, 화면 시험 | 통과 |
+| REQ-13 | `AdminAccountingController`, `AdminAccountingRepository` | `AdminAccountingIntegrationTest` 7건, 화면 시험 | 통과 |
+| REQ-14 | `AdminAccountingRepository.java:152-228` | `AdminAccountingIntegrationTest`, `AdminQueryPlanIntegrationTest` 2건, `perf.md:347` | 통과 |
+| REQ-15 | `OperatorSecurityConfig:82-84` | `OperatorAccessMatrixIntegrationTest` 5건 | 통과 |
+| REQ-16 | `AdminSummaryService`, `findProgress`, `BatchJobName` | `AdminAccountingIntegrationTest`, `AdminBatchIntegrationTest` 10건, 화면 시험, e2e | 통과 |
+| REQ-17 | `app/admin/(console)/accounting` | `admin-accounting.test.tsx`, `logs/screens.md`, e2e | 통과 |
+| REQ-18 | `boot.sh:88` | `boot-test.sh:142-152`, `logs/boot-test.md` | 통과 |
+| REQ-19 | `accounting-repair.sql`, `docs/runbook/accounting.md` | `GlRepairIntegrationTest` 11건, e2e의 복구 흐름 | 통과 |
+| REQ-20 | `DailyClosingRepository.findMismatches` | `DailyClosingJobIntegrationTest`의 어긋남 17종과 원장 없는 이체, 다음 날 대변 | 통과 |
+| REQ-21 | `closedPeriodsChanged`, `collectEntries`, `saveLateEntries` | `DailyClosingLateEntryIntegrationTest` 9건 | 통과 |
