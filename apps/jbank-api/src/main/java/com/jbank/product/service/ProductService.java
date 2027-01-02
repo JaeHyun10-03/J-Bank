@@ -8,11 +8,13 @@ import com.jbank.common.BankDay;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.paging.StablePageable;
 import com.jbank.global.response.PageResponse;
+import com.jbank.product.domain.ContractTerms;
+import com.jbank.product.domain.DepositInterest;
 import com.jbank.product.domain.Product;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.domain.ProductException;
 import com.jbank.product.domain.ProductStatus;
-import com.jbank.product.dto.ContractSummaryResponse;
+import com.jbank.product.dto.EarlyTerminationRatesResponse;
 import com.jbank.product.dto.ProductSubscribeRequest;
 import com.jbank.product.dto.ProductSubscribeResponse;
 import com.jbank.product.dto.ProductSummaryResponse;
@@ -192,30 +194,14 @@ public class ProductService {
         contract.getMaturityAt());
   }
 
-  @Transactional(readOnly = true)
-  public PageResponse<ContractSummaryResponse> listContracts(Long customerId, Pageable pageable) {
-    Page<ProductContract> page =
-        productContractRepository.findByCustomerId(
-            customerId, StablePageable.of(pageable, "contractId"));
-    return PageResponse.from(page.map(ProductService::toContractSummary));
-  }
-
-  private static ContractSummaryResponse toContractSummary(ProductContract contract) {
-    return new ContractSummaryResponse(
-        String.valueOf(contract.getContractId()),
-        contract.getProductCode(),
-        contract.getSubscriptionAmount(),
-        contract.getSubscribedAt(),
-        contract.getMaturityAt(),
-        contract.getStatus());
-  }
-
   private static ProductSummaryResponse toSummary(Product product) {
     return new ProductSummaryResponse(
         product.getProductCode(),
         product.getProductName(),
         product.getInterestRate(),
         product.getMinSubscriptionAmount(),
-        product.getContractPeriodMonths());
+        product.getContractPeriodMonths(),
+        DepositInterest.TOTAL_TAX_RATE,
+        EarlyTerminationRatesResponse.of(ContractTerms.of(product)));
   }
 }

@@ -26,6 +26,9 @@ public record DepositInterest(
   private static final BigDecimal MONTHS_PER_YEAR = BigDecimal.valueOf(12);
   private static final BigDecimal DAYS_PER_YEAR = BigDecimal.valueOf(365);
 
+  /** 이자에서 떼는 세금의 비율. 화면에 알려 주는 값이고 계산은 두 세금을 따로 한다. */
+  public static final BigDecimal TOTAL_TAX_RATE = INCOME_TAX_RATE.add(LOCAL_INCOME_TAX_RATE);
+
   /** 저장하는 자릿수로 맞춘다. 그래야 방금 계산한 값과 나중에 DB에서 읽은 값이 같은 응답이 된다. 금액은 이미 원 단위라 반올림되지 않는다. */
   public DepositInterest {
     appliedRate = appliedRate.setScale(6, RoundingMode.UNNECESSARY);

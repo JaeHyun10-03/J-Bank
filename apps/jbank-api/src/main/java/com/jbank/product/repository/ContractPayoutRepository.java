@@ -1,6 +1,8 @@
 package com.jbank.product.repository;
 
 import com.jbank.product.domain.ContractPayout;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.repository.Repository;
 
@@ -10,4 +12,6 @@ public interface ContractPayoutRepository extends Repository<ContractPayout, Lon
   ContractPayout save(ContractPayout payout);
 
   Optional<ContractPayout> findByIdempotencyKey(String idempotencyKey);
+
+  List<ContractPayout> findByContractIdIn(Collection<Long> contractIds);
 }

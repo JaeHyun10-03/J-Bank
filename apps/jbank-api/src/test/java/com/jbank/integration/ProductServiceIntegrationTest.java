@@ -17,6 +17,7 @@ import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
+import com.jbank.global.config.ClockConfig;
 import com.jbank.global.exception.ErrorCode;
 import com.jbank.global.response.PageResponse;
 import com.jbank.ledger.service.LedgerPosting;
@@ -28,6 +29,8 @@ import com.jbank.product.dto.ProductSubscribeResponse;
 import com.jbank.product.dto.ProductSummaryResponse;
 import com.jbank.product.repository.ProductContractRepository;
 import com.jbank.product.repository.ProductRepository;
+import com.jbank.product.service.ContractQueryService;
+import com.jbank.product.service.ContractTermsReader;
 import com.jbank.product.service.ProductService;
 import com.jbank.transfer.domain.TransactionException;
 import com.jbank.transfer.service.IdempotencyRecovery;
@@ -62,6 +65,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
   PiiEncryptionKeyHolder.class,
   HmacKeyHolder.class,
   ProductService.class,
+  ContractQueryService.class,
+  ContractTermsReader.class,
+  ClockConfig.class,
   WithdrawalService.class,
   IdempotencyRecovery.class
 })
@@ -84,6 +90,7 @@ class ProductServiceIntegrationTest {
   @Autowired private CustomerRepository customerRepository;
   @Autowired private AccountRepository accountRepository;
   @Autowired private ProductService productService;
+  @Autowired private ContractQueryService contractQueryService;
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
@@ -236,11 +243,11 @@ class ProductServiceIntegrationTest {
         customerId);
 
     PageResponse<com.jbank.product.dto.ContractSummaryResponse> response =
-        productService.listContracts(customerId, PageRequest.of(0, 20));
+        contractQueryService.list(customerId, PageRequest.of(0, 20));
 
     assertThat(response.totalElements()).isEqualTo(1);
     assertThat(response.content().get(0).productCode()).isEqualTo(product.getProductCode());
-    assertThat(productService.listContracts(otherCustomerId, PageRequest.of(0, 20)).totalElements())
+    assertThat(contractQueryService.list(otherCustomerId, PageRequest.of(0, 20)).totalElements())
         .isEqualTo(0);
   }
 
@@ -408,7 +415,7 @@ class ProductServiceIntegrationTest {
                 String.class,
                 customerId))
         .isNotEqualTo(subscribedOrder);
-    assertThat(productService.listContracts(customerId, PageRequest.of(0, 20)).content())
+    assertThat(contractQueryService.list(customerId, PageRequest.of(0, 20)).content())
         .extracting(com.jbank.product.dto.ContractSummaryResponse::contractNumber)
         .containsExactlyElementsOf(subscribedOrder);
   }

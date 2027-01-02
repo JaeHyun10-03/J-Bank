@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jbank.auth.config.SecurityConfig;
 import com.jbank.auth.jwt.JwtTokenProvider;
 import com.jbank.global.response.PageResponse;
+import com.jbank.product.dto.EarlyTerminationRatesResponse;
 import com.jbank.product.dto.ProductSubscribeRequest;
 import com.jbank.product.dto.ProductSubscribeResponse;
 import com.jbank.product.dto.ProductSummaryResponse;
@@ -53,7 +54,9 @@ class ProductControllerTest {
                         "정기적금 12개월",
                         new BigDecimal("0.0320"),
                         new BigDecimal("100000.00"),
-                        12)),
+                        12,
+                        new BigDecimal("0.154"),
+                        new EarlyTerminationRatesResponse(new BigDecimal("0.001"), List.of()))),
                 0,
                 20,
                 1,

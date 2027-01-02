@@ -44,6 +44,7 @@ public class ContractPayoutService {
   private final AccountRepository accountRepository;
   private final ContractTermsReader termsReader;
   private final ContractPayer contractPayer;
+  private final ContractQueryService contractQueryService;
   private final IdempotencyRecovery idempotencyRecovery;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
@@ -54,6 +55,7 @@ public class ContractPayoutService {
       AccountRepository accountRepository,
       ContractTermsReader termsReader,
       ContractPayer contractPayer,
+      ContractQueryService contractQueryService,
       IdempotencyRecovery idempotencyRecovery,
       ApplicationEventPublisher eventPublisher,
       Clock clock) {
@@ -62,6 +64,7 @@ public class ContractPayoutService {
     this.accountRepository = accountRepository;
     this.termsReader = termsReader;
     this.contractPayer = contractPayer;
+    this.contractQueryService = contractQueryService;
     this.idempotencyRecovery = idempotencyRecovery;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
@@ -228,10 +231,7 @@ public class ContractPayoutService {
   }
 
   private boolean isUnpaid(Long contractId, Long customerId) {
-    LocalDate tomorrow = BankDay.of(clock.instant()).plusDays(1);
-    return contractRepository
-        .findUnpaidIds(customerId, BankDay.startOf(tomorrow))
-        .contains(contractId);
+    return contractQueryService.findUnpaidIds(customerId).contains(contractId);
   }
 
   /** DB에서 읽은 시각과 같은 모양(UTC, 마이크로초)이다. 그래야 다시 보낸 요청의 답이 처음과 같다. */
