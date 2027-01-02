@@ -11,12 +11,12 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentMatchers;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -27,8 +27,14 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
   @Autowired private PlatformTransactionManager transactionManager;
 
   @AfterEach
-  void restoreRepository() {
-    Mockito.reset(glEntryRepository);
+  void restoreBankEntries() {
+    jdbc.execute("alter table gl_entries drop constraint if exists force_failure");
+  }
+
+  /** 고객 원장은 저장되고 은행 쪽 기록만 DB가 거절하는 상태. */
+  private void breakBankEntries() {
+    jdbc.execute(
+        "alter table gl_entries add constraint force_failure check (gl_entry_id < 0) not valid");
   }
 
   @Test
@@ -97,13 +103,11 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
     Account account = saveAccount();
     deposit(account, "100000");
     String before = stateOf(account);
-    Mockito.doThrow(new IllegalStateException("은행 쪽 기록 저장 장애"))
-        .when(glEntryRepository)
-        .save(ArgumentMatchers.any());
+    breakBankEntries();
 
-    assertThatThrownBy(() -> deposit(account, "1000")).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> withdraw(account, "1000")).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> subscribe(account, "1000")).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> deposit(account, "1000")).isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(() -> withdraw(account, "1000")).isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(() -> subscribe(account, "1000")).isInstanceOf(RuntimeException.class);
 
     assertThat(stateOf(account)).isEqualTo(before);
   }
@@ -114,9 +118,7 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
     deposit(account, "100000");
     Long contractId = subscribe(account, "50000");
     String before = stateOf(account);
-    Mockito.doThrow(new IllegalStateException("은행 쪽 기록 저장 장애"))
-        .when(glEntryRepository)
-        .save(ArgumentMatchers.any());
+    breakBankEntries();
 
     assertThatThrownBy(() -> payMaturity(contractId)).isInstanceOf(AssertionError.class);
 
@@ -161,7 +163,7 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
   }
 
   @Test
-  void 애플리케이션에서는_지울_수_없다() {
+  void 애플리케이션에서는_고치거나_지울_수_없다() {
     Account account = saveAccount();
     deposit(account, "500");
     Long glEntryId =
@@ -170,15 +172,22 @@ class GlEntryIntegrationTest extends AbstractAccountingIntegrationTest {
                 + " where account_id = ?",
             Long.class,
             account.getAccountId());
+    // 값을 바꾸는 메서드가 없어 필드를 직접 바꾼다. 나중에 메서드가 생겨도 저장되지 않아야 한다.
+    Consumer<GlEntry> update =
+        entry -> ReflectionTestUtils.setField(entry, "amount", new BigDecimal("999"));
 
-    assertThatThrownBy(
-            () ->
-                new TransactionTemplate(transactionManager)
-                    .executeWithoutResult(
-                        status ->
-                            entityManager.remove(entityManager.find(GlEntry.class, glEntryId))))
-        .isInstanceOf(UnsupportedOperationException.class);
-    assertThat(entriesOf(account)).hasSize(1);
+    for (Consumer<GlEntry> change : List.of(update, entityManager::remove)) {
+      assertThatThrownBy(
+              () ->
+                  new TransactionTemplate(transactionManager)
+                      .executeWithoutResult(
+                          status -> {
+                            change.accept(entityManager.find(GlEntry.class, glEntryId));
+                            entityManager.flush();
+                          }))
+          .hasStackTraceContaining("UnsupportedOperationException");
+    }
+    assertThat(entriesOf(account)).containsExactly("DEPOSIT CREDIT -> CASH DEBIT 500.00");
   }
 
   private List<String> entriesOf(Account account) {

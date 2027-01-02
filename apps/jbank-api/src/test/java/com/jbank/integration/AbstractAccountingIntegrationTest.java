@@ -14,7 +14,6 @@ import com.jbank.customer.domain.IdentityVerificationMethod;
 import com.jbank.customer.domain.KycGrade;
 import com.jbank.customer.domain.RiskLevel;
 import com.jbank.customer.repository.CustomerRepository;
-import com.jbank.ledger.repository.GlEntryRepository;
 import com.jbank.product.domain.ContractStatus;
 import com.jbank.product.domain.ProductContract;
 import com.jbank.product.dto.ProductSubscribeRequest;
@@ -46,7 +45,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 
@@ -94,7 +92,6 @@ abstract class AbstractAccountingIntegrationTest {
   @Autowired protected CreditApplier creditApplier;
   @Autowired protected JobLauncher jobLauncher;
   @Autowired protected DailyClosingService closingService;
-  @MockitoSpyBean protected GlEntryRepository glEntryRepository;
 
   @Autowired
   @Qualifier("interestMaturityJob")

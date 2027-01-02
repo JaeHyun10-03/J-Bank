@@ -1,10 +1,8 @@
 package com.jbank.ledger.service;
 
 import com.jbank.ledger.domain.GlAccount;
-import com.jbank.ledger.domain.GlEntry;
 import com.jbank.ledger.domain.LedgerEntry;
 import com.jbank.ledger.repository.GlEntryRepository;
-import com.jbank.ledger.repository.LedgerEntryRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,19 +15,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class LedgerPosting {
 
-  private final LedgerEntryRepository ledgerEntryRepository;
   private final GlEntryRepository glEntryRepository;
 
-  public LedgerPosting(
-      LedgerEntryRepository ledgerEntryRepository, GlEntryRepository glEntryRepository) {
-    this.ledgerEntryRepository = ledgerEntryRepository;
+  public LedgerPosting(GlEntryRepository glEntryRepository) {
     this.glEntryRepository = glEntryRepository;
   }
 
   /** 잔액을 바꾼 트랜잭션 안에서만 부른다. 하나라도 저장하지 못하면 그 거래 전체가 되돌아간다. */
   @Transactional(propagation = Propagation.MANDATORY)
   public void post(LedgerEntry entry, GlAccount counterpart) {
-    ledgerEntryRepository.save(entry);
-    glEntryRepository.save(GlEntry.counterpartOf(entry, counterpart));
+    glEntryRepository.saveWithCustomerEntry(
+        entry.getAccountId(),
+        entry.getTransactionId(),
+        entry.getEntryType().name(),
+        entry.getAmount(),
+        entry.getBalanceAfterSnapshot(),
+        entry.getOccurredAt(),
+        entry.getCreatedAt(),
+        counterpart.name());
   }
 }
