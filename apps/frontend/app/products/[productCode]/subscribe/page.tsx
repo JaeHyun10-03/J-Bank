@@ -16,10 +16,14 @@ import {
   StateText,
 } from "@/components/screen-parts";
 import { apiClient } from "@/lib/api-client";
-import { getApiError } from "@/lib/api-error";
 import { useAuthStore } from "@/lib/auth-store";
-import { resolveDomainError } from "@/lib/domain-error-map";
 import { formatWon } from "@/lib/format";
+import {
+  moneyErrorMessage,
+  RESUMED_NOTE,
+  UNRESOLVED_NOTICE,
+  useMoneyRequest,
+} from "@/lib/money-request";
 import { TRADABLE_STATUSES, useMyAccounts, type MyAccount } from "@/lib/my-accounts";
 import { useRefreshAfterTransfer } from "@/lib/refresh-after-transfer";
 import type { components } from "@/types/api";
@@ -40,10 +44,20 @@ export default function ProductSubscribePage() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [result, setResult] = useState<{ contractNumber: string; maturityAt: string } | null>(null);
+  const [result, setResult] = useState<{
+    contractNumber: string;
+    maturityAt: string;
+    resumed: boolean;
+  } | null>(null);
 
   const amountValue = Number(amount);
   const minAmount = Number(product?.minSubscriptionAmount ?? 0);
+  const request = { accountNumber: account?.accountNumber, subscriptionAmount: amountValue };
+  const { send, onScreen, hasUnresolved } = useMoneyRequest({
+    kind: "subscribe",
+    productCode,
+    ...request,
+  });
 
   async function submit() {
     if (!account || submittingRef.current) return;
@@ -51,25 +65,24 @@ export default function ProductSubscribePage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<ApiResponseSubscribe>(
-        `/products/${productCode}/subscriptions`,
-        { accountNumber: account.accountNumber, subscriptionAmount: amountValue },
+      const { response, left, resumed } = await send((config) =>
+        apiClient.post<ApiResponseSubscribe>(
+          `/products/${productCode}/subscriptions`,
+          request,
+          config,
+        ),
       );
-      const data = response.data.data;
       refreshAfterTransfer(account.accountId ?? "");
       queryClient.invalidateQueries({ queryKey: ["contracts", customerId] });
+      if (left) return;
+      const data = response.data.data;
       setResult({
         contractNumber: data?.contractNumber ?? "",
         maturityAt: data?.maturityAt ?? "",
+        resumed,
       });
     } catch (error) {
-      const apiError = getApiError(error);
-      setErrorMessage(
-        apiError?.code
-          ? resolveDomainError(apiError).message
-          : // 가입 API는 멱등키를 받지 않는다. 다시 누르면 두 번 가입될 수 있어 먼저 확인하게 한다.
-            "처리 결과를 확인하지 못했습니다. 다시 누르기 전에 내 가입상품을 확인해주세요.",
-      );
+      setErrorMessage(moneyErrorMessage(error));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -79,7 +92,10 @@ export default function ProductSubscribePage() {
   if (result) {
     return (
       <MobileScreen>
-        <ScreenTitle className="pt-[56px]">
+        <ScreenTitle
+          className="pt-[56px]"
+          description={result.resumed ? RESUMED_NOTE : undefined}
+        >
           {product?.productName}
           <br />
           가입이 완료됐어요
@@ -108,12 +124,22 @@ export default function ProductSubscribePage() {
     );
   }
 
-  const cancel = () => router.push(`/products/${productCode}`);
+  const cancel = () => {
+    onScreen.current = false;
+    router.push(`/products/${productCode}`);
+  };
 
   if (account && product) {
     return (
       <MobileScreen>
-        <MobileNavBar onBack={() => setAccount(null)} onCancel={cancel} />
+        <MobileNavBar
+          onBack={() => {
+            setErrorMessage(null);
+            setAccount(null);
+          }}
+          backDisabled={submitting}
+          onCancel={cancel}
+        />
         <AmountForm
           title="얼마를 가입할까요?"
           description={
@@ -128,7 +154,7 @@ export default function ProductSubscribePage() {
           onChange={setAmount}
           min={minAmount}
           limit={Number(account.availableBalance ?? 0)}
-          error={errorMessage}
+          error={errorMessage ?? (hasUnresolved && !submitting ? UNRESOLVED_NOTICE : null)}
           submitLabel="가입하기"
           submitting={submitting}
           onSubmit={submit}
