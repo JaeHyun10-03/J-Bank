@@ -15,6 +15,8 @@ public class GeneralLedgerCheckRepository {
   }
 
   /**
+   * 원장 전체를 읽으므로 지금의 트랜잭션 번호는 일마감처럼 한 번만 구한다. 행마다 구하면 그 계산이 읽는 시간보다 길어진다.
+   *
    * @param lateLookbackDays 늦은 기록을 찾는 범위. 일마감과 같아야 다음 마감에 들어갈 기록만 뺀다.
    */
   public GeneralLedgerCheck check(int lateLookbackDays) {
@@ -31,18 +33,18 @@ public class GeneralLedgerCheckRepository {
             ), posted as (
                 select coalesce(sum(e.amount) filter (where e.entry_type = 'DEBIT'), 0) as debit,
                        coalesce(sum(e.amount) filter (where e.entry_type = 'CREDIT'), 0) as credit
-                from opening o
+                from opening o cross join current_transaction now
                 join accounting_entries e
-                    on e.occurred_at >= o.period_end or not entry_visible_in(e.inserted_by, o.snapshot)
+                    on e.occurred_at >= o.period_end or not entry_visible_in(e.inserted_by, o.snapshot, now.xid)
             ), closed_ledger as (
                 select coalesce(sum(case le.entry_type when 'CREDIT' then le.amount else -le.amount end)
                            filter (where not late), 0) as total,
                        count(*) filter (where late) as late_count
-                from last_closed c
+                from last_closed c cross join current_transaction now
                 join ledger_entries le on le.occurred_at < c.period_end
                 cross join lateral (
                     select le.occurred_at >= c.period_end - make_interval(days => :lateLookbackDays)
-                       and not entry_visible_in(le.xmin, c.snapshot) as late) l
+                       and not entry_visible_in(le.xmin, c.snapshot, now.xid) as late) l
             )
             select posted.debit as debit_total, posted.credit as credit_total,
                    (select b.closing_balance from opening join daily_closing_balances b using (closing_id)
