@@ -63,9 +63,12 @@ public class DepositService {
       throw new AccountException(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
     }
 
+    OffsetDateTime occurredAt = OffsetDateTime.now();
     Transaction transaction =
         new Transaction(
             TransactionType.DEPOSIT, null, account.getAccountId(), amount, idempotencyKey, null);
+    // 완료한 상태로 한 번에 넣는다. 진행 중으로 넣고 고쳐도 커밋 전이라 밖에서는 보이지 않고 쓰기만 한 번 는다.
+    transaction.complete(occurredAt);
     try {
       transaction = transactionRepository.save(transaction);
     } catch (DataIntegrityViolationException e) {
@@ -77,7 +80,6 @@ public class DepositService {
           });
     }
 
-    OffsetDateTime occurredAt = OffsetDateTime.now();
     account.credit(amount);
     ledgerPosting.post(
         new LedgerEntry(
@@ -88,7 +90,6 @@ public class DepositService {
             account.getCurrentBalanceCache(),
             occurredAt),
         GlAccount.CASH);
-    transaction.complete(occurredAt);
     eventPublisher.publishEvent(
         AuditEvent.byCustomer(
             account.getCustomerId(),

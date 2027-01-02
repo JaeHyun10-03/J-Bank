@@ -86,11 +86,13 @@ public class WithdrawalService {
 
   private AccountTransactionResponse execute(
       Account account, TransactionType type, BigDecimal amount, String idempotencyKey) {
-    Transaction transaction =
-        transactionRepository.save(
-            new Transaction(type, account.getAccountId(), null, amount, idempotencyKey, null));
-
     OffsetDateTime occurredAt = OffsetDateTime.now();
+    Transaction transaction =
+        new Transaction(type, account.getAccountId(), null, amount, idempotencyKey, null);
+    // 완료한 상태로 한 번에 넣는다. 진행 중으로 넣고 고쳐도 커밋 전이라 밖에서는 보이지 않고 쓰기만 한 번 는다.
+    transaction.complete(occurredAt);
+    transaction = transactionRepository.save(transaction);
+
     account.debit(amount);
     ledgerPosting.post(
         new LedgerEntry(
@@ -101,7 +103,6 @@ public class WithdrawalService {
             account.getCurrentBalanceCache(),
             occurredAt),
         type == TransactionType.SUBSCRIPTION ? GlAccount.TIME_DEPOSIT : GlAccount.CASH);
-    transaction.complete(occurredAt);
     eventPublisher.publishEvent(
         AuditEvent.byCustomer(
             account.getCustomerId(),
