@@ -4,8 +4,8 @@
   "spec_protocol": 1,
   "base_head": "1a8bb457092cadf094e572ca01f43bf8f7eef207",
   "base_status": "",
-  "updated_at": "2027-01-02T11:00:50.270694+00:00",
-  "reason": "계획 검증 2회차 진행 중. 통과하면 사용자 구현 승인 대기",
+  "updated_at": "2027-01-02T11:11:18.109877+00:00",
+  "reason": "계획 검증 3회차 진행 중. 통과하면 사용자 구현 승인 대기",
   "verifier_calls": [
     {
       "at": "2027-01-02T10:55:38.768511+00:00",
@@ -14,6 +14,14 @@
       "attempt": 0,
       "snapshot": null,
       "plan_snapshot": "17174c1afb0a8f1b657e8a6005215346b0b9e1bd8fbdb8c8ff3805e1acc2392f"
+    },
+    {
+      "at": "2027-01-02T11:01:03.512817+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "c62937c088f4f6d20f9c1fb9c6a4f45d7cb14805d1098c554799f55749284909"
     }
   ]
 }
