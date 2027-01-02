@@ -98,25 +98,18 @@ SELECT type = 'SUBSCRIPTION' OR (type = 'WITHDRAWAL' AND key LIKE 'SUBSCRIBE-%' 
       AND c.subscription_amount = tx_amount))
 $$;
 
--- 고객 원장 한 줄에 있어야 할 은행 쪽 기록. 마감의 판정과 복구 SQL이 함께 쓴다. 거래 종류와 차·대변이 맞지 않는 원장은
--- 상대 계정을 정할 수 없어 account_code가 비어 있다.
-CREATE VIEW expected_gl_entries AS
-SELECT le.entry_id,
-       le.transaction_id,
-       CASE
-           WHEN t.transaction_type = 'DEPOSIT' AND le.entry_type = 'CREDIT' THEN 'CASH'
-           WHEN t.transaction_type = 'INTEREST' AND le.entry_type = 'CREDIT' THEN 'INTEREST_EXPENSE'
-           WHEN t.transaction_type = 'MATURITY_PRINCIPAL' AND le.entry_type = 'CREDIT' THEN 'TIME_DEPOSIT'
-           WHEN le.entry_type = 'DEBIT' AND is_subscription(
-               t.transaction_type, t.idempotency_key, t.from_account_id, t.amount) THEN 'TIME_DEPOSIT'
-           WHEN t.transaction_type = 'WITHDRAWAL' AND le.entry_type = 'DEBIT' THEN 'CASH'
-       END AS account_code,
-       CASE le.entry_type WHEN 'DEBIT' THEN 'CREDIT' ELSE 'DEBIT' END AS entry_type,
-       le.amount,
-       le.occurred_at
-FROM ledger_entries le
-JOIN transactions t ON t.transaction_id = le.transaction_id
-WHERE t.transaction_type <> 'TRANSFER';
+-- 고객 원장 한 줄의 상대 계정. 마감의 판정과 복구 SQL이 함께 쓴다. 거래 종류와 차·대변이 맞지 않거나 이체이면 NULL이다.
+CREATE FUNCTION expected_gl_account(
+    type VARCHAR, key VARCHAR, from_account BIGINT, tx_amount NUMERIC, ledger_entry_type VARCHAR)
+    RETURNS VARCHAR LANGUAGE sql STABLE AS $$
+SELECT CASE
+    WHEN ledger_entry_type = 'CREDIT' THEN
+        CASE type WHEN 'DEPOSIT' THEN 'CASH' WHEN 'INTEREST' THEN 'INTEREST_EXPENSE'
+                  WHEN 'MATURITY_PRINCIPAL' THEN 'TIME_DEPOSIT' END
+    WHEN is_subscription(type, key, from_account, tx_amount) THEN 'TIME_DEPOSIT'
+    WHEN type = 'WITHDRAWAL' THEN 'CASH'
+END
+$$;
 
 -- 모든 계정의 기록을 한 모양으로 본다. 이체 미결제는 줄이 따로 없고 고객 원장의 상대로 계산한다. 보낸 쪽의 차변이 생길 때 늘고
 -- 받는 쪽의 대변이 생길 때 준다. inserted_by는 그 행을 넣은 트랜잭션의 번호다.
@@ -133,12 +126,13 @@ UNION ALL
 SELECT 'BANK', gl_entry_id, transaction_id, account_code, entry_type, amount, occurred_at, xmin
 FROM gl_entries;
 
--- 행의 트랜잭션 번호는 32비트라 한 바퀴 돌면 다시 쓰인다. 스냅샷과 비교하려면 지금 번호에서 거꾸로 센 64비트 번호가 필요하다.
+-- 그 스냅샷이 이 행을 봤는가. 행의 트랜잭션 번호는 32비트라 한 바퀴 돌면 다시 쓰이므로, 지금 번호에서 거꾸로 센 64비트 번호로
+-- 바꿔 비교한다. 행마다 부르므로 플래너가 펼칠 수 있게 식 하나로 쓴다.
 CREATE FUNCTION entry_visible_in(inserted_by XID, seen PG_SNAPSHOT)
     RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
-SELECT pg_visible_in_snapshot(
-    (latest.id - ((latest.id - inserted_by::text::bigint) & 4294967295))::text::xid8, seen)
-FROM (SELECT pg_snapshot_xmax(pg_current_snapshot())::text::bigint AS id) latest
+SELECT pg_visible_in_snapshot((pg_snapshot_xmax(pg_current_snapshot())::text::bigint
+    - ((pg_snapshot_xmax(pg_current_snapshot())::text::bigint - inserted_by::text::bigint)
+        & 4294967295))::text::xid8, seen)
 $$;
 
 -- 기초잔액. 계정마다 따로 구하고, 차변과 대변이 다르면 그 차이를 현금에 섞지 않고 SUSPENSE에 드러낸다.
