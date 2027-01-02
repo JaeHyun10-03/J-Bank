@@ -3,6 +3,7 @@ package com.jbank.support.reconciliation.domain;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -53,6 +54,9 @@ public class ReconciliationRun {
   @Column(name = "stale_credit_count", nullable = false)
   private long staleCreditCount;
 
+  /** 이 검사가 없던 때의 결과에는 없다. */
+  @Embedded private GeneralLedgerCheck generalLedger;
+
   @ElementCollection
   @CollectionTable(name = "reconciliation_mismatches", joinColumns = @JoinColumn(name = "run_id"))
   @OrderBy("accountId")
@@ -69,7 +73,8 @@ public class ReconciliationRun {
       BigDecimal transferDebitTotal,
       BigDecimal transferCreditTotal,
       BigDecimal unappliedCreditTotal,
-      long staleCreditCount) {
+      long staleCreditCount,
+      GeneralLedgerCheck generalLedger) {
     this.finishedAt = OffsetDateTime.now();
     this.checkedAccounts = checkedAccounts;
     this.mismatchedAccounts = mismatches.size();
@@ -80,6 +85,7 @@ public class ReconciliationRun {
     this.transferBalanced =
         transferDebitTotal.compareTo(transferCreditTotal.add(unappliedCreditTotal)) == 0;
     this.staleCreditCount = staleCreditCount;
+    this.generalLedger = generalLedger;
     this.mismatches =
         new ArrayList<>(
             mismatches.stream()
@@ -90,7 +96,10 @@ public class ReconciliationRun {
 
   /** 운영자가 확인해야 하는 결과인가. */
   public boolean hasProblem() {
-    return mismatchedAccounts > 0 || !transferBalanced || staleCreditCount > 0;
+    return mismatchedAccounts > 0
+        || !transferBalanced
+        || staleCreditCount > 0
+        || (generalLedger != null && generalLedger.hasProblem());
   }
 
   public Long getRunId() {
@@ -127,6 +136,11 @@ public class ReconciliationRun {
 
   public long getStaleCreditCount() {
     return staleCreditCount;
+  }
+
+  /** 검사하지 않았으면 null이다. */
+  public GeneralLedgerCheck getGeneralLedger() {
+    return generalLedger;
   }
 
   public List<AccountMismatch> getMismatches() {

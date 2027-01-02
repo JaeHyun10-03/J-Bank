@@ -37,6 +37,7 @@ public class LedgerReconciliationJobConfig {
       AccountRepository accountRepository,
       LedgerEntryRepository ledgerEntryRepository,
       PendingCreditRepository pendingCreditRepository,
+      GeneralLedgerCheckRepository generalLedgerCheckRepository,
       ReconciliationRunRepository reconciliationRunRepository) {
     // 여러 집계 쿼리가 같은 시점을 보게 한다 — 사이에 입금 반영이 끼면 차변/대변·잔액 비교가 오탐한다.
     DefaultTransactionAttribute snapshot = new DefaultTransactionAttribute();
@@ -47,6 +48,7 @@ public class LedgerReconciliationJobConfig {
                 accountRepository,
                 ledgerEntryRepository,
                 pendingCreditRepository,
+                generalLedgerCheckRepository,
                 reconciliationRunRepository),
             transactionManager)
         .transactionAttribute(snapshot)

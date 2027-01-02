@@ -17,13 +17,13 @@ import org.springframework.stereotype.Repository;
  * 오지 않으므로 거래가 많아도 메모리가 늘지 않는다.
  */
 @Repository
-class DailyClosingRepository {
+public class DailyClosingRepository {
 
   /** 저장하는 어긋난 거래의 최대 수. 전체 건수는 따로 남는다. */
   static final int MAX_MISMATCHES = 100;
 
   /** 늦게 들어온 기록을 찾는 범위. 마감하려는 구간의 시작에서 이만큼 전까지 본다. */
-  static final int LATE_LOOKBACK_DAYS = 7;
+  public static final int LATE_LOOKBACK_DAYS = 7;
 
   /** 마지막으로 마감한 구간. 기초잔액일 수도 있다. */
   record LastClosing(
