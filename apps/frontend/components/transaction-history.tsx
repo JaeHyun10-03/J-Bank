@@ -27,6 +27,7 @@ const TYPE_LABEL: Record<string, string> = {
   TRANSFER: "이체",
   INTEREST: "이자",
   MATURITY_PRINCIPAL: "만기 원금",
+  SUBSCRIPTION: "상품 가입",
 };
 
 const STATUS_LABEL: Record<string, string> = {
