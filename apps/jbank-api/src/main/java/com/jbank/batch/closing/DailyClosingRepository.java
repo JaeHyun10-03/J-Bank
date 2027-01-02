@@ -37,6 +37,8 @@ public class DailyClosingRepository {
 
   /** 마감을 한 번에 하나만 하게 한다. 잠금을 기다린 뒤에 스냅샷이 정해지므로 앞 마감의 결과를 본다. 조회는 막지 않는다. */
   void lock() {
+    // 하루에 한 번 도는 쿼리라 컴파일하는 시간이 아끼는 시간보다 길다. 이 트랜잭션에서만 끈다.
+    jdbcClient.sql("set local jit = off").update();
     jdbcClient.sql("lock table daily_closings in share row exclusive mode").update();
   }
 
@@ -196,25 +198,26 @@ public class DailyClosingRepository {
                 where c.source = 'CUSTOMER' and t.transaction_type = 'TRANSFER'
                 union all
                 -- 기준이 될 원장이 없는 거래는 위에서 보이지 않는다. 거래의 처리 시각으로 찾는다.
+                -- not exists로 쓰면 원장 전체를 읽어 해시로 묶는 계획이 나온다. 세는 것으로 적어 거래마다 인덱스로 찾게 한다.
                 select t.transaction_id,
                        case t.transaction_type when 'TRANSFER' then 'TRANSFER_WITHOUT_DEBIT'
                             else 'MISSING_CUSTOMER_ENTRY' end
                 from transactions t
                 where t.status = 'COMPLETED' and t.processed_at >= :lookback and t.processed_at < :end
                   and (t.processed_at >= :start or not entry_visible_in(t.xmin, :snapshot::pg_snapshot))
-                  and not exists (select 1 from ledger_entries x
+                  and (select count(*) from ledger_entries x
                       where x.account_id = coalesce(t.from_account_id, t.to_account_id)
                         and x.transaction_id = t.transaction_id
-                        and (t.transaction_type <> 'TRANSFER' or x.entry_type = 'DEBIT'))
+                        and (t.transaction_type <> 'TRANSFER' or x.entry_type = 'DEBIT')) = 0
                 union all
                 -- 반영했다는 표시만 있는 입금. 반영 시각이 속한 날에서 찾는다.
                 select p.transaction_id, 'TRANSFER_WITHOUT_CREDIT'
                 from pending_credits p
                 where p.applied_at >= :lookback and p.applied_at < :end
                   and (p.applied_at >= :start or not entry_visible_in(p.xmin, :snapshot::pg_snapshot))
-                  and not exists (select 1 from ledger_entries x
+                  and (select count(*) from ledger_entries x
                       where x.account_id = p.account_id and x.transaction_id = p.transaction_id
-                        and x.entry_type = 'CREDIT')
+                        and x.entry_type = 'CREDIT') = 0
             ) found
             where reason is not null
             order by transaction_id, reason
