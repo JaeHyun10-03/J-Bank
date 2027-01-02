@@ -218,6 +218,25 @@ abstract class AbstractContractTest extends AbstractRoleIntegrationTest {
         contractId);
   }
 
+  /** 감사로그에 본인의 기록 한 건이 있고, 어느 칸에도 고객의 계좌번호가 없는지 본다. */
+  protected void assertAudited(String eventType, Long contractId) {
+    List<Map<String, Object>> rows =
+        jdbcTemplate.queryForList(
+            "select actor_type || ' ' || actor_id as actor, a::text as whole from audit_log a"
+                + " where event_type = ? and target_id = ?",
+            eventType,
+            contractId.toString());
+    assertThat(rows).hasSize(1);
+    assertThat(rows.getFirst().get("actor")).isEqualTo("CUSTOMER " + customer.getCustomerId());
+    List<String> accountNumbers =
+        jdbcTemplate.queryForList(
+            "select account_number from accounts where customer_id = ?",
+            String.class,
+            customer.getCustomerId());
+    assertThat(rows.getFirst().get("whole").toString())
+        .doesNotContain(accountNumbers.toArray(String[]::new));
+  }
+
   /** 잔액이 기대값이고 고객 원장의 합과도 같은지 본다. */
   protected void assertBalance(Account account, String expected) {
     assertThat(

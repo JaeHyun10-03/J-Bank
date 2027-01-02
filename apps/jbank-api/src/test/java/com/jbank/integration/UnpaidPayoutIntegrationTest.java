@@ -74,13 +74,7 @@ class UnpaidPayoutIntegrationTest extends AbstractContractTest {
     assertThat(statusOf(contractId)).isEqualTo("MATURED");
     assertBalance(receiver, "1000000.00");
     assertBalance(account, "0.00");
-    assertThat(
-            jdbcTemplate.queryForList(
-                "select actor_type || ' ' || actor_id from audit_log where event_type = 'UNPAID_AMOUNT_PAID'"
-                    + " and target_id = ?",
-                String.class,
-                contractId.toString()))
-        .containsExactly("CUSTOMER " + customer.getCustomerId());
+    assertAudited("UNPAID_AMOUNT_PAID", contractId);
   }
 
   @Test

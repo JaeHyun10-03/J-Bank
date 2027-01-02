@@ -68,13 +68,7 @@ class ContractTerminationIntegrationTest extends AbstractContractTest {
             "TERMINATED_PRINCIPAL CREDIT 1000000.00 -> TIME_DEPOSIT DEBIT 1000000.00",
             "INTEREST CREDIT 8353.00 -> INTEREST_EXPENSE DEBIT 9863.00",
             "INTEREST CREDIT 8353.00 -> WITHHOLDING_TAX CREDIT 1510.00");
-    assertThat(
-            jdbcTemplate.queryForList(
-                "select actor_type || ' ' || actor_id from audit_log where event_type = 'CONTRACT_TERMINATED'"
-                    + " and target_id = ?",
-                String.class,
-                contractId.toString()))
-        .containsExactly("CUSTOMER " + customer.getCustomerId());
+    assertAudited("CONTRACT_TERMINATED", contractId);
     // 만기가 지난 뒤의 배치도 다시 지급하지 않는다.
     assertThat(runMaturityBatch("2027-01-02")).isEqualTo(BatchStatus.COMPLETED);
     assertBalance(account, TOTAL);
