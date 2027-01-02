@@ -28,6 +28,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -103,17 +104,13 @@ public class ContractPayoutService {
       Long contractId, BigDecimal expectedTotal, String idempotencyKey, Long requestingCustomerId) {
     Supplier<Optional<ContractPayoutResponse>> firstResult =
         () ->
-            payoutRepository
-                .findByIdempotencyKey(idempotencyKey)
-                .map(
-                    payout -> {
-                      requireSameOwner(payout, requestingCustomerId);
-                      requireSameRequest(
-                          payout.getPayoutType() == PayoutType.EARLY_TERMINATION
-                              && payout.getContractId().equals(contractId)
-                              && payout.getTotal().compareTo(expectedTotal) == 0);
-                      return replay(payout);
-                    });
+            findFirstResult(
+                idempotencyKey,
+                requestingCustomerId,
+                response ->
+                    response.payoutType() == PayoutType.EARLY_TERMINATION
+                        && response.contractNumber().equals(String.valueOf(contractId))
+                        && response.totalAmount().compareTo(expectedTotal) == 0);
     Optional<ContractPayoutResponse> replayed = firstResult.get();
     if (replayed.isPresent()) {
       return replayed.get();
@@ -156,6 +153,87 @@ public class ContractPayoutService {
     }
   }
 
+  /**
+   * 받지 못한 만기 금액을 고객이 고른 본인 계좌에 넣는다. 예전에 이자만 받은 계약이면 원금을, 가입 계좌가 해지된 만기 계약이면 원금과 세후 이자를 준다. 같은 키와 같은
+   * 내용으로 다시 보내면 처음 결과를 돌려준다.
+   */
+  @Transactional
+  public ContractPayoutResponse receiveUnpaid(
+      Long contractId, String accountNumber, String idempotencyKey, Long requestingCustomerId) {
+    Supplier<Optional<ContractPayoutResponse>> firstResult =
+        () ->
+            findFirstResult(
+                idempotencyKey,
+                requestingCustomerId,
+                response ->
+                    response.payoutType() == PayoutType.UNPAID
+                        && response.contractNumber().equals(String.valueOf(contractId))
+                        && response.accountNumber().equals(accountNumber));
+    Optional<ContractPayoutResponse> replayed = firstResult.get();
+    if (replayed.isPresent()) {
+      return replayed.get();
+    }
+
+    ProductContract contract = findOwn(contractId, requestingCustomerId);
+    // 가입 계좌가 아니라 받을 계좌를 잠그므로 만기 배치와 잠그는 순서가 엇갈릴 수 있다. 배치가 지급할 계약이면 아무것도 잠그기 전에
+    // 거절한다. 계좌의 해지는 되돌릴 수 없어 잠그지 않고 읽어도 된다.
+    if (!isUnpaid(contractId, requestingCustomerId)) {
+      return firstResult
+          .get()
+          .orElseThrow(() -> new ProductException(ErrorCode.PRD_007_NO_UNPAID_AMOUNT));
+    }
+    requireSubscriptionPaid(contract);
+
+    Account receiver =
+        accountRepository
+            .findByAccountNumberForUpdate(accountNumber)
+            .filter(account -> account.getCustomerId().equals(requestingCustomerId))
+            .orElseThrow(() -> new AccountException(ErrorCode.COMMON_004_NOT_FOUND));
+    replayed = firstResult.get();
+    if (replayed.isPresent()) {
+      return replayed.get();
+    }
+    if (receiver.getStatus() != AccountStatus.ACTIVE) {
+      throw new AccountException(ErrorCode.ACC_009_ACCOUNT_STATUS_INVALID);
+    }
+
+    DepositInterest interest = null;
+    if (contract.getStatus() == ContractStatus.ACTIVE) {
+      if (contractRepository.finishIfActive(contractId, ContractStatus.MATURED) == 0) {
+        // 다른 계좌로 받겠다는 요청이 먼저 끝났다.
+        return firstResult
+            .get()
+            .orElseThrow(() -> new ProductException(ErrorCode.PRD_007_NO_UNPAID_AMOUNT));
+      }
+      interest = DepositInterest.atMaturity(contract, termsReader.termsOf(contract));
+    }
+
+    try {
+      ContractPayout payout =
+          contractPayer.pay(contract, PayoutType.UNPAID, receiver, interest, now(), idempotencyKey);
+      audit("UNPAID_AMOUNT_PAID", payout, requestingCustomerId);
+      return ContractPayoutResponse.of(payout, receiver.getAccountNumber());
+    } catch (DataIntegrityViolationException e) {
+      // 이미 끝난 계약은 바꿀 상태가 없어 잠기지 않는다. 다른 계좌로 받겠다는 요청과 겹치면 지급 기록의 유일 제약이 막는다.
+      return idempotencyRecovery.recoverInNewTransaction(
+          () ->
+              firstResult
+                  .get()
+                  .orElseThrow(
+                      () ->
+                          isUnpaid(contractId, requestingCustomerId)
+                              ? e
+                              : new ProductException(ErrorCode.PRD_007_NO_UNPAID_AMOUNT)));
+    }
+  }
+
+  private boolean isUnpaid(Long contractId, Long customerId) {
+    LocalDate tomorrow = BankDay.of(clock.instant()).plusDays(1);
+    return contractRepository
+        .findUnpaidIds(customerId, BankDay.startOf(tomorrow))
+        .contains(contractId);
+  }
+
   /** DB에서 읽은 시각과 같은 모양(UTC, 마이크로초)이다. 그래야 다시 보낸 요청의 답이 처음과 같다. */
   private OffsetDateTime now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
@@ -194,31 +272,36 @@ public class ContractPayoutService {
     return !today.isBefore(BankDay.of(contract.getMaturityAt().toInstant()));
   }
 
-  private void requireSameOwner(ContractPayout payout, Long requestingCustomerId) {
-    boolean own =
-        contractRepository
-            .findById(payout.getContractId())
-            .filter(contract -> contract.getCustomerId().equals(requestingCustomerId))
-            .isPresent();
-    if (!own) {
-      throw new ProductException(ErrorCode.COMMON_003_FORBIDDEN);
-    }
-  }
-
-  private static void requireSameRequest(boolean same) {
-    if (!same) {
-      throw new ProductException(
-          ErrorCode.COMMON_005_CONFLICT, "이미 처리한 요청과 내용이 다릅니다. 내 가입상품을 확인한 뒤 다시 시도해주세요");
-    }
-  }
-
-  private ContractPayoutResponse replay(ContractPayout payout) {
-    return ContractPayoutResponse.of(
-        payout,
-        accountRepository
-            .findById(payout.getAccountId())
-            .orElseThrow(() -> new AccountException(ErrorCode.COMMON_004_NOT_FOUND))
-            .getAccountNumber());
+  /** 같은 키로 이미 지급했으면 그 결과. 내용이 다르면 거절하고, 남의 키이면 지급이 있다는 것 말고는 알려 주지 않는다. */
+  private Optional<ContractPayoutResponse> findFirstResult(
+      String idempotencyKey,
+      Long requestingCustomerId,
+      Predicate<ContractPayoutResponse> sameRequest) {
+    return payoutRepository
+        .findByIdempotencyKey(idempotencyKey)
+        .map(
+            payout -> {
+              boolean own =
+                  contractRepository
+                      .findById(payout.getContractId())
+                      .filter(contract -> contract.getCustomerId().equals(requestingCustomerId))
+                      .isPresent();
+              if (!own) {
+                throw new ProductException(ErrorCode.COMMON_003_FORBIDDEN);
+              }
+              ContractPayoutResponse response =
+                  ContractPayoutResponse.of(
+                      payout,
+                      accountRepository
+                          .findById(payout.getAccountId())
+                          .orElseThrow(() -> new AccountException(ErrorCode.COMMON_004_NOT_FOUND))
+                          .getAccountNumber());
+              if (!sameRequest.test(response)) {
+                throw new ProductException(
+                    ErrorCode.COMMON_005_CONFLICT, "이미 처리한 요청과 내용이 다릅니다. 내 가입상품을 확인한 뒤 다시 시도해주세요");
+              }
+              return response;
+            });
   }
 
   private void audit(String eventType, ContractPayout payout, Long customerId) {

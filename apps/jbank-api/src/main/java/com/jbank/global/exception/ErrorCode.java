@@ -56,7 +56,8 @@ public enum ErrorCode {
   PRD_003_CONTRACT_ENDED(HttpStatus.CONFLICT, "이미 끝난 계약입니다"),
   PRD_004_CONTRACT_MATURED(HttpStatus.CONFLICT, "만기일이 된 계약은 중도해지할 수 없습니다. 만기 금액으로 지급됩니다"),
   PRD_005_PAYOUT_ON_HOLD(HttpStatus.CONFLICT, "가입금 확인이 필요해 지급할 수 없습니다. 고객센터에 문의해주세요"),
-  PRD_006_PAYOUT_AMOUNT_CHANGED(HttpStatus.CONFLICT, "받을 금액이 바뀌었습니다. 새 금액을 확인해주세요");
+  PRD_006_PAYOUT_AMOUNT_CHANGED(HttpStatus.CONFLICT, "받을 금액이 바뀌었습니다. 새 금액을 확인해주세요"),
+  PRD_007_NO_UNPAID_AMOUNT(HttpStatus.CONFLICT, "받지 못한 돈이 없는 계약입니다");
 
   private final HttpStatus httpStatus;
   private final String message;

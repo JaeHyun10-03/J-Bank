@@ -5,6 +5,7 @@ import com.jbank.global.response.ApiResponse;
 import com.jbank.product.dto.ContractPayoutResponse;
 import com.jbank.product.dto.ContractTerminationRequest;
 import com.jbank.product.dto.TerminationQuoteResponse;
+import com.jbank.product.dto.UnpaidPayoutRequest;
 import com.jbank.product.service.ContractPayoutService;
 import com.jbank.transfer.controller.IdempotencyKeyFormat;
 import io.swagger.v3.oas.annotations.Operation;
@@ -70,5 +71,31 @@ public class ContractPayoutController {
         ApiResponse.success(
             payoutService.terminate(
                 contractNumber, request.expectedTotalAmount(), idempotencyKey, customerId)));
+  }
+
+  @Operation(
+      summary = "받지 못한 만기 금액 받기",
+      description =
+          """
+          가입 계좌가 해지됐거나 예전 만기 처리에서 빠져 받지 못한 돈을 본인의 다른 계좌로 받습니다.
+          - 받지 못한 돈이 없는 계약 PRD_007, 가입금 확인이 필요한 계약 PRD_005
+          - 받을 계좌가 정상이 아니면 ACC_009, 없는 계좌와 남의 계좌는 404입니다.
+          - 이자를 예전에 지급한 계약이면 원금만 주고, 이자에 관한 값은 null입니다.
+
+          같은 Idempotency-Key와 같은 내용으로 다시 보내면 처음 결과를 돌려줍니다. 내용이 다르면 409입니다.
+          """)
+  @PostMapping("/unpaid-payout")
+  public ResponseEntity<ApiResponse<ContractPayoutResponse>> receiveUnpaid(
+      @PathVariable Long contractNumber,
+      @Parameter(description = "클라이언트가 생성한 UUID")
+          @RequestHeader("Idempotency-Key")
+          @Pattern(regexp = IdempotencyKeyFormat.PATTERN, message = IdempotencyKeyFormat.MESSAGE)
+          String idempotencyKey,
+      @Valid @RequestBody UnpaidPayoutRequest request,
+      @CurrentCustomerId Long customerId) {
+    return ResponseEntity.ok(
+        ApiResponse.success(
+            payoutService.receiveUnpaid(
+                contractNumber, request.accountNumber(), idempotencyKey, customerId)));
   }
 }

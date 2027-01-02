@@ -66,7 +66,7 @@ public class OpenApiConfig {
                     `POST /api/v1/admin/auth/login`으로 로그인하고, `X-CSRF-TOKEN`에는
                     그 응답의 `csrfToken`(`OPERATOR-XSRF-TOKEN` 쿠키와 같은 값)을 넣습니다.
 
-                    **4. 이체·입금·출금·예약이체 등록·상품 가입·중도해지는 `Idempotency-Key` 헤더가 필수입니다.**
+                    **4. 이체·입금·출금·예약이체 등록·상품 가입·중도해지·미지급금 받기는 `Idempotency-Key` 헤더가 필수입니다.**
                     클라이언트가 만든 UUID를 넣습니다. UUID 형식이 아니면 400입니다. 같은 키로 다시 보내면 처음 처리 결과를 돌려주고 두 번 처리하지 않습니다.
 
                     **5. 금액은 문자열입니다.**

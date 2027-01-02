@@ -50,4 +50,27 @@ public interface ProductContractRepository extends JpaRepository<ProductContract
               + "t.transaction_type, t.idempotency_key, t.from_account_id, t.amount)",
       nativeQuery = true)
   Set<Long> findPaidIn(@Param("contractIds") Collection<Long> contractIds);
+
+  /**
+   * 고객이 아직 받지 못한 계약. 예전 만기 배치가 이자만 주고 끝낸 계약과, 만기일이 됐지만 가입 계좌가 해지돼 배치가 지급하지 못하는 계약이다. 지급 보류 계약도 들어
+   * 있으므로 {@link #findPaidIn}으로 따로 거른다.
+   *
+   * @param exclusiveUpperBound 오늘의 다음 날 첫 순간. 만기 배치와 같은 기준이다.
+   */
+  @Query(
+      value =
+          "select c.contract_id from product_contracts c where c.customer_id = :customerId and ("
+              + "(c.status = 'MATURED' "
+              + "and not exists (select 1 from contract_payouts p where p.contract_id = c.contract_id) "
+              // 고객이 이 키를 먼저 쓴 적이 있을 수 있어 거래의 종류까지 본다.
+              + "and not exists (select 1 from transactions t "
+              + "where t.idempotency_key = 'PRINCIPAL-' || c.contract_id "
+              + "and t.transaction_type = 'MATURITY_PRINCIPAL')) "
+              + "or (c.status = 'ACTIVE' and c.maturity_at < :exclusiveUpperBound "
+              + "and exists (select 1 from accounts a "
+              + "where a.account_id = c.account_id and a.status = 'CLOSED')))",
+      nativeQuery = true)
+  Set<Long> findUnpaidIds(
+      @Param("customerId") Long customerId,
+      @Param("exclusiveUpperBound") OffsetDateTime exclusiveUpperBound);
 }
