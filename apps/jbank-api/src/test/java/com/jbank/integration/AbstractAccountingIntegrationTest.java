@@ -6,6 +6,8 @@ import com.jbank.account.domain.Account;
 import com.jbank.account.domain.AccountStatus;
 import com.jbank.account.domain.AccountType;
 import com.jbank.account.repository.AccountRepository;
+import com.jbank.batch.closing.DailyClosingService;
+import com.jbank.batch.closing.DailyClosingTasklet;
 import com.jbank.customer.domain.Customer;
 import com.jbank.customer.domain.CustomerStatus;
 import com.jbank.customer.domain.IdentityVerificationMethod;
@@ -23,9 +25,13 @@ import com.jbank.transfer.service.DepositService;
 import com.jbank.transfer.service.TransferService;
 import com.jbank.transfer.service.WithdrawalService;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.batch.core.BatchStatus;
@@ -87,6 +93,7 @@ abstract class AbstractAccountingIntegrationTest {
   @Autowired protected ProductService productService;
   @Autowired protected CreditApplier creditApplier;
   @Autowired protected JobLauncher jobLauncher;
+  @Autowired protected DailyClosingService closingService;
   @MockitoSpyBean protected GlEntryRepository glEntryRepository;
 
   @Autowired
@@ -166,6 +173,96 @@ abstract class AbstractAccountingIntegrationTest {
                 OffsetDateTime.now().plusYears(1),
                 ContractStatus.ACTIVE))
         .getContractId();
+  }
+
+  /** 거래와 마감을 모두 지우고, 잔액이 0원인 기초잔액을 정한 시각에 만든다. 마이그레이션이 만든 기초잔액은 지금 시각이라 지난 날을 마감할 수 없다. */
+  protected void resetBooks(String openingAt) {
+    jdbc.execute("truncate transactions, product_contracts, daily_closings cascade");
+    jdbc.update(
+        """
+        with opening as (
+            insert into daily_closings (closing_type, closing_date, status, period_end, snapshot, finished_at)
+            values ('OPENING', (?::timestamptz at time zone 'Asia/Seoul')::date, 'CLOSED', ?::timestamptz,
+                pg_current_snapshot(), ?::timestamptz)
+            returning closing_id)
+        insert into daily_closing_balances
+        select closing_id, account, 0, 0, 0, 0 from opening, unnest(array['CASH', 'DEMAND_DEPOSIT',
+            'TRANSFER_CLEARING', 'TIME_DEPOSIT', 'INTEREST_EXPENSE', 'UNPAID_PRINCIPAL', 'RETAINED_EARNINGS',
+            'SUSPENSE']) account
+        """,
+        openingAt,
+        openingAt,
+        openingAt);
+  }
+
+  /** 거래를 만들고 그 거래가 남긴 기록의 시각을 정한 시각으로 옮긴다. */
+  protected void at(String time, Runnable action) {
+    Long transactionId = maxId("transactions", "transaction_id");
+    Long ledgerId = maxId("ledger_entries", "entry_id");
+    Long glId = maxId("gl_entries", "gl_entry_id");
+    List<Long> unapplied =
+        jdbc.queryForList(
+            "select pending_credit_id from pending_credits where applied_at is null", Long.class);
+    action.run();
+    jdbc.update(
+        "update transactions set processed_at = ?::timestamptz where transaction_id > ?",
+        time,
+        transactionId);
+    jdbc.update(
+        "update ledger_entries set occurred_at = ?::timestamptz where entry_id > ?",
+        time,
+        ledgerId);
+    jdbc.update(
+        "update gl_entries set occurred_at = ?::timestamptz where gl_entry_id > ?", time, glId);
+    unapplied.forEach(
+        id ->
+            jdbc.update(
+                "update pending_credits set applied_at = ?::timestamptz"
+                    + " where pending_credit_id = ? and applied_at is not null",
+                time,
+                id));
+  }
+
+  private Long maxId(String table, String column) {
+    return jdbc.queryForObject(
+        "select coalesce(max(%s), 0) from %s".formatted(column, table), Long.class);
+  }
+
+  /** 기준일까지 마감한다. 막히면 배치처럼 예외가 난다. */
+  protected void closeUntil(String date) {
+    new DailyClosingTasklet(closingService, LocalDate.parse(date), Clock.systemUTC())
+        .execute(null, null);
+  }
+
+  /** 계정별 "차변/대변/잔액". 움직임도 잔액도 없는 계정은 뺀다. */
+  protected Map<String, String> closingOf(String date) {
+    Map<String, String> balances = new TreeMap<>();
+    jdbc.query(
+        """
+        select account_code, debit_total, credit_total, closing_balance
+        from daily_closing_balances join daily_closings using (closing_id)
+        where closing_type = 'DAILY' and closing_date = ?::date
+          and (debit_total <> 0 or credit_total <> 0 or closing_balance <> 0)
+        """,
+        row -> {
+          balances.put(
+              row.getString(1),
+              "%s/%s/%s"
+                  .formatted(
+                      row.getBigDecimal(2).toBigInteger(),
+                      row.getBigDecimal(3).toBigInteger(),
+                      row.getBigDecimal(4).toBigInteger()));
+        },
+        date);
+    return balances;
+  }
+
+  /** "날짜 상태 이유 어긋난건수 늦은건수". 기초잔액은 뺀다. */
+  protected List<String> closings() {
+    return jdbc.queryForList(
+        "select concat_ws(' ', closing_date, status, blocked_reason, mismatch_count, late_entry_count)"
+            + " from daily_closings where closing_type = 'DAILY' order by closing_date",
+        String.class);
   }
 
   protected static String key() {
