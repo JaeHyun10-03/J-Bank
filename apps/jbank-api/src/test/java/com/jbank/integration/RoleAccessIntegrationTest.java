@@ -413,6 +413,7 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
     requests.put("거래내역", () -> get(accountUrl + "/transactions"));
     requests.put("계좌 목록", () -> get(customerUrl + "/accounts"));
     requests.put("계약 목록", () -> get(customerUrl + "/contracts"));
+    requests.put("받지 못한 돈", () -> get(customerUrl + "/contracts/unpaid"));
     Account closing = saveAccount(customer.getCustomerId(), "0.00");
     requests.put("해지", () -> delete("/api/v1/accounts/" + closing.getAccountId()));
     requests.put("입금", this::deposit);
