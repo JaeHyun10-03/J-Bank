@@ -42,6 +42,9 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
           "suspicious_transactions", 5_000L,
           "ctr_report_queue", 10_000L);
 
+  /** 한 표를 되풀이해 찾는 횟수의 상한. 하루치 원장의 줄 수다. 찾은 줄만 세면, 원장 줄마다 찾았지만 맞는 줄이 적은 계획을 놓친다. */
+  private static final long MAX_LOOPS = 10_000;
+
   private static final Map<String, Long> LEDGER_LIMITS =
       Map.of(
           "transactions", 10_000L,
@@ -214,9 +217,11 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
           }
           // 증거 로그에 남긴다.
           System.out.printf(
-              "PLAN | %s | %s | %s | %d |%n",
-              request.getKey(), scan.table(), scan.method(), scan.rows());
-          if (scan.rows() > limit || scan.method().startsWith("Seq Scan")) {
+              "PLAN | %s | %s | %s | %d | %d |%n",
+              request.getKey(), scan.table(), scan.method(), scan.rows(), scan.loops());
+          if (scan.rows() > limit
+              || scan.loops() > MAX_LOOPS
+              || scan.method().startsWith("Seq Scan")) {
             exceeded.add(request.getKey() + ": " + scan);
           }
         }
@@ -275,8 +280,9 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
 
   /**
    * @param rows 읽은 줄 수. 조건에 맞지 않아 버린 줄도 센다.
+   * @param loops 이 표를 찾은 횟수. 찾은 줄이 없어도 횟수만큼 비용이 든다.
    */
-  private record Scan(String table, String method, long rows) {}
+  private record Scan(String table, String method, long rows, long loops) {}
 
   private static List<Scan> scans(JsonNode node) {
     List<Scan> scans = new ArrayList<>();
@@ -291,11 +297,13 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
           index += " " + child.path("Index Name").asText();
         }
       }
+      long loops = node.path("Actual Loops").asLong();
       scans.add(
           new Scan(
               node.path("Relation Name").asText(),
               node.path("Node Type").asText() + index,
-              perLoop * node.path("Actual Loops").asLong()));
+              perLoop * loops,
+              loops));
     }
     node.path("Plans").forEach(child -> scans.addAll(scans(child)));
     return scans;
