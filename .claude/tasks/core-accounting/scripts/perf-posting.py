@@ -4,8 +4,9 @@
   python3 perf-posting.py prepare <직전 jar>        원장 80만 줄과 고객 20명을 만들고 DB를 둘로 복사한다
   python3 perf-posting.py one <직전 jar> <직후 jar>  한 명이 거래마다 1,000번씩 3회
   python3 perf-posting.py many <직전 jar> <직후 jar> 20명이 60초씩 3회. 같은 빌드끼리의 차이를 먼저 잰다
+  python3 perf-posting.py turns <직전 jar> <직후 jar> many와 같되 서버를 하나씩 번갈아 띄운다
 
-동시 부하는 두 서버를 함께 띄우고 20명이 10초마다 서버를 바꿔 보낸다. 한 서버씩 몇 분 간격으로 재면 같은 빌드도 그사이
+many는 두 서버를 함께 띄우고 20명이 10초마다 서버를 바꿔 보낸다. 한 서버씩 몇 분 간격으로 재면 같은 빌드도 그사이
 기계 속도가 변해 23%까지 달랐다(logs/perf.md). 바꾼 직후 1초는 앞 서버의 뒤처리가 겹쳐 세지 않는다.
 compose의 postgres·redis가 떠 있어야 한다.
 """
@@ -190,17 +191,30 @@ def load(sides, titles):
         results = [row for _ in workers for row in queue.get()]
         for worker in workers:
             worker.join()
-    failures, summaries = 0, []
-    for side, title in enumerate(titles):
-        mine = [row for row in results if row[0] == side]
-        wrong = sum(status not in (200, 201) for _, _, status, _ in mine)
-        times = {kind: [e for _, k, _, e in mine if k == kind] for kind in KINDS}
-        summary = {"처리량": len(mine) / 60, **{kind: p(t, 95) for kind, t in times.items()}}
-        print(f"{title}: 보냄 {len(mine)}, 성공 {len(mine) - wrong}, 실패 {wrong}, 초당 {summary['처리량']:.0f}건, "
-              + ", ".join(f"{k} p50 {p(t, 50):.1f} p95 {p(t, 95):.1f} p99 {p(t, 99):.1f}ms" for k, t in times.items()), flush=True)
-        failures += wrong
-        summaries.append(summary)
-    return summaries, failures
+    done = [summarize([row for row in results if row[0] == side], title) for side, title in enumerate(titles)]
+    return [summary for summary, _ in done], sum(failures for _, failures in done)
+
+
+def summarize(mine, title):
+    wrong = sum(status not in (200, 201) for _, _, status, _ in mine)
+    times = {kind: [e for _, k, _, e in mine if k == kind] for kind in KINDS}
+    summary = {"처리량": len(mine) / 60, **{kind: p(t, 95) for kind, t in times.items()}}
+    print(f"{title}: 보냄 {len(mine)}, 성공 {len(mine) - wrong}, 실패 {wrong}, 초당 {summary['처리량']:.0f}건, "
+          + ", ".join(f"{k} p50 {p(t, 50):.1f} p95 {p(t, 95):.1f} p99 {p(t, 99):.1f}ms" for k, t in times.items()), flush=True)
+    return summary, wrong
+
+
+def medians(*sides):
+    """3회의 중앙값과 그 차이(%)."""
+    before, after = ({key: statistics.median(row[key] for row in side) for key in side[0]} for side in sides)
+    return before, after, {key: (after[key] / before[key] - 1) * 100 for key in before}
+
+
+def judge(before, after, diff, noise, failed):
+    for key in diff:
+        print(f"{key}: {before[key]:.1f} → {after[key]:.1f} ({diff[key]:+.1f}%, 기준 {'-10% 이상' if key == '처리량' else '+10% 이하'})")
+    slow = diff["처리량"] < -10 or any(diff[kind] > 10 for kind in KINDS)
+    return slow or failed > 0 or max(map(abs, noise.values())) > 10, failed
 
 
 def compare(sides, names):
@@ -212,8 +226,48 @@ def compare(sides, names):
         for i, summary in zip(order, summaries):
             rows[i].append(summary)
         failed += failures
-    before, after = ({key: statistics.median(row[key] for row in side) for key in side[0]} for side in rows)
-    return before, after, {key: (after[key] / before[key] - 1) * 100 for key in before}, failed
+    return *medians(*rows), failed
+
+
+def person_alone(number, people, start, queue):
+    client, result, turn = Client(f"perf{number + 1}"), [], number
+    while (now := time.time()) < start + 60:
+        kind, other = KINDS[turn % 3], (number + 1 + turn % (PEOPLE - 1)) % PEOPLE
+        status, _, elapsed = client.send(kind, people[number], people[other])
+        if now >= start:
+            result.append((0, kind, status, elapsed))
+        turn += 1
+    queue.put(result)
+
+
+def turns(jars):
+    """서버를 하나씩 띄운다. 회차 사이에 기계 속도가 변하면 그대로 결과에 섞인다."""
+    failed = 0
+
+    def alone(name, title):
+        nonlocal failed
+        settle(DATABASES[name])
+        people = accounts(DATABASES[name])
+        with Server(jars[name], DATABASES[name]):
+            start, queue = time.time() + 12, multiprocessing.Queue()
+            workers = [multiprocessing.Process(target=person_alone, args=(n, people, start, queue)) for n in range(PEOPLE)]
+            for worker in workers:
+                worker.start()
+            results = [row for _ in workers for row in queue.get()]
+            for worker in workers:
+                worker.join()
+        summary, failures = summarize(results, title)
+        failed += failures
+        return summary
+
+    same = [alone("직전", f"같은 빌드 {'가나'[turn % 2]}") for turn in range(6)]
+    *_, noise = medians(same[::2], same[1::2])
+    print("같은 빌드끼리의 차이(%):", {k: round(v, 1) for k, v in noise.items()}, flush=True)
+    rows = {name: [] for name in jars}
+    for turn in range(3):
+        for name in list(jars) if turn % 2 == 0 else list(jars)[::-1]:
+            rows[name].append(alone(name, f"{turn + 1}회 {name}"))
+    return judge(*medians(*rows.values()), noise, failed)
 
 
 def many(jars):
@@ -223,11 +277,7 @@ def many(jars):
     *_, noise, failed = compare([(jars["직전"], DATABASES["직전"]), (jars["직전"], same)], ["같은 빌드 가", "같은 빌드 나"])
     print("같은 빌드끼리의 차이(%):", {k: round(v, 1) for k, v in noise.items()}, flush=True)
     before, after, diff, failures = compare([(jars[name], DATABASES[name]) for name in jars], list(jars))
-    for key in diff:
-        print(f"{key}: {before[key]:.1f} → {after[key]:.1f} ({diff[key]:+.1f}%, 기준 {'-10% 이상' if key == '처리량' else '+10% 이하'})")
-    failed += failures
-    slow = diff["처리량"] < -10 or any(diff[kind] > 10 for kind in KINDS)
-    return slow or failed > 0 or max(map(abs, noise.values())) > 10, failed
+    return judge(before, after, diff, noise, failed + failures)
 
 
 def check(database, accounting):
@@ -246,7 +296,7 @@ if __name__ == "__main__":
         prepare(sys.argv[2])
         sys.exit()
     builds = {"직전": sys.argv[2], "직후": sys.argv[3]}
-    bad, failures = (one if sys.argv[1] == "one" else many)(builds)
+    bad, failures = {"one": one, "many": many, "turns": turns}[sys.argv[1]](builds)
     print("실패", failures)
     bad |= check(DATABASES["직전"], False)
     bad |= check(DATABASES["직후"], True)
