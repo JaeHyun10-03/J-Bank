@@ -283,7 +283,6 @@ class LedgerReconciliationJobIntegrationTest {
         .isZero();
   }
 
-  // 입금은 대변만, 출금은 차변만 쓴다(현금의 상대 계정이 아직 없다). 이것을 불일치로 보면 진짜 불일치가 묻힌다.
   @Test
   void 입금_출금_이자가_섞인_정상_장부에서는_불일치가_없다() throws Exception {
     Long customerId = saveCustomer();
@@ -315,10 +314,11 @@ class LedgerReconciliationJobIntegrationTest {
 
     assertThat(appender.list)
         .filteredOn(event -> event.getLevel() == Level.WARN)
-        .singleElement()
         .extracting(ILoggingEvent::getFormattedMessage)
-        .asString()
-        .contains("이체 차변/대변 합 불일치", "차변합=100.00", "대변합=0");
+        .containsExactly(
+            "이체 차변/대변 합 불일치: 차변합=100.00, 대변합=0, 미반영입금=0",
+            // 입금 대기가 없어 이체 미결제로도 잡히지 않는다.
+            "전체 차변/대변 합 불일치: 차변합=1100.00, 대변합=1000.00");
   }
 
   /** 거래와 그 원장을 함께 남긴다. 보낸 계좌가 있으면 차변, 받은 계좌가 있으면 대변이다. */
@@ -330,6 +330,22 @@ class LedgerReconciliationJobIntegrationTest {
     }
     if (to != null) {
       saveLedgerEntry(to, transaction, EntryType.CREDIT, value);
+    }
+    if (type == TransactionType.TRANSFER) {
+      jdbcTemplate.update(
+          "insert into pending_credits (transaction_id, account_id, amount, applied_at) values (?, ?, ?, now())",
+          transaction.getTransactionId(),
+          to.getAccountId(),
+          value);
+    } else {
+      // 은행 쪽 기록은 고객 원장과 반대편이다.
+      jdbcTemplate.update(
+          "insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)"
+              + " values (?, ?, ?, ?, now())",
+          transaction.getTransactionId(),
+          type == TransactionType.INTEREST ? "INTEREST_EXPENSE" : "CASH",
+          from == null ? "DEBIT" : "CREDIT",
+          value);
     }
   }
 
