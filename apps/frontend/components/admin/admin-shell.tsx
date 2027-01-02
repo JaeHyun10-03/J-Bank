@@ -19,6 +19,7 @@ const MENU: { href: string; name: string; hiddenFor?: Role[] }[] = [
   { href: "/admin/suspicious", name: "이상거래" },
   { href: "/admin/releases", name: "해제 승인" },
   { href: "/admin/ctr-reports", name: "고액현금거래" },
+  { href: "/admin/accounting", name: "일마감" },
   { href: "/admin/batch", name: "배치 현황" },
   { href: "/admin/audit-logs", name: "감사로그" },
   { href: "/admin/server-logs", name: "서버 로그", hiddenFor: ["DEMO"] },

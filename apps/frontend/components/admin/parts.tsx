@@ -82,6 +82,8 @@ const TONE: Record<string, string> = {
   FAILED: "bg-red-50 text-danger",
   ABANDONED: "bg-red-50 text-danger",
   PROBLEM: "bg-red-50 text-danger",
+  BLOCKED: "bg-red-50 text-danger",
+  LATE: "bg-amber-50 text-amber-900",
   ERROR: "bg-red-50 text-danger",
   WARN: "bg-amber-50 text-amber-900",
   STALLED: "bg-amber-50 text-amber-900",

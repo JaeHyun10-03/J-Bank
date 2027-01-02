@@ -72,6 +72,7 @@ export const TRANSACTION_STATUS: Record<string, string> = {
 
 export const BATCH_JOB: Record<string, string> = {
   INTEREST_MATURITY: "만기·이자 지급",
+  DAILY_CLOSING: "일마감",
   LEDGER_RECONCILIATION: "원장 대사",
   CTR_DETECTION: "고액현금거래 탐지",
   FDS_DETECTION: "이상거래 탐지",
@@ -84,6 +85,42 @@ export const BATCH_STATUS: Record<string, string> = {
   NOT_CHECKED: "건너뜀",
   FAILED: "실패",
   ABANDONED: "중단됨",
+};
+
+export const GL_ACCOUNT: Record<string, string> = {
+  CASH: "현금",
+  DEMAND_DEPOSIT: "보통예금",
+  TRANSFER_CLEARING: "이체 미결제",
+  TIME_DEPOSIT: "정기예금",
+  INTEREST_EXPENSE: "이자비용",
+  UNPAID_PRINCIPAL: "미지급 원금",
+  RETAINED_EARNINGS: "이월 손익",
+  SUSPENSE: "원인 미상 차액",
+};
+
+export const ENTRY_TYPE: Record<string, string> = { DEBIT: "차변", CREDIT: "대변" };
+
+export const CLOSING_STATUS: Record<string, string> = { CLOSED: "마감", BLOCKED: "막힘" };
+
+export const CLOSING_BLOCK_REASON: Record<string, string> = {
+  MISMATCHED_ENTRIES: "고객 원장과 은행 쪽 기록이 맞지 않는 거래가 있어 마감하지 못했어요.",
+  UNBALANCED: "거래마다의 확인은 통과했지만 모든 계정의 차변과 대변의 합이 달라 마감하지 못했어요.",
+  CLOSED_PERIOD_CHANGED:
+    "이미 마감한 날의 기록이 바뀌었거나 백업에서 되살린 장부라 마감하지 못했어요.",
+};
+
+export const CLOSING_MISMATCH: Record<string, string> = {
+  MISSING_BANK_ENTRY: "은행 쪽 기록이 없음",
+  MISSING_CUSTOMER_ENTRY: "고객 원장이 없음",
+  DIFFERENT_BANK_ENTRY: "은행 쪽 기록이 고객 원장과 다름",
+  DUPLICATE_CUSTOMER_ENTRY: "고객 원장이 둘 이상",
+  TRANSFER_HAS_BANK_ENTRY: "이체에 은행 쪽 기록이 있음",
+  TRANSFER_WITHOUT_DEBIT: "보낸 계좌의 원장이 없음",
+  TRANSFER_WITHOUT_PENDING_CREDIT: "입금 대기가 없음",
+  TRANSFER_DIFFERENT_AMOUNT: "보낸 금액과 받을 금액이 다름",
+  TRANSFER_WITHOUT_CREDIT: "반영했다는데 받는 계좌의 원장이 없음",
+  TRANSFER_CREDIT_NOT_MARKED: "받는 계좌의 원장은 있는데 반영 표시가 없음",
+  TRANSFER_DUPLICATE_ENTRY: "이체의 원장이 둘 이상",
 };
 
 export const CTR_STATUS: Record<string, string> = {
