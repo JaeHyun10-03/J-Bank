@@ -19,6 +19,8 @@ SELECT count(*) FROM batch_job_execution WHERE status IN ('STARTING', 'STARTED',
 SELECT count(*) FROM accounts a
 WHERE a.current_balance_cache <> (SELECT coalesce(sum(CASE entry_type WHEN 'CREDIT' THEN amount ELSE -amount END), 0)
                                   FROM ledger_entries le WHERE le.account_id = a.account_id);
+\echo 완료되지 않은 거래의 원장: 0이어야 한다. 기초잔액에서 빠져 첫 마감이 막힌다. 있으면 원인을 찾은 뒤 배포한다
+SELECT count(*) FROM ledger_entries le JOIN transactions t USING (transaction_id) WHERE t.status <> 'COMPLETED';
 \echo 원금을 받지 못한 만기 계약: 기초잔액의 미지급 원금이 된다
 SELECT contract_id, account_id, subscription_amount FROM product_contracts c
 WHERE status = 'MATURED' AND NOT EXISTS (
