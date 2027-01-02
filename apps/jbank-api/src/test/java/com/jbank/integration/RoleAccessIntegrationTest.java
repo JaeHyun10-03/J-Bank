@@ -461,8 +461,9 @@ class RoleAccessIntegrationTest extends AbstractRoleIntegrationTest {
         "상품 가입",
         () ->
             body(
-                post("/api/v1/products/" + productCode + "/subscriptions"),
-                new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("1000"))));
+                    post("/api/v1/products/" + productCode + "/subscriptions"),
+                    new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("1000")))
+                .header("Idempotency-Key", UUID.randomUUID().toString()));
     return requests;
   }
 

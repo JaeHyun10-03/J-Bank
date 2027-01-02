@@ -2,6 +2,7 @@ package com.jbank.product.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -67,7 +68,7 @@ class ProductControllerTest {
   @Test
   void 인증된_고객이_상품가입을_요청하면_201이다() throws Exception {
     OffsetDateTime subscribedAt = OffsetDateTime.now();
-    given(productService.subscribe(eq("SAV-12M-001"), any(), anyLong()))
+    given(productService.subscribe(eq("SAV-12M-001"), any(), anyString(), anyLong()))
         .willReturn(
             new ProductSubscribeResponse(
                 "1", "SAV-12M-001", subscribedAt, subscribedAt.plusMonths(12)));
@@ -75,6 +76,7 @@ class ProductControllerTest {
     mockMvc
         .perform(
             post("/api/v1/products/SAV-12M-001/subscriptions")
+                .header("Idempotency-Key", "11111111-1111-1111-1111-111111111111")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(

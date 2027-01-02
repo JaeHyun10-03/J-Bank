@@ -169,6 +169,7 @@ class IdempotencyKeyFormatIntegrationTest extends AbstractRoleIntegrationTest {
   private ResultActions subscribe() throws Exception {
     return mockMvc.perform(
         withSession(post("/api/v1/products/" + PRODUCT_CODE + "/subscriptions"), session)
+            .header("Idempotency-Key", UUID.randomUUID().toString())
             .contentType(MediaType.APPLICATION_JSON)
             .content(
                 "{\"accountNumber\":\"%s\",\"subscriptionAmount\":\"%s\"}"

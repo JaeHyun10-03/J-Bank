@@ -192,6 +192,7 @@ class SubscribeCloseRaceScenarioTest extends AbstractConcurrencyTest {
             productService.subscribe(
                 productCode,
                 new ProductSubscribeRequest(account.getAccountNumber(), AMOUNT),
+                UUID.randomUUID().toString(),
                 account.getCustomerId()));
   }
 

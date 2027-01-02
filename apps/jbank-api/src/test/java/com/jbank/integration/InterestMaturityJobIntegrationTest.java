@@ -551,7 +551,8 @@ class InterestMaturityJobIntegrationTest {
             accountId,
             subscriptionAmount,
             maturityAt.minusMonths(12),
-            maturityAt));
+            maturityAt,
+            null));
   }
 
   private Long saveCustomer() {

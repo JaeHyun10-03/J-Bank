@@ -178,6 +178,7 @@ class FullFlowIntegrationTest {
     mockMvc
         .perform(
             post("/api/v1/products/SAV-12M-FLOW/subscriptions")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     objectMapper.writeValueAsString(

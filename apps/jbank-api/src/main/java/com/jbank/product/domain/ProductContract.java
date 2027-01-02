@@ -47,6 +47,10 @@ public class ProductContract {
   @Column(name = "status", nullable = false, length = 20)
   private ContractStatus status;
 
+  // 가입 요청의 멱등키. 이 열이 생기기 전의 계약과 이전 버전이 넣은 계약은 비어 있다.
+  @Column(name = "idempotency_key", unique = true, length = 64)
+  private String idempotencyKey;
+
   @Column(name = "created_at", nullable = false)
   private OffsetDateTime createdAt;
 
@@ -67,7 +71,8 @@ public class ProductContract {
       Long accountId,
       BigDecimal subscriptionAmount,
       OffsetDateTime subscribedAt,
-      OffsetDateTime maturityAt) {
+      OffsetDateTime maturityAt,
+      String idempotencyKey) {
     this.customerId = customerId;
     this.productCode = product.getProductCode();
     this.terms = ContractTerms.of(product);
@@ -76,6 +81,7 @@ public class ProductContract {
     this.subscribedAt = subscribedAt;
     this.maturityAt = maturityAt;
     this.status = ContractStatus.ACTIVE;
+    this.idempotencyKey = idempotencyKey;
     this.createdAt = OffsetDateTime.now();
   }
 

@@ -37,6 +37,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -122,6 +123,7 @@ class ProductServiceIntegrationTest {
         productService.subscribe(
             product.getProductCode(),
             new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("100000.00")),
+            UUID.randomUUID().toString(),
             customerId);
 
     assertThat(response.productCode()).isEqualTo(product.getProductCode());
@@ -148,6 +150,7 @@ class ProductServiceIntegrationTest {
                 productService.subscribe(
                     product.getProductCode(),
                     new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("1.00")),
+                    UUID.randomUUID().toString(),
                     customerId))
         .isInstanceOf(ProductException.class)
         .satisfies(
@@ -168,6 +171,7 @@ class ProductServiceIntegrationTest {
                     product.getProductCode(),
                     new ProductSubscribeRequest(
                         account.getAccountNumber(), new BigDecimal("100000.00")),
+                    UUID.randomUUID().toString(),
                     customerId))
         .isInstanceOf(ProductException.class)
         .satisfies(
@@ -189,6 +193,7 @@ class ProductServiceIntegrationTest {
                     product.getProductCode(),
                     new ProductSubscribeRequest(
                         account.getAccountNumber(), new BigDecimal("100000.00")),
+                    UUID.randomUUID().toString(),
                     requesterId))
         .isInstanceOf(AccountException.class)
         .satisfies(
@@ -209,6 +214,7 @@ class ProductServiceIntegrationTest {
                     product.getProductCode(),
                     new ProductSubscribeRequest(
                         account.getAccountNumber(), new BigDecimal("100000.00")),
+                    UUID.randomUUID().toString(),
                     customerId))
         .isInstanceOf(AccountException.class)
         .satisfies(
@@ -226,6 +232,7 @@ class ProductServiceIntegrationTest {
     productService.subscribe(
         product.getProductCode(),
         new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("100000.00")),
+        UUID.randomUUID().toString(),
         customerId);
 
     PageResponse<com.jbank.product.dto.ContractSummaryResponse> response =
@@ -249,6 +256,7 @@ class ProductServiceIntegrationTest {
         productService.subscribe(
             product.getProductCode(),
             new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("100000")),
+            UUID.randomUUID().toString(),
             customerId);
     // then
     assertThat(
@@ -290,6 +298,7 @@ class ProductServiceIntegrationTest {
                       product.getProductCode(),
                       new ProductSubscribeRequest(
                           account.getAccountNumber(), new BigDecimal("100000")),
+                      UUID.randomUUID().toString(),
                       customerId))
           .isInstanceOf(RuntimeException.class);
     } finally {
@@ -334,6 +343,7 @@ class ProductServiceIntegrationTest {
                     product.getProductCode(),
                     new ProductSubscribeRequest(
                         account.getAccountNumber(), new BigDecimal("100000")),
+                    UUID.randomUUID().toString(),
                     customerId))
         .isInstanceOf(TransactionException.class);
     // then
@@ -379,6 +389,7 @@ class ProductServiceIntegrationTest {
                             product.getProductCode(),
                             new ProductSubscribeRequest(
                                 account.getAccountNumber(), new BigDecimal("100000.00")),
+                            UUID.randomUUID().toString(),
                             customerId)
                         .contractNumber())
             .toList();

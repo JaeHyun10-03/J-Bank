@@ -257,6 +257,7 @@ class CtrDetectionJobIntegrationTest {
     productService.subscribe(
         "j-kids",
         new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal("100000")),
+        UUID.randomUUID().toString(),
         account.getCustomerId());
 
     launch(today);
@@ -319,7 +320,8 @@ class CtrDetectionJobIntegrationTest {
                 account.getAccountId(),
                 new BigDecimal(amount),
                 subscribedAt,
-                subscribedAt.plusMonths(60)))
+                subscribedAt.plusMonths(60),
+                null))
         .getContractId();
   }
 

@@ -122,6 +122,7 @@ abstract class AbstractAccountingIntegrationTest {
             .subscribe(
                 PRODUCT,
                 new ProductSubscribeRequest(account.getAccountNumber(), new BigDecimal(amount)),
+                key(),
                 account.getCustomerId())
             .contractNumber());
   }
@@ -168,7 +169,8 @@ abstract class AbstractAccountingIntegrationTest {
                 account.getAccountId(),
                 new BigDecimal(amount),
                 OffsetDateTime.now().minusYears(1),
-                OffsetDateTime.now().plusYears(1)))
+                OffsetDateTime.now().plusYears(1),
+                null))
         .getContractId();
   }
 
