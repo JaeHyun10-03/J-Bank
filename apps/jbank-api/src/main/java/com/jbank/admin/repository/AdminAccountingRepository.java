@@ -158,8 +158,8 @@ public class AdminAccountingRepository {
             select e.entry_id, e.occurred_at, e.transaction_id, t.transaction_type, e.entry_type, e.amount, e.late
             from (
                 select entry_id, occurred_at, transaction_id, entry_type, amount, false as late
-                from accounting_entries
-                where account_code = :account and occurred_at >= :start and occurred_at < :end
+                from (%1$s) entries
+                where occurred_at >= :start and occurred_at < :end
                   -- 아래의 행 비교만으로는 시각 인덱스의 범위가 좁아지지 않는다.
                   and occurred_at <= :beforeAt and (occurred_at, entry_id) < (:beforeAt, :beforeId)
                   and entry_visible_in(inserted_by, (select snapshot from daily_closings where closing_id = :id))
@@ -168,8 +168,8 @@ public class AdminAccountingRepository {
                 from daily_closing_late_entries l
                 -- limit이 없으면 원장 전체를 읽어 해시로 묶는 계획이 나올 수 있다. 기록마다 기본 키로 찾게 한다.
                 cross join lateral (
-                    select * from accounting_entries x
-                    where x.source = l.source and x.entry_id = l.entry_id and x.account_code = :account
+                    select * from (%1$s) x
+                    where x.source = l.source and x.entry_id = l.entry_id
                     limit 1) e
                 where l.closing_id = :id
                   and (e.occurred_at, e.entry_id) < (:beforeAt, :beforeId)
@@ -177,7 +177,8 @@ public class AdminAccountingRepository {
             ) e
             join transactions t using (transaction_id)
             order by e.occurred_at desc, e.entry_id desc
-            """)
+            """
+                .formatted(entriesOf(account)))
         .param("id", Long.parseLong(closing.closingId()))
         .param("account", account.name())
         .param("start", closing.periodStart())
@@ -196,5 +197,33 @@ public class AdminAccountingRepository {
                     row.getBigDecimal("amount"),
                     row.getBoolean("late")))
         .list();
+  }
+
+  /**
+   * 한 계정의 기록. 모든 계정을 묶은 accounting_entries 뷰로 조회하면 현금을 볼 때도 이체 쪽 계획이 함께 돌아 입금 대기 전체를 읽는다. 그래서 그 계정의
+   * 표만 읽는다. 계정의 정의는 뷰와 같아야 한다.
+   */
+  private static String entriesOf(GlAccount account) {
+    return switch (account) {
+      case DEMAND_DEPOSIT ->
+          """
+          select 'CUSTOMER' as source, entry_id, transaction_id, entry_type, amount, occurred_at,
+                 xmin as inserted_by
+          from ledger_entries""";
+        // limit이 없으면 입금 대기 전체를 읽어 묶는 계획이 나올 수 있다. 이체마다 키로 찾게 한다.
+      case TRANSFER_CLEARING ->
+          """
+          select 'CUSTOMER' as source, le.entry_id, le.transaction_id,
+                 case le.entry_type when 'DEBIT' then 'CREDIT' else 'DEBIT' end as entry_type,
+                 pc.amount, le.occurred_at, le.xmin as inserted_by
+          from ledger_entries le
+          cross join lateral (
+              select amount from pending_credits p where p.transaction_id = le.transaction_id limit 1) pc""";
+      default ->
+          """
+          select 'BANK' as source, gl_entry_id as entry_id, transaction_id, entry_type, amount, occurred_at,
+                 xmin as inserted_by
+          from gl_entries where account_code = :account""";
+    };
   }
 }

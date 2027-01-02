@@ -43,7 +43,11 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
           "ctr_report_queue", 10_000L);
 
   private static final Map<String, Long> LEDGER_LIMITS =
-      Map.of("transactions", 10_000L, "ledger_entries", 100_000L, "gl_entries", 100_000L);
+      Map.of(
+          "transactions", 10_000L,
+          "ledger_entries", 100_000L,
+          "gl_entries", 50_000L,
+          "pending_credits", 50_000L);
 
   /** 부모가 정한 spring.datasource.url보다 나중에 적용되는 커넥션 풀 설정으로 접속 주소만 바꾼다. */
   @DynamicPropertySource
@@ -118,6 +122,7 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
     fillLedger(account.getAccountId());
     Session operator = operator(OperatorRole.VIEWER);
     Map<String, MockHttpServletRequestBuilder> requests = new LinkedHashMap<>();
+    String lastClosing = null;
     for (String day : List.of("2026-06-20", "2026-08-08")) {
       String closing =
           "/api/v1/admin/daily-closings/"
@@ -125,6 +130,7 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
                   "select closing_id from daily_closings where closing_type = 'DAILY' and closing_date = ?::date",
                   Long.class,
                   day);
+      lastClosing = closing;
       requests.put("일계표 " + day, get(closing));
       for (String code : List.of("CASH", "DEMAND_DEPOSIT", "TRANSFER_CLEARING")) {
         String path = closing + "/accounts/" + code + "/entries";
@@ -138,12 +144,23 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
       }
     }
     requests.put("마감 목록", get("/api/v1/admin/daily-closings"));
+    // 같은 문장을 되풀이하면 PostgreSQL이 계정을 모르는 채로 만든 공통 계획으로 바꿀 수 있다. 여러 쪽을 넘겨 볼 때 생긴다.
+    for (int i = 1; i <= 15; i++) {
+      for (String code : List.of("CASH", "DEMAND_DEPOSIT", "TRANSFER_CLEARING")) {
+        requests.put(
+            code + " 되풀이 " + i,
+            get(lastClosing + "/accounts/" + code + "/entries")
+                .param(
+                    "cursor",
+                    new Cursor(OffsetDateTime.parse("2026-08-08T12:00:00+09:00"), 1L).encode()));
+      }
+    }
 
     assertWithinLimits(operator, requests, LEDGER_LIMITS);
     assertThat(ok(operator, requests.get("CASH 2026-06-20")).path("content")).hasSize(20);
   }
 
-  /** 1초에 여러 줄씩 100일 동안 입금만 쌓인 장부. 하루 1만 줄이다. */
+  /** 100일 동안 입금과 이체가 반씩 쌓인 장부. 하루 1만 줄이고, 이체는 보낸 쪽의 차변만 있다. */
   private void fillLedger(Long accountId) {
     psql(
         DATABASE,
@@ -154,14 +171,17 @@ class AdminQueryPlanIntegrationTest extends AbstractAdminIntegrationTest {
         select 10000000 + n as id,
             timestamptz '2026-05-01T00:00:00+09:00' + (n - 1) * interval '8.64 seconds' as at
         from generate_series(1, 1000000) n;
-        insert into transactions (transaction_id, transaction_type, to_account_id, amount, idempotency_key,
-            status, processed_at, created_at)
-        select id, 'DEPOSIT', %1$d, 1, 'L' || id, 'COMPLETED', at, at from rows;
+        insert into transactions (transaction_id, transaction_type, from_account_id, to_account_id, amount,
+            idempotency_key, status, processed_at, created_at)
+        select id, case id %% 2 when 0 then 'DEPOSIT' else 'TRANSFER' end, case id %% 2 when 1 then %1$d end, %1$d,
+            1, 'L' || id, 'COMPLETED', at, at from rows;
         insert into ledger_entries (account_id, transaction_id, entry_type, amount, balance_after_snapshot,
             occurred_at, created_at)
-        select %1$d, id, 'CREDIT', 1, 0, at, at from rows order by id;
+        select %1$d, id, case id %% 2 when 0 then 'CREDIT' else 'DEBIT' end, 1, 0, at, at from rows order by id;
         insert into gl_entries (transaction_id, account_code, entry_type, amount, occurred_at)
-        select id, 'CASH', 'DEBIT', 1, at from rows order by id;
+        select id, 'CASH', 'DEBIT', 1, at from rows where id %% 2 = 0 order by id;
+        insert into pending_credits (transaction_id, account_id, amount, created_at)
+        select id, %1$d, 1, at from rows where id %% 2 = 1 order by id;
         insert into daily_closings (closing_type, closing_date, status, period_start, period_end, snapshot, finished_at)
         select 'DAILY', day, 'CLOSED', day::timestamp at time zone 'Asia/Seoul',
             (day + 1)::timestamp at time zone 'Asia/Seoul', '9000000000:9000000000:', now()
