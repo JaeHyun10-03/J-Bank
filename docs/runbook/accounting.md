@@ -10,6 +10,7 @@
 V32가 기초잔액을 만드는 동안 입금·출금·이체가 기다린다. 기다리는 시간은 원장 전체를 더하는 시간이다.
 
 아래를 먼저 확인한다. 결과는 기초잔액에 그대로 들어간다.
+처음 배포할 때는 백업까지 함께 하는 `docs/runbook/predeploy-check.sh`를 쓸 수 있다. 계약이나 거래의 번호가 필요하면 아래 조회를 쓴다.
 
 ```bash
 dc exec -T postgres psql -U jbank -d jbank <<'SQL'
