@@ -54,7 +54,7 @@ public class WithdrawalService {
 
     Account account = lockWithdrawable(accountId, amount, requestingCustomerId);
     try {
-      return execute(account, amount, idempotencyKey);
+      return execute(account, TransactionType.WITHDRAWAL, amount, idempotencyKey);
     } catch (DataIntegrityViolationException e) {
       return idempotencyRecovery.recoverInNewTransaction(
           () -> {
@@ -84,16 +84,10 @@ public class WithdrawalService {
   }
 
   private AccountTransactionResponse execute(
-      Account account, BigDecimal amount, String idempotencyKey) {
+      Account account, TransactionType type, BigDecimal amount, String idempotencyKey) {
     Transaction transaction =
         transactionRepository.save(
-            new Transaction(
-                TransactionType.WITHDRAWAL,
-                account.getAccountId(),
-                null,
-                amount,
-                idempotencyKey,
-                null));
+            new Transaction(type, account.getAccountId(), null, amount, idempotencyKey, null));
 
     OffsetDateTime occurredAt = OffsetDateTime.now();
     account.debit(amount);
@@ -120,18 +114,18 @@ public class WithdrawalService {
   }
 
   /**
-   * 다른 업무 트랜잭션의 일부로 반드시 새로 출금해야 할 때 쓴다(상품 가입). 같은 키의 거래가 이미 있으면 그 결과를 돌려주지 않고 거절한다. 돌려주면 돈이 빠지지 않은
-   * 채 호출한 업무만 완료된다. 예외가 나면 호출한 트랜잭션 전체가 되돌려진다.
+   * 상품 가입금을 계좌에서 뺀다. 가입 트랜잭션의 일부이므로 반드시 새로 빠져야 한다. 같은 키의 거래가 이미 있으면 그 결과를 돌려주지 않고 거절한다. 돌려주면 돈이 빠지지
+   * 않은 채 호출한 업무만 완료된다. 예외가 나면 호출한 트랜잭션 전체가 되돌려진다.
    */
   @Transactional
-  public AccountTransactionResponse withdrawOnce(
+  public AccountTransactionResponse withdrawForSubscription(
       Long accountId, BigDecimal amount, String systemKey, Long requestingCustomerId) {
     if (transactionRepository.findByIdempotencyKey(systemKey).isPresent()) {
       throw alreadyUsed();
     }
     Account account = lockWithdrawable(accountId, amount, requestingCustomerId);
     try {
-      return execute(account, amount, systemKey);
+      return execute(account, TransactionType.SUBSCRIPTION, amount, systemKey);
     } catch (DataIntegrityViolationException e) {
       // 확인한 뒤 같은 키가 먼저 커밋된 경우. 이 트랜잭션은 이미 포기 상태라 어차피 되돌려진다.
       throw alreadyUsed();

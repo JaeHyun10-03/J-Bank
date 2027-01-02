@@ -114,7 +114,10 @@ public class TransactionHistoryService {
           case DEPOSIT ->
               predicates.add(cb.equal(root.get("transactionType"), TransactionType.DEPOSIT));
           case WITHDRAWAL ->
-              predicates.add(cb.equal(root.get("transactionType"), TransactionType.WITHDRAWAL));
+              // 고객에게는 둘 다 계좌에서 나간 돈이다. 가입을 출금으로 적던 때처럼 함께 보여준다.
+              predicates.add(
+                  root.get("transactionType")
+                      .in(TransactionType.WITHDRAWAL, TransactionType.SUBSCRIPTION));
           case TRANSFER_IN -> {
             predicates.add(cb.equal(root.get("transactionType"), TransactionType.TRANSFER));
             predicates.add(cb.equal(root.get("toAccountId"), accountId));

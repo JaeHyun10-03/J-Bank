@@ -94,7 +94,7 @@ public class ProductService {
     Long contractId = productContractRepository.save(contract).getContractId();
     // 가입 계약·출금·원장 기록이 같은 트랜잭션에 참여하므로 하나라도 실패하면 모두 롤백한다.
     // 같은 키의 거래가 이미 있으면 돈이 빠지지 않은 것이므로 가입도 되돌린다.
-    withdrawalService.withdrawOnce(
+    withdrawalService.withdrawForSubscription(
         account.getAccountId(),
         request.subscriptionAmount(),
         "SUBSCRIBE-" + contractId,

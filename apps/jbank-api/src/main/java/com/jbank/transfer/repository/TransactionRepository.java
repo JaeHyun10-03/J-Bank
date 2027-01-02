@@ -71,6 +71,8 @@ public interface TransactionRepository
   List<AccountHolder> findHolders(@Param("accountIds") Collection<Long> accountIds);
 
   // 고액현금거래 판별 배치(구현계획 W5)가 하루치 입금·출금(현금성 거래) 합계를 계좌별로 집계할 때 쓴다.
+  // 상품 가입은 현금이 오간 거래가 아니다. 가입을 SUBSCRIPTION으로 나누기 전에는 WITHDRAWAL로 적었으므로 키·계좌·금액이 계약과
+  // 같은 출금도 뺀다. 키만 보면 안 된다 — 키 형식을 제한하기 전에는 고객이 같은 키로 다른 금액을 출금할 수 있었다.
   // DEPOSIT은 toAccountId만, WITHDRAWAL은 fromAccountId만 채워지므로 coalesce로 묶는다.
   @Query(
       "select new com.jbank.transfer.repository.AccountCashTotal("
@@ -80,6 +82,10 @@ public interface TransactionRepository
           + "com.jbank.transfer.domain.TransactionType.WITHDRAWAL) "
           + "and t.status = com.jbank.transfer.domain.TransactionStatus.COMPLETED "
           + "and t.processedAt >= :startOfDay and t.processedAt < :endOfDay "
+          + "and not (t.idempotencyKey like 'SUBSCRIBE-%' and exists ("
+          + "select 1 from ProductContract c "
+          + "where t.idempotencyKey = concat('SUBSCRIBE-', cast(c.contractId as string)) "
+          + "and c.accountId = t.fromAccountId and c.subscriptionAmount = t.amount)) "
           + "group by coalesce(t.fromAccountId, t.toAccountId)")
   List<AccountCashTotal> sumCashByAccount(
       @Param("startOfDay") OffsetDateTime startOfDay, @Param("endOfDay") OffsetDateTime endOfDay);
