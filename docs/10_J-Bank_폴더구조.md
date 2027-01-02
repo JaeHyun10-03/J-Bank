@@ -1,6 +1,6 @@
 # j-bank 폴더 구조
 
-문서 버전: v2.1
+문서 버전: v2.3
 작성일: 2026-07-26
 
 ## 버전 이력
@@ -11,6 +11,7 @@
 | v2.0 | 2026-07-26 | 설계 문서 정합성 보정. 백엔드를 단일 모듈 + 패키지 경계로 전환, auth·support 도메인과 batch 진입점 추가, perf 트랙 신설, api-client 패키지와 turbo/pnpm 워크스페이스 제거, openapi.yaml의 성격을 원본에서 스냅샷으로 재정의 |
 | v2.1 | 2026-09-17 | EKS·Helm·ArgoCD 제거, EC2 단일 인스턴스 + Compose 배포 구성 반영(ADR 0010). infra 트리·compose 프로파일 표 갱신 |
 | v2.2 | 2027-01-01 | 운영자 화면용 `admin` 패키지와 프론트 `app/admin`·`components/admin`·`lib/admin` 추가 |
+| v2.3 | 2027-01-02 | 일마감 배치 `batch/closing`과 은행 쪽 기록(`ledger`) 추가 |
 
 ## 관련 문서
 
@@ -73,7 +74,7 @@ j-bank/
 │   │       │   │   ├── account/                # 계좌 마스터, 상태 기계, 채번, 잔액 캐시
 │   │       │   │   │   └── (controller/service/domain/repository/dto)
 │   │       │   │   │
-│   │       │   │   ├── ledger/                 # 복식부기 원장, 추가 전용, 합산 검증
+│   │       │   │   ├── ledger/                 # 고객 원장과 은행 쪽 기록. 추가 전용이고 둘을 함께 남긴다
 │   │       │   │   │   └── (controller/service/domain/repository/dto)
 │   │       │   │   │
 │   │       │   │   ├── transfer/                # 금전 이동 조율: 입금·출금·이체, 멱등성
@@ -101,6 +102,7 @@ j-bank/
 │   │       │   │   │
 │   │       │   │   └── batch/                   # Spring Batch 잡 정의, 도메인 조율
 │   │       │   │       ├── interest/            # 이자 계산과 만기 처리
+│   │       │   │       ├── closing/             # 일마감. 거래의 짝을 맞추고 계정별로 더한다
 │   │       │   │       ├── reconciliation/      # 원장 정합성 대사
 │   │       │   │       └── ctr/                 # 일자별 현금거래 집계
 │   │       │   │

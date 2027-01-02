@@ -217,7 +217,7 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-041 | POST | /admin/suspicious-transactions/{id}/assign, /conclude | 이상거래 맡기, 결론 | FR-SUP-003 | 필요, 처리·관리자 |
 | API-042 | GET | /admin/batch/jobs, /admin/batch/executions | 배치 잡 현황과 실행 이력 | FR-SUP-005 | 필요, 운영자 |
 | API-043 | GET | /admin/reconciliations, /{reconciliationId} | 원장 대사 결과와 어긋난 계좌 | FR-SUP-005 | 필요, 운영자 |
-| API-045 | GET | /admin/daily-closings, /{closingId}, /{closingId}/accounts/{account}/entries | 일마감, 일계표, 계정 내역 | FR-SUP-005 | 필요, 운영자 |
+| API-045 | GET | /admin/daily-closings, /{closingId}, /{closingId}/accounts/{account}/entries | 일마감, 일계표, 계정 내역 | FR-SUP-006 | 필요, 운영자 |
 | API-044 | POST | /admin/server-logs/search | 서버 로그 검색 | FR-SUP-005 | 필요, 조회·처리·관리자(체험 불가) |
 
 이하 상세 명세에서 Endpoint는 `/api/v1` 접두어를 생략하고 표기한다.
