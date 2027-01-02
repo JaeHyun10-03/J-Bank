@@ -4,6 +4,16 @@
   "spec_protocol": 1,
   "base_head": "1a8bb457092cadf094e572ca01f43bf8f7eef207",
   "base_status": "",
-  "updated_at": "2027-01-02T10:49:13.064644+00:00",
-  "reason": "사용자 결정 대기: Q-03, Q-04, Q-05"
+  "updated_at": "2027-01-02T10:57:42.943041+00:00",
+  "reason": "계획 검증 1회차 진행 중. 통과하면 사용자 구현 승인 대기",
+  "verifier_calls": [
+    {
+      "at": "2027-01-02T10:55:38.768511+00:00",
+      "phase": "waiting",
+      "stage": "plan",
+      "attempt": 0,
+      "snapshot": null,
+      "plan_snapshot": "17174c1afb0a8f1b657e8a6005215346b0b9e1bd8fbdb8c8ff3805e1acc2392f"
+    }
+  ]
 }
