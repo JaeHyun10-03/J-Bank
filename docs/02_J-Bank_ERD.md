@@ -454,7 +454,7 @@ V33이 은행 쪽 검사의 값을 더했다: 모든 계정의 차변·대변 �
 | 이자 | 이자비용 | 보통예금 |
 | 이체, 이체 반영 | 보통예금 → 이체 미결제 | 이체 미결제 → 보통예금 |
 
-보통예금은 `ledger_entries`이고 이체 미결제는 `pending_credits`에서 계산한다. 뷰 `accounting_entries`가 세 곳을 한 모양으로 보여준다.
+보통예금은 `ledger_entries`이고 이체 미결제는 `pending_credits`에서 계산한다. 뷰 `accounting_entries`가 세 곳을 한 모양으로 보여준다. 뷰 `current_transaction`은 마감이 본 기록인지 판단할 때 쓰는 지금의 트랜잭션 번호다.
 
 ### 2.15 DailyClosing과 딸린 표
 
