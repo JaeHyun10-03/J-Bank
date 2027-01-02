@@ -80,6 +80,7 @@ check() { # check <설명> <조건 명령...>
 setup
 echo "$(ago 4)" > "$STATE/last_ctrDetectionJob"
 echo "$(ago 2)" > "$STATE/last_fdsDetectionJob"
+echo "$(ago 3)" > "$STATE/last_dailyClosingJob"
 run_boot
 check "정상 종료" [ "$(cat "$T/code")" = 0 ]
 check "최신 revision으로 교체" [ "$(tag)" = new ]
@@ -87,6 +88,8 @@ expected="interestMaturityJob --run-date $(today)
 ctrDetectionJob --run-date $(ago 3)
 ctrDetectionJob --run-date $(ago 2)
 ctrDetectionJob --run-date $(yesterday)
+dailyClosingJob --run-date $(ago 2)
+dailyClosingJob --run-date $(yesterday)
 ledgerReconciliationJob
 fdsDetectionJob --run-date $(yesterday)"
 check "배치 순서·따라잡기 날짜" [ "$(cat "$STATE/runs")" = "$expected" ]
@@ -135,6 +138,18 @@ check "실패한 날 이후 CTR 미실행" not grep -q "ctrDetectionJob --run-da
 check "실패해도 대사·FDS 실행" grep -q "^fdsDetectionJob --run-date $(yesterday)$" "$STATE/runs"
 : > "$STATE/runs"; rm -f "$STATE/fail"; run_boot
 check "다음 부팅에서 실패한 날부터 재시도" [ "$(grep ctrDetectionJob "$STATE/runs" | head -1)" = "ctrDetectionJob --run-date $(ago 2)" ]
+
+# 8-1. 일마감이 막혀도 대사와 FDS는 돈다. 다음 부팅은 막힌 날부터 다시 돌린다.
+setup
+echo "$(ago 4)" > "$STATE/last_dailyClosingJob"
+echo "dailyClosingJob --run-date $(ago 2)" > "$STATE/fail"
+run_boot
+check "일마감 막힘 → 실패 종료" [ "$(cat "$T/code")" = 1 ]
+check "일마감 막힘 → 뒤의 날은 돌리지 않음" not grep -q "dailyClosingJob --run-date $(yesterday)" "$STATE/runs"
+check "일마감 막힘 → 대사 실행" grep -q "^ledgerReconciliationJob$" "$STATE/runs"
+check "일마감 막힘 → FDS 실행" grep -q "^fdsDetectionJob --run-date $(yesterday)$" "$STATE/runs"
+: > "$STATE/runs"; rm -f "$STATE/fail"; run_boot
+check "다음 부팅에서 막힌 날부터 재시도" [ "$(grep dailyClosingJob "$STATE/runs" | head -1)" = "dailyClosingJob --run-date $(ago 2)" ]
 
 # 9. 기록 없음 → 어제 하나
 setup; run_boot

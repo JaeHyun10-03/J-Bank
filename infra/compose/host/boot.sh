@@ -4,7 +4,7 @@
 #   1. api 준비 대기(최대 10분, 넘으면 배치를 건너뛰고 실패)
 #   2. 배포 잠금 안에서 최신 이미지 반영(sync-latest.sh) → 교체됐으면 다시 준비 대기
 #   3. 중단된 배치 실행 기록 정리(부팅 직후라 실제로 도는 잡은 없다)
-#   4. 배치: 만기이자(오늘) → CTR(따라잡기) → 원장 대사 → FDS(따라잡기). 잡끼리는 독립,
+#   4. 배치: 만기이자(오늘) → CTR(따라잡기) → 일마감(따라잡기) → 원장 대사 → FDS(따라잡기). 잡끼리는 독립,
 #      따라잡기는 실패한 날에서 그 잡만 멈춘다(다음 부팅에서 그 날부터 다시).
 set -uo pipefail
 
@@ -84,6 +84,8 @@ else
   run_job interestMaturityJob --run-date "$today" || failed=1
 fi
 catch_up ctrDetectionJob || failed=1
+# 대사가 마지막 마감과 원장을 비교하므로 대사보다 먼저 돈다. 이 잡은 기준일까지 밀린 날을 스스로 모두 마감한다.
+catch_up dailyClosingJob || failed=1
 run_job ledgerReconciliationJob || failed=1
 catch_up fdsDetectionJob || failed=1
 
