@@ -9,7 +9,7 @@
 - [core-defect-fixes](core-defect-fixes/task.md): done
 - [customer-screens](customer-screens/task.md): done
 - [deadlock-docs-cleanup](deadlock-docs-cleanup/task.md): done
-- [deposit-products](deposit-products/task.md): waiting
+- [deposit-products](deposit-products/task.md): implementing
 - [ec2-load-test](ec2-load-test/task.md): done
 - [ec2-load-test-followup](ec2-load-test-followup/task.md): done
 - [ec2-weekday-schedule](ec2-weekday-schedule/task.md): done

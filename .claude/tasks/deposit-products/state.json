@@ -1,11 +1,10 @@
 {
   "id": "deposit-products",
-  "phase": "waiting",
+  "phase": "implementing",
   "spec_protocol": 1,
   "base_head": "1a8bb457092cadf094e572ca01f43bf8f7eef207",
   "base_status": "",
-  "updated_at": "2027-01-02T11:13:40.422807+00:00",
-  "reason": "사용자 구현 승인 대기(계획 검증 3회차 통과 권고)",
+  "updated_at": "2027-01-02T16:06:47.611620+00:00",
   "verifier_calls": [
     {
       "at": "2027-01-02T10:55:38.768511+00:00",
@@ -31,5 +30,7 @@
       "snapshot": null,
       "plan_snapshot": "68ed3b4f439bb01f33812c49f94f0e1f4be9ef1273816a13d4f8a83f30bbe417"
     }
-  ]
+  ],
+  "approved_plan_snapshot": "68ed3b4f439bb01f33812c49f94f0e1f4be9ef1273816a13d4f8a83f30bbe417",
+  "started": true
 }
