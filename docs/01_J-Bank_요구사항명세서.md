@@ -1,6 +1,6 @@
 # J-Bank 코어시스템 요구사항 명세서
 
-문서 버전: v1.9
+문서 버전: v2.0
 작성일: 2026-07-21
 최종 수정: 2027-01-02
 
@@ -79,6 +79,8 @@
 | FR-PRD-001 | 예적금 상품 가입 | Should | Phase 2 |
 | FR-PRD-002 | 이자 계산 배치 | Should | Phase 2 |
 | FR-PRD-003 | 만기 처리 | Could | Phase 2~3 |
+| FR-PRD-004 | 중도해지 | Should | 3단계 |
+| FR-PRD-005 | 받지 못한 돈 받기 | Should | 3단계 |
 | FR-AUTH-001 | 로그인 및 토큰 발급 | Must | Phase 1 |
 | FR-AUTH-002 | 권한 검증(계좌 소유자 확인) | Must | Phase 1 |
 | FR-AUTH-003 | 고액 이체 추가 인증(2차 인증) | Should | Phase 2 |
@@ -156,7 +158,9 @@
 
 **FR-PRD-001 예적금 상품 가입** / Should, Phase 2
 **FR-PRD-002 이자 계산 배치** / Should, Phase 2
-**FR-PRD-003 만기 처리** — 만기일이 지난 계약의 원금 전액과 이자를 가입 계좌에 각각 한 번씩 입금하고 계약을 만기로 바꾼다. 셋은 한 트랜잭션이다. 가입 계좌가 이미 해지됐으면 입금하지 않고 계약을 남겨 운영자가 확인하게 한다. / Could, Phase 2~3
+**FR-PRD-003 만기 처리** — 만기일이 지난 계약의 원금 전액과 세금을 뗀 이자를 가입 계좌에 각각 한 번씩 입금하고 계약을 만기로 바꾼다. 셋은 한 트랜잭션이다. 가입 계좌가 이미 해지됐으면 입금하지 않고 계약을 남겨 고객이 다른 본인 계좌로 받게 한다(FR-PRD-005). 금리와 기간은 가입할 때의 값을 쓴다. / Could, Phase 2~3
+**FR-PRD-004 중도해지** — 만기 전에 해지하면 맡긴 기간에 따른 금리로 이자를 계산하고 세금을 떼어 원금과 함께 가입 계좌에 입금한다. 해지하기 전에 받을 금액을 보여준다. / Should
+**FR-PRD-005 받지 못한 돈 받기** — 만기가 지났지만 받지 못한 돈을 고객이 고른 본인 계좌로 한 번만 지급한다. / Should
 
 ### 3.4 인증 및 보안
 
@@ -275,6 +279,10 @@
 | API-043 | GET | /api/v1/admin/reconciliations, /{reconciliationId} | 원장 대사 결과와 어긋난 계좌 | FR-SUP-005 |
 | API-044 | POST | /api/v1/admin/server-logs/search | 서버 로그 검색 | FR-SUP-005 |
 | API-045 | GET | /api/v1/admin/daily-closings, /{closingId}, /{closingId}/accounts/{account}/entries | 일마감, 일계표, 계정 내역 | FR-SUP-006 |
+| API-046 | GET | /api/v1/contracts/{contractNumber}/termination | 중도해지 예상 조회 | FR-PRD-004 |
+| API-047 | POST | /api/v1/contracts/{contractNumber}/termination | 중도해지 | FR-PRD-004 |
+| API-048 | POST | /api/v1/contracts/{contractNumber}/unpaid-payout | 받지 못한 돈 받기 | FR-PRD-005 |
+| API-049 | GET | /api/v1/customers/{customerId}/contracts/unpaid | 받지 못한 돈이 있는 계약 | FR-PRD-005 |
 
 API별 요청/응답 스키마, 에러코드, 인증 요건 등 상세 명세는 별도 문서인 J-Bank_API설계.md를 참조한다.
 

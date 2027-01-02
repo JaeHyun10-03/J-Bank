@@ -18,6 +18,7 @@ DB: PostgreSQL 기준
 | v1.6 | 2027-01-01 | Operator에 역할·비밀번호 변경 필요 추가(V25·V29), AuditLog에 요청 번호 추가(V23), AccountReleaseRequest·SuspiciousTransaction 추가(V27·V28), 운영자 목록용 인덱스 반영(V24·V26) |
 | v1.7 | 2027-01-01 | ReconciliationRun·ReconciliationMismatch 추가(V30), 고액현금거래의 거래일 인덱스를 실제로 생성(V31) |
 | v1.8 | 2027-01-02 | GlEntry·DailyClosing 추가(V32), ReconciliationRun에 은행 쪽 검사 추가(V33), 거래 유형에 SUBSCRIPTION 추가 |
+| v1.9 | 2027-01-02 | ProductContract에 가입 조건과 멱등키 추가(V34·V35), ContractPayout과 예수금 계정 추가(V36), 거래 유형에 TERMINATED_PRINCIPAL·UNPAID_PRINCIPAL 추가 |
 
 ## 1. ERD 다이어그램
 
@@ -109,6 +110,10 @@ erDiagram
         subscribed_at date
         maturity_at date
         status varchar
+        interest_rate numeric
+        contract_period_months int
+        early_termination_rule varchar
+        idempotency_key varchar UK
         created_at timestamptz
     }
 
@@ -244,7 +249,7 @@ balance_after_snapshot은 지급정지를 반영하지 않은 잔액이다. 원�
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | transaction_id | BIGSERIAL | PK | |
-| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER, INTEREST(만기 이자), MATURITY_PRINCIPAL(만기 원금), SUBSCRIPTION(상품 가입). v1.8 전의 가입은 WITHDRAWAL로 남아 있고 `is_subscription` 함수로 알아본다 |
+| transaction_type | VARCHAR(20) | NOT NULL | DEPOSIT, WITHDRAWAL, TRANSFER, INTEREST(만기 이자), MATURITY_PRINCIPAL(만기 원금), SUBSCRIPTION(상품 가입), TERMINATED_PRINCIPAL(중도해지 원금), UNPAID_PRINCIPAL(뒤늦게 준 만기 원금). v1.8 전의 가입은 WITHDRAWAL로 남아 있고 `is_subscription` 함수로 알아본다 |
 | from_account_id | BIGINT | NULL, FK → account.account_id | 출금 계좌, 입금 단독 거래 시 NULL |
 | to_account_id | BIGINT | NULL, FK → account.account_id | 입금 계좌, 출금 단독 거래 시 NULL |
 | amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
@@ -287,7 +292,11 @@ COMPLETED, FAILED, CANCELLED는 종료 상태이며 어떤 전이도 허용하�
 
 Product: product_code(PK), product_name, interest_rate NUMERIC(5,4), min_subscription_amount NUMERIC(19,2), contract_period_months INT.
 
-ProductContract: contract_id(PK), customer_id(FK), product_code(FK), account_id(FK), subscription_amount, subscribed_at, maturity_at, status(ACTIVE/MATURED/TERMINATED).
+ProductContract: contract_id(PK), customer_id(FK), product_code(FK), account_id(FK), subscription_amount, subscribed_at, maturity_at, status(ACTIVE/MATURED/TERMINATED), interest_rate, contract_period_months, early_termination_rule, idempotency_key(UNIQUE).
+
+금리·개월 수·중도해지 규칙의 버전은 가입할 때의 값이다(V34, ADR 0022). 셋은 함께 있거나 함께 비어 있다. 비어 있으면 적용 전에 끝났거나 이전 버전이 넣은 계약이다.
+
+ContractPayout(`contract_payouts`): 계약의 돈을 돌려준 기록이다. contract_id가 UNIQUE라 한 계약은 한 번만 지급한다. 지급 종류(MATURITY/EARLY_TERMINATION/UNPAID), 원금, 적용 금리, 맡긴 날수, 세전 이자, 소득세, 지방소득세, 받은 계좌, 시각, 원금과 이자의 거래번호, 멱등키(UNIQUE, 배치는 NULL)를 담는다. 이자를 예전에 지급하고 원금만 준 계약은 이자에 관한 값이 모두 NULL이고, 0은 이자가 0원이라는 뜻이다.
 
 정기예금처럼 계좌 자체가 곧 상품 계약인 경우와, 자유적립식 적금처럼 별도 입출금 계좌에서 자동이체로 적립하는 경우가 모두 있어서, account_id를 통해 계약과 계좌를 느슨하게 연결하는 구조로 뒀다.
 
@@ -434,13 +443,13 @@ V33이 은행 쪽 검사의 값을 더했다: 모든 계정의 차변·대변 �
 
 ### 2.14 GlEntry
 
-고객 원장 한 줄의 상대가 되는 은행 쪽 기록이다(ADR 0021). 같은 트랜잭션에서 같은 금액과 시각으로 남는다. 이체는 양쪽이 고객 원장이라 여기에 적지 않는다.
+고객 원장 한 줄의 상대가 되는 은행 쪽 기록이다(ADR 0021). 같은 트랜잭션에서 같은 금액과 시각으로 남는다. 세금을 뗀 이자만 세전 금액과 세금으로 나뉜다(ADR 0022). 이체는 양쪽이 고객 원장이라 여기에 적지 않는다.
 
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | gl_entry_id | BIGSERIAL | PK | |
-| transaction_id | BIGINT | FK, NOT NULL, UNIQUE | 한 거래에 한 줄 |
-| account_code | VARCHAR(30) | NOT NULL, CHECK | CASH(현금), TIME_DEPOSIT(정기예금), INTEREST_EXPENSE(이자비용) |
+| transaction_id | BIGINT | FK, NOT NULL | 한 거래에 한 줄. 이자만 예수금 줄이 하나 더 있을 수 있다. UNIQUE(transaction_id, 예수금인지) |
+| account_code | VARCHAR(30) | NOT NULL, CHECK | CASH(현금), TIME_DEPOSIT(정기예금), INTEREST_EXPENSE(이자비용), WITHHOLDING_TAX(예수금), UNPAID_PRINCIPAL(미지급 원금) |
 | entry_type | VARCHAR(10) | NOT NULL, CHECK | DEBIT, CREDIT |
 | amount | NUMERIC(19,2) | NOT NULL, CHECK (amount > 0) | |
 | occurred_at | TIMESTAMPTZ | NOT NULL | |
@@ -450,8 +459,9 @@ V33이 은행 쪽 검사의 값을 더했다: 모든 계정의 차변·대변 �
 | 입금 | 현금 | 보통예금 |
 | 출금 | 보통예금 | 현금 |
 | 상품 가입 | 보통예금 | 정기예금 |
-| 만기 원금 | 정기예금 | 보통예금 |
-| 이자 | 이자비용 | 보통예금 |
+| 만기 원금, 중도해지 원금 | 정기예금 | 보통예금 |
+| 뒤늦게 준 만기 원금 | 미지급 원금 | 보통예금 |
+| 이자 | 이자비용(세전) | 보통예금(세후) + 예수금(세금) |
 | 이체, 이체 반영 | 보통예금 → 이체 미결제 | 이체 미결제 → 보통예금 |
 
 보통예금은 `ledger_entries`이고 이체 미결제는 `pending_credits`에서 계산한다. 뷰 `accounting_entries`가 세 곳을 한 모양으로 보여준다. 뷰 `current_transaction`은 마감이 본 기록인지 판단할 때 쓰는 지금의 트랜잭션 번호다.
@@ -465,7 +475,7 @@ V33이 은행 쪽 검사의 값을 더했다: 모든 계정의 차변·대변 �
 | daily_closing_mismatches | 막힌 날의 어긋난 거래와 이유. 최대 100건이고 전체 수는 daily_closings에 있다 |
 | daily_closing_late_entries | 앞 구간의 시각으로 늦게 들어와 이 마감에 넣은 기록. 한 기록은 한 마감에만 들어간다 |
 
-기초잔액에만 있는 계정은 미지급 원금(UNPAID_PRINCIPAL), 이월 손익(RETAINED_EARNINGS), 원인 미상 차액(SUSPENSE)이다.
+기초잔액에서 시작해 지급할 때 주는 계정은 미지급 원금(UNPAID_PRINCIPAL)이다. 기초잔액에만 있는 계정은 이월 손익(RETAINED_EARNINGS), 원인 미상 차액(SUSPENSE)이다.
 
 ## 3. 인덱스 설계
 

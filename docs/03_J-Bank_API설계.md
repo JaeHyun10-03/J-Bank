@@ -12,6 +12,7 @@
 | v1.5 | 2027-01-01 | 운영자 역할과 API-033~041 추가. API-004는 해제를 직접 하지 못하고(ACC_015), API-016은 정지된 계좌의 이체를 취소한다. API-020·022는 쪽 번호 대신 커서를 쓰고 기간 조건을 받는다(기존 응답과 호환되지 않음) |
 | v1.6 | 2027-01-01 | 배치 현황·원장 대사·서버 로그(API-042~044) 추가, API-021 구현, API-036에 경고 추가. 모든 응답에 `X-Request-Id`를 주고, 인증 중 서버 오류는 401이 아니라 500(COMMON_006)으로 답한다 |
 | v1.7 | 2027-01-02 | 일마감(API-045) 추가, API-036에 일마감 상태, API-043에 은행 쪽 검사 추가. 거래 종류에 `SUBSCRIPTION`을 더하고 고객의 출금 조건이 가입을 함께 준다 |
+| v1.8 | 2027-01-02 | 중도해지 예상·실행(API-046·047), 받지 못한 돈 받기·목록(API-048·049) 추가. API-012에 `Idempotency-Key` 필수, API-018에 세율과 중도해지 금리표, API-019에 받을 금액과 지급 내역 추가 |
 
 ## 관련 문서
 
@@ -219,6 +220,10 @@ Base URL은 `https://api.j-bank.internal/api/v1` 이다. 버전은 URI 경로에
 | API-043 | GET | /admin/reconciliations, /{reconciliationId} | 원장 대사 결과와 어긋난 계좌 | FR-SUP-005 | 필요, 운영자 |
 | API-045 | GET | /admin/daily-closings, /{closingId}, /{closingId}/accounts/{account}/entries | 일마감, 일계표, 계정 내역 | FR-SUP-006 | 필요, 운영자 |
 | API-044 | POST | /admin/server-logs/search | 서버 로그 검색 | FR-SUP-005 | 필요, 조회·처리·관리자(체험 불가) |
+| API-046 | GET | /contracts/{contractNumber}/termination | 중도해지 예상 조회 | FR-PRD-004 | 필요, 본인 |
+| API-047 | POST | /contracts/{contractNumber}/termination | 중도해지 | FR-PRD-004 | 필요, 본인 |
+| API-048 | POST | /contracts/{contractNumber}/unpaid-payout | 받지 못한 돈 받기 | FR-PRD-005 | 필요, 본인 |
+| API-049 | GET | /customers/{customerId}/contracts/unpaid | 받지 못한 돈이 있는 계약 | FR-PRD-005 | 필요, 본인 |
 
 이하 상세 명세에서 Endpoint는 `/api/v1` 접두어를 생략하고 표기한다.
 
@@ -563,7 +568,7 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 | ACC_008_BALANCE_NOT_ZERO | 409 | 잔액이 0원이 아닌 계좌의 해지 시도 |
 | ACC_010_HOLD_AMOUNT_REMAINS | 409 | 인증 대기 중인 지급정지 금액이 남아 있는 계좌의 해지 시도 |
 | ACC_012_PENDING_CREDIT_EXISTS | 409 | 반영을 기다리는 입금이나 이 계좌로 들어올 인증 대기 이체가 있는 계좌의 해지 시도 |
-| ACC_013_ACTIVE_CONTRACT_EXISTS | 409 | 가입 중인 상품이 있는 계좌의 해지 시도. 만기에 원금과 이자를 받을 계좌라서 거부한다 |
+| ACC_013_ACTIVE_CONTRACT_EXISTS | 409 | 가입 중인 상품이 있는 계좌의 해지 시도. 만기에 원금과 이자를 받을 계좌라서 거부한다. 상품을 중도해지하거나 만기가 된 뒤 다시 시도한다. 지급을 보류한 계약이면 고객센터에 문의해야 한다 |
 | ACC_014_SCHEDULED_TRANSFER_EXISTS | 409 | 이 계좌에서 나가는 예약·자동이체가 진행 중(만료되지 않은 인증 대기 포함). 먼저 취소해야 한다 |
 
 잔액이 0원이어도 지급정지 금액이 남아 있으면 인증 대기 중인 거래가 존재한다는 뜻이므로 해지를 거부한다. 이체의 입금은 수신 계좌에 비동기로 반영되므로(ADR 0012), 보이는 잔액이 0원이어도 반영 대기 중이거나 이 계좌로 들어올 인증 대기 이체가 있으면 ACC_012로 거부한다. 반영 대기는 평소 1초 안에 끝나지만 과부하 때는 더 걸릴 수 있고, 인증 대기 이체는 인증 성공 또는 만료 처리(유효 3분 + 정리 주기 1분, 최대 약 4분)까지 남는다. 잠시 뒤 다시 시도하면 된다.
@@ -785,9 +790,18 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
       {
         "productCode": "SAV-12M-001",
         "productName": "정기적금 12개월",
-        "interestRate": "3.20",
+        "interestRate": "0.0320",
         "minSubscriptionAmount": "100000.00",
-        "contractPeriodMonths": 12
+        "contractPeriodMonths": 12,
+        "interestTaxRate": "0.154",
+        "earlyTerminationRates": {
+          "firstMonthRate": "0.001000",
+          "tiers": [
+            { "fromPercent": 0, "rate": "0.012800" },
+            { "fromPercent": 50, "rate": "0.019200" },
+            { "fromPercent": 75, "rate": "0.025600" }
+          ]
+        }
       }
     ],
     "page": 0,
@@ -799,11 +813,13 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 }
 ```
 
+금리는 비율이다(0.0320 = 3.2%). `earlyTerminationRates`는 지금 가입하면 적용되는 중도해지 금리표다. `firstMonthRate`는 가입하고 한 달이 되기 전, `tiers`는 그 뒤에 맡긴 날수가 계약 날수의 `fromPercent`% 이상일 때의 금리다.
+
 ### API-012 POST /products/{productCode}/subscriptions
 
 계약 생성·초기 납입금 출금·원장 기록은 하나의 DB 트랜잭션에서 처리한다. 출금 시 계좌 소유권·활성 상태·지급정지를 제외한 출금 가능 금액을 검증하며, 어느 단계든 실패하면 계약과 금전 변경을 모두 롤백한다.
 
-요청 헤더: `X-CSRF-TOKEN: {token}`
+요청 헤더: `X-CSRF-TOKEN: {token}`, `Idempotency-Key: {UUID}`(필수)
 
 요청:
 ```json
@@ -829,16 +845,62 @@ Set-Cookie: XSRF-TOKEN=; Secure; SameSite=Lax; Path=/; Max-Age=0
 
 | 코드 | HTTP 상태 | 설명 |
 |---|---|---|
+| COMMON_001_VALIDATION_FAILED | 400 | `Idempotency-Key`가 없거나 UUID가 아님 |
 | PRD_001_MIN_AMOUNT_NOT_MET | 400 | 최소가입금액 미달 |
 | PRD_002_PRODUCT_NOT_AVAILABLE | 409 | 판매 중지된 상품 |
 | TXN_001_INSUFFICIENT_BALANCE | 409 | 지급정지 금액을 제외한 출금 가능 금액 부족 |
 | COMMON_005_CONFLICT | 409 | 이 가입의 출금 키로 된 거래가 이미 있음. 가입 전체를 되돌린다 |
 
-이 API는 `Idempotency-Key`를 받지 않는다. 응답이 끊기면 가입됐는지 알 수 없으므로, 화면은 다시 누르기 전에 내 가입상품을 확인하도록 안내한다.
+같은 고객이 같은 키와 같은 내용(상품·계좌·금액)으로 다시 보내면 처음 만든 계약을 준다. 그사이 판매가 중지됐거나 잔액이 모자라도 같다. 내용이 다르면 409, 다른 고객의 키면 403이다. 거절된 요청의 키는 쓴 것으로 보지 않는다.
+
+금리, 개월 수, 중도해지 규칙은 가입할 때의 값으로 계약에 고정된다.
 
 ### API-019 GET /customers/{customerId}/contracts
 
-목록 조회 공통 규칙을 따르며, 각 원소는 계약번호, 상품코드, 가입금액, 가입일, 만기일, 계약상태를 포함한다.
+목록 조회 공통 규칙을 따른다. 필드만 봐서 알 수 없는 것만 적는다.
+
+- `receivableAmount`: 앞으로 받을 세후 총액이다. 이미 받았거나 지급을 보류했으면 null이다.
+- `payoutIssue`: `ON_HOLD`는 가입금이 빠진 기록이 없어 지급을 보류한 계약, `UNPAID`는 만기가 지났지만 받지 못한 계약이다.
+- `payout`: 돈을 돌려준 내역이다. 이 기록이 생기기 전에 지급한 계약이면 null이다. 금액을 지어내지 않는다.
+
+### API-049 GET /customers/{customerId}/contracts/unpaid
+
+받지 못한 돈이 있는 계약만 API-019와 같은 모양으로 준다. 목록의 뒤쪽 쪽에 있어도 처음 화면에서 알리려고 따로 둔다. 지급을 보류한 계약은 들어가지 않는다.
+
+### API-046 GET /contracts/{contractNumber}/termination
+
+지금 해지하면 받을 금액(맡긴 날수, 적용 금리, 세전 이자, 소득세, 지방소득세, 총액)과 만기까지 두면 받을 총액을 준다. 아무것도 바꾸지 않는다. 해지할 수 없는 계약이면 금액 대신 API-047과 같은 오류를 준다.
+
+### API-047 POST /contracts/{contractNumber}/termination
+
+요청 헤더: `X-CSRF-TOKEN`, `Idempotency-Key`(UUID, 필수). 본문은 화면에서 본 총액이다.
+
+```json
+{ "expectedTotalAmount": "1008353" }
+```
+
+원금과 세후 이자를 가입 계좌에 입금하고 계약을 `TERMINATED`로 바꾼다. 모두 한 트랜잭션이다. 같은 키로 같은 계약과 총액을 다시 보내면 처음 결과를 준다.
+
+| 코드 | HTTP 상태 | 설명 |
+|---|---|---|
+| COMMON_004_NOT_FOUND | 404 | 없는 계약이거나 남의 계약 |
+| PRD_003_CONTRACT_ENDED | 409 | 이미 끝난 계약 |
+| PRD_004_CONTRACT_MATURED | 409 | 만기일이 된 계약. 만기 금액으로 지급된다 |
+| PRD_005_PAYOUT_ON_HOLD | 409 | 가입금이 빠진 기록이 없어 지급을 보류함 |
+| PRD_006_PAYOUT_AMOUNT_CHANGED | 409 | 보낸 총액이 지금 계산과 다름. 예상을 다시 조회한다 |
+| COMMON_005_CONFLICT | 409 | 같은 키로 다른 내용을 보냄 |
+
+가입 계좌가 정지·휴면·해지면 계좌의 오류로 거절한다.
+
+### API-048 POST /contracts/{contractNumber}/unpaid-payout
+
+요청 헤더는 API-047과 같다. 본문은 돈을 받을 본인의 정상 계좌다.
+
+```json
+{ "accountNumber": "110-123-456789" }
+```
+
+만기 처리됐지만 원금을 받지 못한 계약은 원금을, 만기일이 됐지만 가입 계좌가 해지된 계약은 원금과 세후 이자를 준다. 그 밖의 계약은 `PRD_007_NO_UNPAID_AMOUNT`(409), 보류한 계약은 `PRD_005_PAYOUT_ON_HOLD`(409), 남의 계좌와 없는 계좌는 똑같이 404다. 멱등키의 규칙은 API-047과 같고 비교하는 내용은 계약과 받을 계좌다.
 
 ## 8. 운영자 API
 

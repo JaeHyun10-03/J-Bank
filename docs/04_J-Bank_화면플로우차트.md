@@ -11,6 +11,7 @@
 | v1.4 | 2027-01-01 | 어드민에 배치 현황·원장 대사, 고액현금거래, 서버 로그 화면과 요약의 경고 추가 |
 | v1.5 | 2027-01-02 | 어드민에 일마감·일계표·계정 내역 화면과 막힘 경고, 대사 상세의 은행 쪽 검사 추가 |
 | v1.6 | 2027-01-02 | 고객 화면의 PC 여백에 어드민 안내 추가 |
+| v1.7 | 2027-01-02 | 상품 가입의 재시도, 계약 화면, 중도해지(7.1절)와 받지 못한 돈 받기(7.2절) 추가 |
 
 ## 관련 문서
 
@@ -250,7 +251,7 @@ flowchart TD
 flowchart TD
     Home["홈 화면"] --> ProductTab["상품 탭"]
     ProductTab --> ProductList["API-018 상품목록 조회, 목록 화면"]
-    ProductList --> ProductDetail["상품상세 화면 - 이율/최소가입금액/계약기간"]
+    ProductList --> ProductDetail["상품상세 화면 - 이율/최소가입금액/계약기간/세금/중도해지 금리표"]
     ProductDetail --> SubscribeBtn["가입하기 버튼"]
     SubscribeBtn --> SubscribeForm["가입신청 화면 - 출금계좌 선택/가입금액 입력"]
     SubscribeForm --> SubmitSubscribe["API-012 상품가입 요청"]
@@ -259,7 +260,35 @@ flowchart TD
     SubscribeResult -- "PRD_002 판매중지 상품" --> UnavailableError["판매중지 안내"] --> ProductList
     SubscribeResult -- 성공 --> SubscribeComplete["가입완료 화면 - 계약번호/만기일 안내"]
     SubscribeComplete --> MyContracts["API-019 내 가입상품 조회 화면"]
+    SubscribeResult -- "응답이 끊김" --> Unknown["결과를 모른다는 안내, 다시 눌러도 두 번 가입되지 않음"] -- "같은 키" --> SubmitSubscribe
     MyContracts --> Home
+```
+
+### 7.1 중도해지
+
+```mermaid
+flowchart TD
+    MyContracts["내 가입상품"] --> Contract["계약 화면 - 금리, 만기에 받을 세후 금액"]
+    Contract --> Quote["API-046 해지 예상 - 지금 받을 금액과 만기까지 둘 때의 금액을 나란히"]
+    Quote --> Confirm["한 번 더 확인"] --> Terminate["API-047 중도해지"]
+    Terminate --> Result{"처리 결과"}
+    Result -- "PRD_006 금액이 바뀜" --> Quote
+    Result -- "응답이 끊김" --> Retry["결과를 모른다는 안내"] -- "같은 키" --> Terminate
+    Result -- "PRD_003 · PRD_004 이미 끝났거나 만기일" --> Contract
+    Result -- 성공 --> Done["받은 금액 - 세전 이자, 세금, 총액"]
+```
+
+지급을 보류한 계약은 받을 금액과 해지 버튼 대신 고객센터 문의를 안내한다. 가입 계좌가 해지된 계약은 만기일부터 다른 내 계좌로 받을 수 있다고 안내한다.
+
+### 7.2 받지 못한 돈 받기
+
+```mermaid
+flowchart TD
+    MyContracts["내 가입상품"] --> Notice["API-049 받지 못한 돈이 있으면 맨 위에 알림"]
+    Notice --> Choose["받을 내 계좌 선택"] --> Receive["API-048 받기"]
+    Receive --> Result{"처리 결과"}
+    Result -- "응답이 끊김" --> Retry["결과를 모른다는 안내"] -- "같은 키" --> Receive
+    Result -- 성공 --> Done["받은 금액. 원금만 받았으면 원금만 지급이라고 보여줌"]
 ```
 
 ## 8. 계좌해지 플로우
@@ -273,7 +302,7 @@ flowchart TD
     CloseResult -- "ACC_008 잔액이 0원 아님" --> BalanceError["잔액을 0원으로 만든 후 재시도 안내"] --> AccountDetail
     CloseResult -- "ACC_010 지급정지 금액 잔존" --> HoldError["인증 대기 중인 이체가 있다는 안내, 완료 또는 취소 후 재시도 유도"] --> AccountDetail
     CloseResult -- "ACC_012 처리 중인 입금" --> PendingCreditError["처리 중인 입금이 있다는 안내, 잠시 후 재시도 유도"] --> AccountDetail
-    CloseResult -- "ACC_013 가입 중인 상품" --> ActiveContractError["가입 중인 상품이 있다는 안내, 만기 후 재시도 유도"] --> AccountDetail
+    CloseResult -- "ACC_013 가입 중인 상품" --> ActiveContractError["가입 중인 상품이 있다는 안내와 내 가입상품으로 가는 버튼"] --> MyContracts["내 가입상품 - 중도해지 또는 만기 확인"]
     CloseResult -- "ACC_014 진행 중인 예약" --> ScheduleError["먼저 취소하라는 안내와 예약 목록으로 가는 링크"] --> ScheduleList["예약·자동이체 목록"]
     CloseResult -- 성공 --> CloseComplete["해지완료 화면"]
     CloseComplete --> Home["홈 화면 - 계좌목록에서 제외"]

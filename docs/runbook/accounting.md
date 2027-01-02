@@ -27,12 +27,13 @@ SELECT contract_id, account_id, subscription_amount FROM product_contracts c
 WHERE status = 'MATURED' AND NOT EXISTS (
     SELECT 1 FROM transactions t
     WHERE t.idempotency_key = 'PRINCIPAL-' || c.contract_id AND t.transaction_type = 'MATURITY_PRINCIPAL');
-\echo 돈이 빠지지 않은 가입: 기초잔액의 원인 미상 차액이 된다
+\echo 돈이 빠지지 않은 가입: 기초잔액의 원인 미상 차액이 되고, 예금 기능이 들어가면 지급이 보류된다
 SELECT contract_id, account_id, subscription_amount FROM product_contracts c
 WHERE NOT EXISTS (
     SELECT 1 FROM transactions t
     WHERE t.idempotency_key = 'SUBSCRIBE-' || c.contract_id
-      AND t.from_account_id = c.account_id AND t.amount = c.subscription_amount);
+      AND (t.transaction_type = 'SUBSCRIPTION' OR (t.transaction_type = 'WITHDRAWAL'
+           AND t.from_account_id = c.account_id AND t.amount = c.subscription_amount)));
 \echo 보낸 쪽 원장이 없는 이체: 있으면 원인 미상 차액이 된다
 SELECT t.transaction_id, t.amount FROM transactions t
 WHERE t.transaction_type = 'TRANSFER' AND t.status = 'COMPLETED' AND NOT EXISTS (
@@ -41,6 +42,19 @@ SQL
 ```
 
 마지막 두 조회는 예전 결함으로 생긴 거래를 찾는다. 행이 있어도 배포할 수 있지만, 어느 금액이 왜 차액이 되는지 적어 둔다.
+
+### 예금 기능(V34~V36)을 배포할 때
+
+같은 조회를 다시 돌린다. 이번에는 결과의 뜻이 다르다.
+
+| 조회 | 나오면 |
+| --- | --- |
+| 원금을 받지 못한 만기 계약 | 고객의 내 가입상품에 "받지 못한 돈"으로 나오고 직접 받을 수 있다 |
+| 돈이 빠지지 않은 가입 | 만기·중도해지·미지급금 지급이 모두 보류되고 고객센터 문의를 안내한다. **푸는 기능이 없다.** 계약번호를 적어 두고 원인을 찾는다 |
+
+- 가입 중인 계약의 금리와 기간은 배포하는 순간의 상품 값으로 고정된다. 상품의 금리를 바꿀 계획이 있으면 먼저 정한다.
+- 이자에서 세금 15.4%를 떼기 시작한다. 이미 지급한 이자는 그대로다.
+- 백엔드를 먼저 배포한다. 이전 화면도 가입 요청에 멱등키를 보내므로 그사이의 가입도 된다.
 
 ## 2. 배포
 
@@ -71,6 +85,7 @@ SQL
 | 어긋난 이유 | 할 일 |
 | --- | --- |
 | 은행 쪽 기록이 없음, 고객 원장과 다름, 이체에 은행 쪽 기록이 있음 | 4절의 SQL로 고친다 |
+| 이자에서 뗀 세금이 지급 기록과 다름 | 4절의 SQL로 고친다. 지급 기록의 세후 금액이 고객 원장과도 다르면 SQL이 고치지 않는다. 고객이 받은 금액이 걸려 있으므로 감사로그와 서버 로그로 원인을 찾는다 |
 | 고객 원장이 없음, 고객 원장이 둘 이상 | SQL로 고치지 않는다. 고객의 잔액이 걸려 있다. 감사로그와 서버 로그로 원인을 찾는다 |
 | 이체의 원장이나 입금 대기가 어긋남 | 위와 같다. 받는 고객에게 돈이 두 번 들어갔거나 들어가지 않았는지부터 본다 |
 
@@ -91,7 +106,7 @@ SQL
 
 ## 4. 은행 쪽 기록을 다시 만들기
 
-이전 버전으로 되돌린 동안의 거래에는 은행 쪽 기록이 없다. [`accounting-repair.sql`](accounting-repair.sql)이 고객 원장과 가입 정의로 다시 만든다.
+이전 버전으로 되돌린 동안의 거래에는 은행 쪽 기록이 없다. [`accounting-repair.sql`](accounting-repair.sql)이 고객 원장과 가입 정의, 지급 기록으로 다시 만든다.
 
 - 아직 마감하지 않은 거래만 고친다. 마감한 거래는 건드리지 않는다.
 - 어긋난 거래로 막힌 마감이 있을 때만 실행된다. 없으면 오류가 나고 아무것도 바뀌지 않는다.
@@ -120,7 +135,20 @@ bash run-batch.sh dailyClosingJob --run-date <어제>
 dc exec -T postgres psql -U jbank -d jbank -tAc "SELECT count(*) FROM transactions WHERE transaction_type = 'SUBSCRIPTION'"
 ```
 
-0건이면 도는 배치가 없을 때 `IMAGE_TAG=<이전 태그> ./deploy.sh`로 되돌린다. V32와 V33의 표는 지우지 않는다. 이전 버전은 무시하고 동작한다.
+예금 기능(V34~V36)이 들어간 버전에서 V33의 버전으로 되돌릴 때는 아래를 본다. **하나라도 0이 아니면 되돌리지 않는다.** 이전 버전은 새 거래 종류와 예수금 계정을 읽지 못한다. 새 버전이 마감하면 금액이 0원이어도 예수금 계정의 줄이 생긴다.
+
+```bash
+dc exec -T postgres psql -U jbank -d jbank <<'SQL'
+\echo 새 거래 종류
+SELECT count(*) FROM transactions WHERE transaction_type IN ('TERMINATED_PRINCIPAL', 'UNPAID_PRINCIPAL');
+\echo 예수금과 미지급 원금의 은행 쪽 기록
+SELECT count(*) FROM gl_entries WHERE account_code IN ('WITHHOLDING_TAX', 'UNPAID_PRINCIPAL');
+\echo 새 버전의 마감
+SELECT count(*) FROM daily_closing_balances WHERE account_code = 'WITHHOLDING_TAX';
+SQL
+```
+
+모두 0건이면 도는 배치가 없을 때 `IMAGE_TAG=<이전 태그> ./deploy.sh`로 되돌린다. V32와 V33의 표는 지우지 않는다. 이전 버전은 무시하고 동작한다.
 
 되돌린 동안:
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# V19~V33을 처음 배포하기 전에 운영 서버에서 ec2-user로 한 번 돌린다. DB를 백업하고 읽기 조회만 한다.
+# V19~V33이나 V34~V36을 처음 배포하기 전에 운영 서버에서 ec2-user로 한 번 돌린다. DB를 백업하고 읽기 조회만 한다.
 # 회계 런북 1절의 확인과 같은 내용을 개인정보 없이 건수와 금액 합계로 보여준다. [1]~[3]이 0이 아니면 배포하지 않는다.
 # 사용법: bash predeploy-check.sh. 표준 입력으로 넘기지 않는다(docker compose exec -T가 뒷부분을 삼킨다).
 set -euo pipefail
@@ -22,12 +22,13 @@ SELECT count(*), coalesce(sum(subscription_amount), 0) AS amount FROM product_co
 WHERE status = 'MATURED' AND NOT EXISTS (
     SELECT 1 FROM transactions t
     WHERE t.idempotency_key = 'PRINCIPAL-' || c.contract_id AND t.transaction_type = 'MATURITY_PRINCIPAL');
-\echo [5] 돈이 빠지지 않은 가입
+\echo [5] 돈이 빠지지 않은 가입 - 예금 기능(V34~V36)이 들어가면 지급이 보류된다
 SELECT count(*), coalesce(sum(subscription_amount), 0) AS amount FROM product_contracts c
 WHERE NOT EXISTS (
     SELECT 1 FROM transactions t
-    WHERE t.idempotency_key = 'SUBSCRIBE-' || c.contract_id AND t.transaction_type = 'WITHDRAWAL'
-      AND t.from_account_id = c.account_id AND t.amount = c.subscription_amount);
+    WHERE t.idempotency_key = 'SUBSCRIBE-' || c.contract_id
+      AND (t.transaction_type = 'SUBSCRIPTION' OR (t.transaction_type = 'WITHDRAWAL'
+           AND t.from_account_id = c.account_id AND t.amount = c.subscription_amount)));
 \echo [6] 보낸 쪽 원장이 없는 이체
 SELECT count(*), coalesce(sum(t.amount), 0) AS amount FROM transactions t
 WHERE t.transaction_type = 'TRANSFER' AND t.status = 'COMPLETED' AND NOT EXISTS (
